@@ -65,6 +65,10 @@ targets:
       - sdk: AVFoundation.framework
       - sdk: CoreLocation.framework
       - target: TranslationLayer
+      # Built (not linked, not embedded) together with the app, so the CI archive produces both products.
+      - target: SideBotAgent
+        link: false
+        embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sidebot.ios

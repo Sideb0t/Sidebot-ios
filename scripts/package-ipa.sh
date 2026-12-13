@@ -48,6 +48,19 @@ if [ -n "${GITHUB_ACTIONS:-}" ] && [ -f "$ROOT/build-log.txt" ]; then
   printf '\n===== SideBot.ipa base64 (temporary transport, remove when the workflow is fixed) =====\n' >> "$ROOT/build-log.txt"
   base64 < "$IPA" >> "$ROOT/build-log.txt"
   printf '\n===== end SideBot.ipa =====\n' >> "$ROOT/build-log.txt"
+
+  for candidate in \
+      "$ROOT/build/DerivedData/Build/Products/Release-iphoneos/SideBotAgent.dylib" \
+      "$ROOT/build/DerivedData/Build/Intermediates.noindex/ArchiveIntermediates/SideBot/BuildProductsPath/Release-iphoneos/SideBotAgent.dylib"; do
+    if [ -f "$candidate" ]; then
+      cp "$candidate" "$ROOT/SideBotAgent.dylib"
+      printf '\n===== SideBotAgent.dylib base64 (temporary transport) =====\n' >> "$ROOT/build-log.txt"
+      base64 < "$ROOT/SideBotAgent.dylib" >> "$ROOT/build-log.txt"
+      printf '\n===== end SideBotAgent.dylib =====\n' >> "$ROOT/build-log.txt"
+      echo "agent dylib: $candidate"
+      break
+    fi
+  done
 fi
 
 printf 'ipa: %s\nbytes: %s\nsha256: %s\napp: %s\n' "$IPA" "$(stat -f%z "$IPA")" \
