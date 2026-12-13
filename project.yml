@@ -46,6 +46,15 @@ targets:
       - path: Resources/silence.wav
         buildPhase: resources
       - path: Resources/Assets.xcassets
+      # The embedded offline interface (first tab when no server answers). Copy the files to the bundle root.
+      - path: Resources/WebUI/index.html
+        buildPhase: resources
+      - path: Resources/WebUI/app.css
+        buildPhase: resources
+      - path: Resources/WebUI/app.js
+        buildPhase: resources
+      - path: Resources/WebUI/games.js
+        buildPhase: resources
     dependencies:
       - package: ZIPFoundation
       # Embedded LiveContainer runtime (vendor/LiveContainer).

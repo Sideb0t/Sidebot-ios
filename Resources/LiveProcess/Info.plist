@@ -22,6 +22,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>LSSupportsGameMode</key>
+	<true/>
+	<key>GCSupportsGameMode</key>
+	<true/>
 	<!-- Kept from upstream: LCBootstrap.m decides it is a LiveProcess by reading this scheme from its own
 	     Info.plist. Extension URL types are not registered with LaunchServices, so this cannot collide. -->
 	<key>CFBundleURLTypes</key>

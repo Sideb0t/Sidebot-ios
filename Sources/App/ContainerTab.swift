@@ -73,10 +73,6 @@ struct ContainerTab: View {
             } message: {
                 Text(model.errorMessage ?? "")
             }
-            .fullScreenCover(item: $model.launchedApp) { app in
-                GuestScreen(app: app, jit: model.launchedWithJIT)
-                    .environmentObject(model)
-            }
         }
     }
 

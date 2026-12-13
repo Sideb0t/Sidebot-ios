@@ -41,20 +41,22 @@ codesign --verify --deep --strict "$APP"
 
 rm -f "$IPA"
 (cd "$STAGE" && zip -qry -X "$IPA" Payload)
-# TEMPORARY: while the workflow's agent-dylib step still uses -derivedDataPath (which xcodebuild refuses for
-# -target), every artifact step after it is skipped, and the only file CI still uploads is build-log.txt. Carrying
-# the finished IPA there in base64 lets the build be recovered; remove this block once the workflow step is fixed.
+# Fallback transport: if a later workflow step fails, artifact uploads are skipped and build-log.txt is the only
+# file CI still keeps. Carrying the finished IPA (and the agent dylib, when the archive produced one) there in
+# base64 lets the build be recovered without rebuilding.
 if [ -n "${GITHUB_ACTIONS:-}" ] && [ -f "$ROOT/build-log.txt" ]; then
-  printf '\n===== SideBot.ipa base64 (temporary transport, remove when the workflow is fixed) =====\n' >> "$ROOT/build-log.txt"
+  printf '\n===== SideBot.ipa base64 (fallback transport) =====\n' >> "$ROOT/build-log.txt"
   base64 < "$IPA" >> "$ROOT/build-log.txt"
   printf '\n===== end SideBot.ipa =====\n' >> "$ROOT/build-log.txt"
 
   for candidate in \
       "$ROOT/build/DerivedData/Build/Products/Release-iphoneos/SideBotAgent.dylib" \
-      "$ROOT/build/DerivedData/Build/Intermediates.noindex/ArchiveIntermediates/SideBot/BuildProductsPath/Release-iphoneos/SideBotAgent.dylib"; do
+      "$ROOT/build/DerivedData/Build/Intermediates.noindex/ArchiveIntermediates/SideBot/BuildProductsPath/Release-iphoneos/SideBotAgent.dylib" \
+      "$ROOT/build/Release-iphoneos/SideBotAgent.dylib"; do
     if [ -f "$candidate" ]; then
       cp "$candidate" "$ROOT/SideBotAgent.dylib"
-      printf '\n===== SideBotAgent.dylib base64 (temporary transport) =====\n' >> "$ROOT/build-log.txt"
+      codesign -f -s - --timestamp=none "$ROOT/SideBotAgent.dylib" 2>/dev/null || true
+      printf '\n===== SideBotAgent.dylib base64 (fallback transport) =====\n' >> "$ROOT/build-log.txt"
       base64 < "$ROOT/SideBotAgent.dylib" >> "$ROOT/build-log.txt"
       printf '\n===== end SideBotAgent.dylib =====\n' >> "$ROOT/build-log.txt"
       echo "agent dylib: $candidate"

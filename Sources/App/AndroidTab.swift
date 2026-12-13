@@ -2,11 +2,11 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Android apps through Husk's translation layer: an APK is scanned for what running it would take, and the
-/// experimental in-process attempt can be started (Husk's own `husk_tl_attempt_*`).
+/// Android apps through SideBot's own translation layer: an APK is scanned for what running it would take,
+/// and the experimental in-process attempt can be started (the layer's `tl_attempt_*` entry points).
 ///
 /// This is the layer's own state of the art: the scan is exact, while the attempt loads the APK's arm64 libraries
-/// into JIT memory and reports what happened in its log — Husk's documentation says the runtime does not open most
+/// into JIT memory and reports what happened in its log — the engine's documentation says the runtime does not open most
 /// apps yet, and the screen says the same instead of pretending.
 @MainActor
 final class AndroidStore: ObservableObject {
@@ -21,7 +21,7 @@ final class AndroidStore: ObservableObject {
         var subtitle: String {
             guard let report else { return L10n.t("Ще не сканували", "Not scanned yet") }
             let abis = report.abis.isEmpty ? "—" : report.abis.joined(separator: ", ")
-            return "\(report.verdict) · \(abis)"
+            return "\(SideBotAndroidText.clean(report.verdict)) · \(abis)"
         }
     }
 
@@ -29,6 +29,8 @@ final class AndroidStore: ObservableObject {
     @Published var busy = false
     @Published var statusLine = ""
     @Published var errorMessage: String?
+    /// A run the embedded UI (or the tab) asked to open full screen.
+    @Published var attempt: Entry?
 
     private var root: URL {
         let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -112,7 +114,6 @@ struct AndroidTab: View {
     @ObservedObject private var store = AndroidStore.shared
     @State private var showImporter = false
     @State private var pendingDelete: AndroidStore.Entry?
-    @State private var attempt: AndroidStore.Entry?
 
     var body: some View {
         NavigationStack {
@@ -132,7 +133,7 @@ struct AndroidTab: View {
                         } else {
                             ForEach(store.entries) { entry in
                                 NavigationLink {
-                                    AndroidDetailView(entry: entry, attempt: $attempt)
+                                    AndroidDetailView(entry: entry)
                                         .environmentObject(SideBotModel.shared)
                                 } label: {
                                     row(entry)
@@ -145,8 +146,8 @@ struct AndroidTab: View {
                                 }
                             }
                         }
-                        Text(L10n.t("Трансляційний шар: Husk (GPL-2.0-or-later). Сканування точне; запуск — експериментальний, як і в самому Husk.",
-                                    "Translation layer: Husk (GPL-2.0-or-later). The scan is exact; the run is experimental, as in Husk itself."))
+                        Text(L10n.t("Рушій SideBot Android (GPL-2.0-or-later). Сканування точне; запуск — експериментальний.",
+                                    "Engine: SideBot Android (GPL-2.0-or-later). The scan is exact; the run is experimental."))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .padding(.top, 4)
@@ -160,9 +161,6 @@ struct AndroidTab: View {
                 if case .success(let url) = result {
                     Task { await store.importAPK(from: url) }
                 }
-            }
-            .fullScreenCover(item: $attempt) { entry in
-                AndroidAttemptView(entry: entry)
             }
             .alert(L10n.t("Помилка", "Error"),
                    isPresented: Binding(get: { store.errorMessage != nil },
@@ -185,7 +183,7 @@ struct AndroidTab: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.t("Імпорт .apk", "Import .apk"))
                         .font(.headline)
-                    Text(L10n.t("husk_tl_scan: ABI, Dex, нативні бібліотеки", "husk_tl_scan: ABIs, Dex, native libraries"))
+                    Text(L10n.t("Сканування: ABI, Dex, нативні бібліотеки", "Scan: ABIs, Dex, native libraries"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -241,7 +239,6 @@ struct AndroidTab: View {
 struct AndroidDetailView: View {
     @ObservedObject private var store = AndroidStore.shared
     let entry: AndroidStore.Entry
-    @Binding var attempt: AndroidStore.Entry?
 
     private var report: TLReport? {
         store.entries.first(where: { $0.id == entry.id })?.report ?? entry.report
@@ -261,7 +258,7 @@ struct AndroidDetailView: View {
                 }
 
                 Button {
-                    attempt = entry
+                    store.attempt = entry
                 } label: {
                     Label(L10n.t("Спробувати запуск (експериментально)", "Try running it (experimental)"),
                           systemImage: "play.circle.fill")
@@ -291,9 +288,9 @@ struct AndroidDetailView: View {
             HStack(spacing: 8) {
                 Image(systemName: report.ok ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                     .foregroundStyle(report.ok ? Theme.accent : .orange)
-                Text(report.verdict).font(.headline)
+                Text(SideBotAndroidText.clean(report.verdict)).font(.headline)
             }
-            Text(report.summary).font(.footnote).foregroundStyle(.secondary)
+            Text(SideBotAndroidText.clean(report.summary)).font(.footnote).foregroundStyle(.secondary)
             if let engine = report.engine {
                 Text(L10n.t("Рушій: \(engine)", "Engine: \(engine)")).font(.caption2.monospaced())
             }
@@ -344,7 +341,7 @@ struct AndroidDetailView: View {
                         }
                     }
                     if let notes = library.notes, !notes.isEmpty {
-                        Text(notes.joined(separator: " · ")).font(.caption2).foregroundStyle(.orange)
+                        Text(notes.map { SideBotAndroidText.clean($0) }.joined(separator: " · ")).font(.caption2).foregroundStyle(.orange)
                     }
                 }
                 .padding(10)
@@ -355,7 +352,7 @@ struct AndroidDetailView: View {
     }
 }
 
-/// Full-screen experimental run: Husk's attempt, its frames and its log.
+/// Full-screen experimental run: the engine's attempt, its frames and its log.
 struct AndroidAttemptView: View {
     let entry: AndroidStore.Entry
     @Environment(\.dismiss) private var dismiss
@@ -449,7 +446,7 @@ struct AndroidAttemptView: View {
     private func start() {
         TLBridge.attemptReset()
         guard TLBridge.attemptStart(paths: [entry.apkURL.path], seconds: 60) else {
-            log = L10n.t("husk_tl_attempt_start відмовився стартувати.", "husk_tl_attempt_start refused to start.")
+            log = L10n.t("Рушій SideBot Android відмовився стартувати.", "The SideBot Android engine refused to start.")
             finished = true
             return
         }
@@ -462,7 +459,7 @@ struct AndroidAttemptView: View {
                 }
                 if TLBridge.attemptDone().done {
                     finished = true
-                    log = TLBridge.attemptLog() ?? ""
+                    log = SideBotAndroidText.clean(TLBridge.attemptLog() ?? "")
                     timer?.invalidate()
                 }
             }

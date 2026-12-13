@@ -35,8 +35,39 @@ final class CertificateStore {
     func load() {
         p12 = read(account: p12Account)
         password = read(account: passwordAccount).flatMap { String(data: $0, encoding: .utf8) }
+        if p12 == nil {
+            _ = autoImportFromDocuments()
+        }
         SideBotLCRuntime.setCertificateData(p12, password: password)
     }
+
+    /// Picks up a .p12 that the sideloader pushed into `Documents/` over HouseArrest. The password comes from
+    /// `Documents/cert_password.txt` (or is empty) and that file is deleted once the Keychain has the certificate.
+    @discardableResult
+    func autoImportFromDocuments() -> Bool {
+        guard p12 == nil else { return false }
+        let fm = FileManager.default
+        let documents = RuntimePaths.documents
+        let fileURL = documents.appendingPathComponent("cert.p12")
+        guard fm.fileExists(atPath: fileURL.path), let data = try? Data(contentsOf: fileURL) else { return false }
+        let passwordURL = documents.appendingPathComponent("cert_password.txt")
+        let rawPassword = (try? String(contentsOf: passwordURL, encoding: .utf8)) ?? ""
+        let candidate = rawPassword.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            try importCertificate(p12Data: data, password: candidate)
+        } catch {
+            // Try an unencrypted bundle as well: some tools export the identity without a password.
+            guard !candidate.isEmpty, (try? importCertificate(p12Data: data, password: "")) != nil else {
+                lastAutoImportError = error.localizedDescription
+                return false
+            }
+        }
+        // The password file has done its job; the certificate itself stays in Documents so the sideloader can reuse it.
+        try? fm.removeItem(at: passwordURL)
+        return true
+    }
+
+    private(set) var lastAutoImportError: String?
 
     /// Validates the p12 with ZSign and only then stores it. Returns the certificate's team id.
     @discardableResult

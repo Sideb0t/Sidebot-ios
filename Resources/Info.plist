@@ -38,6 +38,12 @@
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<!-- Game Mode: the same entitlement-free plist switches iPadOS/iOS to a higher performance profile for
+	     games and the WebView game stream. GCSupportsGameMode is the GameController key older systems read. -->
+	<key>LSSupportsGameMode</key>
+	<true/>
+	<key>GCSupportsGameMode</key>
+	<true/>
 	<!-- Keep-alive: silent audio loop, background location, and background fetch (the new requirement). -->
 	<key>UIBackgroundModes</key>
 	<array>
@@ -86,6 +92,9 @@
 		<string>wireguard</string>
 		<string>clashmi</string>
 		<string>sing-box</string>
+		<string>utm</string>
+		<string>swipterm</string>
+		<string>idroid</string>
 	</array>
 	<!-- Share Sheet / "Open in SideBot": .ipa, .p12 and .mobiledevicepairing. -->
 	<key>CFBundleDocumentTypes</key>

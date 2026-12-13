@@ -4,6 +4,16 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
+/// What the embedded UI asked the host to pick. RootView shows the matching document picker.
+enum PickerKind: String, Identifiable {
+    case ipa
+    case p12
+    case pairing
+    case apk
+
+    var id: String { rawValue }
+}
+
 /// UI state plus the actions the tabs, the deep links and Shortcuts all share.
 @MainActor
 final class SideBotModel: ObservableObject {
@@ -38,18 +48,32 @@ final class SideBotModel: ObservableObject {
     /// A .p12 or pairing file handed to the app through the Share Sheet / onOpenURL, waiting in Settings.
     @Published var pendingP12URL: URL?
     @Published var pendingPairingName: String?
+    /// Whether the web tab is on a live server or on the interface bundled in the app.
+    @Published var serverMode = "offline"
+    /// Last Loopback VPN answer, shown by the offline UI's Settings and Terminal.
+    @Published var vpnStatus = "unknown"
+    @Published var vpnDetail = ""
+    /// The Linux / Docker viewer address (Games → Linux / Docker).
+    @Published var idroidURL: String
+    /// A file picker the web UI asked for; RootView presents it.
+    @Published var picker: PickerKind?
+    /// Password typed for the .p12 before its picker opened.
+    @Published var pendingPassword: String?
 
     let keeper = BackgroundKeeper.shared
     private let library = GuestLibrary.shared
     private var keeperCancellable: AnyCancellable?
 
     private static let serverKey = "serverURL"
+    private static let idroidKey = "idroidURL"
 
     private init() {
         serverURL = UserDefaults.standard.string(forKey: Self.serverKey) ?? "http://127.0.0.1:8080"
+        idroidURL = UserDefaults.standard.string(forKey: Self.idroidKey) ?? ""
         SideBotLCRuntime.prepareHost(withURLScheme: "sidebot")
         RuntimePaths.prepareDirectories()
         CertificateStore.shared.load()
+        autoPickupIncomingFiles()
         refreshInstalled()
         keeper.restore()
         // Views read `model.keeper.mode`; pass the keeper's changes through so they refresh.
@@ -60,6 +84,102 @@ final class SideBotModel: ObservableObject {
         updateLiveActivity()
     }
 
+    // MARK: Incoming files (HouseArrest / sideloader)
+
+    /// The sideloader pushes files into `Documents/` over HouseArrest after an install. A .p12 and its password
+    /// are imported by CertificateStore on load; a pairing file is copied into `Documents/Pairing` here.
+    func autoPickupIncomingFiles() {
+        autoPickupPairingFiles()
+        if CertificateStore.shared.autoImportFromDocuments() {
+            certificate = CertificateStore.shared.info
+            statusLine = L10n.t("Сертифікат підхоплено з Documents/cert.p12",
+                                "Certificate picked up from Documents/cert.p12")
+            updateLiveActivity()
+        }
+    }
+
+    private func autoPickupPairingFiles() {
+        let fm = FileManager.default
+        let documents = RuntimePaths.documents
+        let candidates = [
+            documents.appendingPathComponent("SideStore/Documents/ALTPairingFile.mobiledevicepairing"),
+            documents.appendingPathComponent("ALTPairingFile.mobiledevicepairing"),
+            documents.appendingPathComponent("SideStore/Documents/ALTPairingFile.mobiledevicepairingrecord"),
+            documents.appendingPathComponent("ALTPairingFile.mobiledevicepairingrecord"),
+        ]
+        let destinationDirectory = documents.appendingPathComponent("Pairing", isDirectory: true)
+        try? fm.createDirectory(at: destinationDirectory, withIntermediateDirectories: true)
+        for source in candidates where fm.fileExists(atPath: source.path) {
+            let destination = destinationDirectory.appendingPathComponent(source.lastPathComponent)
+            if fm.fileExists(atPath: destination.path) { continue }
+            if (try? fm.copyItem(at: source, to: destination)) != nil {
+                statusLine = L10n.t("Файл парування підхоплено: \(source.lastPathComponent)",
+                                    "Pairing file picked up: \(source.lastPathComponent)")
+            }
+        }
+    }
+
+    /// Called when the app comes back to the foreground: a sideloader may have pushed files meanwhile.
+    func didBecomeActive() {
+        autoPickupIncomingFiles()
+        refreshInstalled()
+        Task { self.certificate = await CertificateStore.shared.validate() }
+    }
+
+    // MARK: File pickers for the embedded UI
+
+    func requestPicker(_ kind: PickerKind, p12Password: String? = nil) {
+        pendingPassword = p12Password
+        picker = kind
+    }
+
+    func handlePickedFile(_ url: URL) {
+        guard let kind = picker else { return }
+        picker = nil
+        switch kind {
+        case .ipa:
+            Task {
+                if let error = await install(fileURL: url) { errorMessage = error }
+            }
+        case .p12:
+            let password = pendingPassword ?? ""
+            pendingPassword = nil
+            Task {
+                if let error = await importCertificate(fileURL: url, password: password) {
+                    errorMessage = error
+                }
+            }
+        case .pairing:
+            pendingPairingName = importPairing(fileURL: url)
+        case .apk:
+            Task { await AndroidStore.shared.importAPK(from: url) }
+        }
+    }
+
+    func cancelPicker() {
+        picker = nil
+        pendingPassword = nil
+    }
+
+    func setIDroidURL(_ value: String) {
+        idroidURL = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        UserDefaults.standard.set(idroidURL, forKey: Self.idroidKey)
+    }
+
+    func setVPN(_ result: LoopbackVPN.ProbeResult) {
+        switch result {
+        case .up(let port):
+            vpnStatus = "up"
+            vpnDetail = "10.7.0.1:\(port)"
+        case .down:
+            vpnStatus = "down"
+            vpnDetail = ""
+        case .unknown:
+            vpnStatus = "unknown"
+            vpnDetail = ""
+        }
+    }
+
     // MARK: Basics
 
     func refreshInstalled() {
@@ -68,8 +188,10 @@ final class SideBotModel: ObservableObject {
     }
 
     func saveServerURL(_ value: String) {
-        serverURL = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        UserDefaults.standard.set(serverURL, forKey: Self.serverKey)
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        UserDefaults.standard.set(trimmed, forKey: Self.serverKey)
+        guard trimmed != serverURL else { return }
+        serverURL = trimmed
         updateLiveActivity()
     }
 
@@ -190,6 +312,11 @@ final class SideBotModel: ObservableObject {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    func remove(bundleID: String) {
+        guard let app = installed.first(where: { $0.bundleID == bundleID }) else { return }
+        remove(app)
     }
 
     // MARK: Launch

@@ -74,6 +74,7 @@ struct SettingsTab: View {
                 .font(.footnote.monospaced())
             Button(L10n.t("Зберегти адресу", "Save address")) {
                 model.saveServerURL(serverDraft)
+                NotificationCenter.default.post(name: .sideBotServerChanged, object: nil)
             }
         } header: {
             Text(L10n.t("Сервер SideBot", "SideBot server"))
