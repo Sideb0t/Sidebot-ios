@@ -49,9 +49,8 @@ jobs:
           set -o pipefail
           xcodebuild -project SideBot.xcodeproj -target SideBotAgent \
             -configuration Release -sdk iphoneos \
-            -derivedDataPath build/AgentDerived \
             build CODE_SIGNING_ALLOWED=NO 2>&1 | tee agent-build-log.txt | tail -40
-          cp build/AgentDerived/Build/Products/Release-iphoneos/SideBotAgent.dylib SideBotAgent.dylib
+          cp build/Release-iphoneos/SideBotAgent.dylib SideBotAgent.dylib
           codesign -f -s - --timestamp=none SideBotAgent.dylib
           file SideBotAgent.dylib
 
