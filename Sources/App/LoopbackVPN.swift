@@ -57,6 +57,30 @@ enum LoopbackVPN {
         }
     }
 
+    /// Opens the first tunnel app that answers, in `targets` order. Returns false when none of them is installed.
+    @discardableResult
+    static func enableFirstAvailable(completion: ((String?) -> Void)? = nil) -> Bool {
+        guard let target = targets.first(where: { target in
+            guard let url = URL(string: target.scheme) else { return false }
+            return UIApplication.shared.canOpenURL(url)
+        }), let url = URL(string: target.scheme) else {
+            completion?(nil)
+            return false
+        }
+        UIApplication.shared.open(url, options: [:]) { opened in
+            completion?(opened ? target.title : nil)
+        }
+        return true
+    }
+
+    /// Whether any of the tunnel apps is installed at all.
+    static var anyInstalled: Bool {
+        targets.contains { target in
+            guard let url = URL(string: target.scheme) else { return false }
+            return UIApplication.shared.canOpenURL(url)
+        }
+    }
+
     private static func connectTest(host: String, port: UInt16, timeout: TimeInterval) -> Bool {
         var hints = addrinfo()
         hints.ai_socktype = SOCK_STREAM
@@ -130,7 +154,7 @@ struct LoopbackVPNButton: View {
             .foregroundStyle(tint)
         }
         .buttonStyle(.plain)
-        .onAppear(perform: refresh)
+        .onAppear { refresh() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             // Coming back from the tunnel app: ask 10.7.0.1 again.
             refresh(after: 0.6)
