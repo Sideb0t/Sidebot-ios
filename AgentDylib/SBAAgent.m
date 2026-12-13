@@ -83,10 +83,10 @@ static const uint16_t SBAAgentPort = 8788;
         }
     }
 
-    if ([path isEqualToString:@"/health"]) {
+    if ([routePath isEqualToString:@"/health"]) {
         return SBAJSONResponse(@{@"ok": @YES}, contentType);
     }
-    if ([path isEqualToString:@"/"] || [path isEqualToString:@"/status"]) {
+    if ([routePath isEqualToString:@"/"] || [routePath isEqualToString:@"/status"]) {
         CGSize size = UIScreen.mainScreen.bounds.size;
         return SBAJSONResponse(@{@"ok": @YES,
                                  @"port": @(SBAAgentPort),
@@ -94,7 +94,7 @@ static const uint16_t SBAAgentPort = 8788;
                                  @"endpoints": @[@"GET /screenshot", @"POST /tap", @"POST /swipe"]},
                                contentType);
     }
-    if ([path isEqualToString:@"/screenshot"]) {
+    if ([routePath isEqualToString:@"/screenshot"]) {
         NSString *format = query[@"format"] ?: @"png";
         CGFloat scale = query[@"scale"] ? (CGFloat)[query[@"scale"] doubleValue] : 0;
         NSString *error = nil;
@@ -103,7 +103,7 @@ static const uint16_t SBAAgentPort = 8788;
         if (contentType) *contentType = ([format.lowercaseString hasPrefix:@"jp"]) ? @"image/jpeg" : @"image/png";
         return image;
     }
-    if ([path isEqualToString:@"/tap"] && [method isEqualToString:@"POST"]) {
+    if ([routePath isEqualToString:@"/tap"] && [method isEqualToString:@"POST"]) {
         NSDictionary *json = [self jsonFromBody:body];
         CGPoint point = [self pointFromJSON:json xKey:@"x" yKey:@"y" altX:nil altY:nil];
         __block NSData *response = nil;
@@ -117,7 +117,7 @@ static const uint16_t SBAAgentPort = 8788;
         if (contentType) *contentType = @"application/json";
         return response ?: SBAJSONResponse(@{@"ok": @NO, @"error": @"tap timed out"}, contentType);
     }
-    if ([path isEqualToString:@"/swipe"] && [method isEqualToString:@"POST"]) {
+    if ([routePath isEqualToString:@"/swipe"] && [method isEqualToString:@"POST"]) {
         NSDictionary *json = [self jsonFromBody:body];
         CGPoint from = [self pointFromJSON:json xKey:@"x1" yKey:@"y1" altX:@"x" altY:@"y"];
         CGPoint to = [self pointFromJSON:json xKey:@"x2" yKey:@"y2" altX:nil altY:nil];
@@ -134,7 +134,7 @@ static const uint16_t SBAAgentPort = 8788;
         if (contentType) *contentType = @"application/json";
         return response ?: SBAJSONResponse(@{@"ok": @NO, @"error": @"swipe timed out"}, contentType);
     }
-    if ([path isEqualToString:@"/button"] && [method isEqualToString:@"POST"]) {
+    if ([routePath isEqualToString:@"/button"] && [method isEqualToString:@"POST"]) {
         NSDictionary *json = [self jsonFromBody:body];
         BOOL visible = json[@"visible"] ? [json[@"visible"] boolValue] : YES;
         dispatch_async(dispatch_get_main_queue(), ^{ [self setButtonVisible:visible]; });
