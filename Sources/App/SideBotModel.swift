@@ -85,7 +85,8 @@ final class SideBotModel: ObservableObject {
                                  mode: keeper.mode,
                                  status: L10n.t("SideBot працює", "SideBot is running"),
                                  detail: detail,
-                                 apps: installed.count)
+                                 apps: installed.count,
+                                 expiresAt: certificate?.expiresAt)
         WidgetCenter.shared.reloadAllTimelines()
     }
 

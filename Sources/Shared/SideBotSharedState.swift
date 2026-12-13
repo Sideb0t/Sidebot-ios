@@ -16,6 +16,7 @@ enum SideBotSharedState {
         static let status = "sb.status"
         static let detail = "sb.detail"
         static let updatedAt = "sb.updatedAt"
+        static let expiresAt = "sb.expiresAt"
         static let apps = "sb.appCount"
     }
 
@@ -23,7 +24,8 @@ enum SideBotSharedState {
         UserDefaults(suiteName: groupIdentifier) ?? .standard
     }
 
-    static func write(certificateDays: Int, mode: KeepAliveMode, status: String, detail: String, apps: Int) {
+    static func write(certificateDays: Int, mode: KeepAliveMode, status: String, detail: String, apps: Int,
+                      expiresAt: Date? = nil) {
         for store in [UserDefaults(suiteName: groupIdentifier), .standard] {
             guard let store else { continue }
             store.set(certificateDays, forKey: Key.certificateDays)
@@ -32,6 +34,7 @@ enum SideBotSharedState {
             store.set(detail, forKey: Key.detail)
             store.set(apps, forKey: Key.apps)
             store.set(Date(), forKey: Key.updatedAt)
+            if let expiresAt { store.set(expiresAt, forKey: Key.expiresAt) }
         }
     }
 
@@ -42,6 +45,8 @@ enum SideBotSharedState {
         var status: String
         var detail: String
         var appCount: Int
+        var updatedAt: Date?
+        var expiresAt: Date?
 
         var modeTitle: String {
             (KeepAliveMode(rawValue: mode) ?? .off).title
@@ -49,7 +54,15 @@ enum SideBotSharedState {
 
         static var empty: Snapshot {
             Snapshot(certificateDays: -1, mode: KeepAliveMode.off.rawValue,
-                     status: "SideBot", detail: "", appCount: 0)
+                     status: "SideBot", detail: "", appCount: 0, updatedAt: nil, expiresAt: nil)
+        }
+
+        /// The HH:mm shown under the days: the certificate's expiry time when known, else the last refresh.
+        var clock: String? {
+            guard let date = expiresAt ?? updatedAt else { return nil }
+            let formatter = DateFormatter()
+            formatter.dateFormat = "HH:mm"
+            return formatter.string(from: date)
         }
     }
 
@@ -63,6 +76,8 @@ enum SideBotSharedState {
                         mode: store.string(forKey: Key.keepAliveMode) ?? KeepAliveMode.off.rawValue,
                         status: store.string(forKey: Key.status) ?? "SideBot",
                         detail: store.string(forKey: Key.detail) ?? "",
-                        appCount: store.integer(forKey: Key.apps))
+                        appCount: store.integer(forKey: Key.apps),
+                        updatedAt: store.object(forKey: Key.updatedAt) as? Date,
+                        expiresAt: store.object(forKey: Key.expiresAt) as? Date)
     }
 }

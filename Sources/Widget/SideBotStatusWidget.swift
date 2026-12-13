@@ -14,7 +14,9 @@ struct SideBotStatusProvider: TimelineProvider {
                                                                               mode: KeepAliveMode.audio.rawValue,
                                                                               status: "SideBot",
                                                                               detail: "127.0.0.1:8080",
-                                                                              appCount: 3))
+                                                                              appCount: 3,
+                                                                              updatedAt: Date(),
+                                                                              expiresAt: Date()))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (SideBotStatusEntry) -> Void) {
@@ -72,9 +74,16 @@ struct SideBotStatusView: View {
                 Text("SB")
                     .font(.system(size: 8, weight: .semibold, design: .rounded))
             } currentValueLabel: {
-                Text(daysText)
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .minimumScaleFactor(0.6)
+                VStack(spacing: -1) {
+                    Text(daysText)
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .minimumScaleFactor(0.6)
+                    if let clock = entry.snapshot.clock {
+                        Text(clock)
+                            .font(.system(size: 8, weight: .medium, design: .rounded))
+                            .minimumScaleFactor(0.6)
+                    }
+                }
             }
             .gaugeStyle(.accessoryCircular)
             .tint(daysColor)
