@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
 final class AndroidStore: ObservableObject {
     static let shared = AndroidStore()
 
-    struct Entry: Identifiable, Hashable {
+    struct Entry: Identifiable {
         let id: String
         let name: String
         let apkURL: URL

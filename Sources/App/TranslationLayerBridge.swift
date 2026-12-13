@@ -47,10 +47,10 @@ enum TLBridge {
     }
 
     static func scan(paths: [String]) -> ScanResult {
-        let cPaths = paths.map { strdup($0) }
-        defer { cPaths.forEach { free($0) } }
-        var mutable = cPaths
-        guard let raw = mutable.withUnsafeMutableBufferPointer({ buffer -> UnsafeMutablePointer<CChar>? in
+        let owned: [UnsafeMutablePointer<CChar>?] = paths.map { strdup($0) }
+        defer { owned.forEach { free($0) } }
+        let pointers: [UnsafePointer<CChar>?] = owned.map { UnsafePointer($0) }
+        guard let raw = pointers.withUnsafeBufferPointer({ buffer -> UnsafeMutablePointer<CChar>? in
             husk_tl_scan(buffer.baseAddress, Int32(buffer.count))
         }) else {
             return ScanResult(report: nil, rawJSON: "", error: "husk_tl_scan ran out of memory")
@@ -64,10 +64,10 @@ enum TLBridge {
     /// Starts Husk's own in-process attempt: loads the APKs' arm64 libraries into JIT memory, relocates them
     /// against the shim and runs a NativeActivity lifecycle for `seconds`. `false` means it refused to start.
     static func attemptStart(paths: [String], seconds: Int) -> Bool {
-        let cPaths = paths.map { strdup($0) }
-        defer { cPaths.forEach { free($0) } }
-        var mutable = cPaths
-        let started = mutable.withUnsafeMutableBufferPointer { buffer -> Int32 in
+        let owned: [UnsafeMutablePointer<CChar>?] = paths.map { strdup($0) }
+        defer { owned.forEach { free($0) } }
+        let pointers: [UnsafePointer<CChar>?] = owned.map { UnsafePointer($0) }
+        let started = pointers.withUnsafeBufferPointer { buffer -> Int32 in
             husk_tl_attempt_start(buffer.baseAddress, Int32(buffer.count), Int32(seconds))
         }
         return started == 0
@@ -142,14 +142,3 @@ enum TLBridge {
     }
 }
 
-// MARK: - Installed APKs, scanned on demand
-
-struct AndroidApp: Identifiable, Hashable {
-    let id: String
-    let name: String
-    let apkURL: URL
-    let addedAt: Date
-    var report: TLReport?
-
-    var librariesCount: Int { report?.libraries?.count ?? 0 }
-}
