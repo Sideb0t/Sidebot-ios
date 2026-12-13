@@ -2,6 +2,7 @@ import SwiftUI
 import WebKit
 
 /// One WKWebView plus the navigation state the toolbar shows.
+@MainActor
 final class WebController: NSObject, ObservableObject, WKNavigationDelegate {
     let webView: WKWebView
     let bridge = SideBotWebBridge()
@@ -25,7 +26,6 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate {
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         configuration.userContentController.add(bridge, name: SideBotWebBridge.handlerName)
-        bridge.model = nil
         webView.navigationDelegate = self
         webView.allowsBackForwardNavigationGestures = true
         webView.isOpaque = false

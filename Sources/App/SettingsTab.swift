@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct SettingsTab: View {
@@ -27,6 +28,12 @@ struct SettingsTab: View {
             .background(Theme.background.ignoresSafeArea())
             .navigationTitle(L10n.t("Налаштування", "Settings"))
             .onAppear { serverDraft = model.serverURL }
+            .onChange(of: model.pendingP12URL) { _, url in
+                guard let url else { return }
+                pendingCertificate = url
+                password = ""
+                showPasswordSheet = true
+            }
             .fileImporter(isPresented: $showP12Importer,
                           allowedContentTypes: [UTType(filenameExtension: "p12") ?? .data, .data]) { result in
                 if case .success(let url) = result {

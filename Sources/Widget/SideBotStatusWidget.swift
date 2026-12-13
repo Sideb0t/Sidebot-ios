@@ -58,15 +58,26 @@ struct SideBotStatusView: View {
     }
     private var modeText: String { entry.snapshot.modeTitle }
 
+    /// The ring's fill: 7 days or more is full, 0 is empty, unknown shows empty.
+    private var ringValue: Double {
+        guard days >= 0 else { return 0 }
+        return min(Double(days), 7)
+    }
+
     var body: some View {
         switch family {
         case .accessoryCircular:
-            Gauge(value: days < 0 ? 0 : min(Double(days), 30), in: 0...30) {
-                Image(systemName: "shippingbox.fill")
+            // Ring fills with the days left (7 → full, 0 → empty); big number in the middle, "SB" under it.
+            Gauge(value: ringValue, in: 0...7) {
+                Text("SB")
+                    .font(.system(size: 8, weight: .semibold, design: .rounded))
             } currentValueLabel: {
-                Text(daysText).font(.system(size: 11, weight: .bold, design: .rounded))
+                Text(daysText)
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .minimumScaleFactor(0.6)
             }
             .gaugeStyle(.accessoryCircular)
+            .tint(daysColor)
             .widgetURL(URL(string: "sidebot://open?tab=settings"))
 
         case .accessoryInline:
