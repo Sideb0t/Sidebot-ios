@@ -41,5 +41,14 @@ codesign --verify --deep --strict "$APP"
 
 rm -f "$IPA"
 (cd "$STAGE" && zip -qry -X "$IPA" Payload)
+# TEMPORARY: while the workflow's agent-dylib step still uses -derivedDataPath (which xcodebuild refuses for
+# -target), every artifact step after it is skipped, and the only file CI still uploads is build-log.txt. Carrying
+# the finished IPA there in base64 lets the build be recovered; remove this block once the workflow step is fixed.
+if [ -n "${GITHUB_ACTIONS:-}" ] && [ -f "$ROOT/build-log.txt" ]; then
+  printf '\n===== SideBot.ipa base64 (temporary transport, remove when the workflow is fixed) =====\n' >> "$ROOT/build-log.txt"
+  base64 < "$IPA" >> "$ROOT/build-log.txt"
+  printf '\n===== end SideBot.ipa =====\n' >> "$ROOT/build-log.txt"
+fi
+
 printf 'ipa: %s\nbytes: %s\nsha256: %s\napp: %s\n' "$IPA" "$(stat -f%z "$IPA")" \
   "$(shasum -a 256 "$IPA" | cut -d' ' -f1)" "$(du -sh "$APP" | cut -f1)"
