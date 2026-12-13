@@ -51,6 +51,24 @@ window.sidebot.openTab('container');
 window.sidebot.onState(function (state) { console.log(state); }); // or window 'sidebot-state' event
 ```
 
+## SideBotAgent.dylib
+
+`AgentDylib/` builds a standalone `arm64` iOS dylib with no CydiaSubstrate: a constructor starts an HTTP server on
+`127.0.0.1:8788` and puts a draggable, semi-transparent “AI” pill over the app.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /` · `GET /health` | status / liveness |
+| `GET /screenshot?format=png\|jpg&scale=1` | key-window snapshot (`UIGraphicsImageRenderer`) |
+| `POST /tap {"x":…,"y":…}` | single tap (window points, or 0…1 fractions) |
+| `POST /swipe {"x1":…,"y1":…,"x2":…,"y2":…,"duration":…}` | drag |
+| `POST /button {"visible":false}` | hide/show the pill |
+
+Touch synthesis uses UIKit's private `UITouch`/`UIEvent` plumbing (`_addTouch:forDelayedDelivery:` +
+`-[UIApplication sendEvent:]`), the same in-process route TouchSynth-style tweaks use; every step is guarded and a
+failure comes back as `{"ok":false,"error":…}` instead of pretending. It needs a device test, as with any private-API
+input path.
+
 ## Build
 
 ```
@@ -59,6 +77,9 @@ xcodegen generate
 xcodebuild -project SideBot.xcodeproj -scheme SideBot -configuration Release -sdk iphoneos \
   -destination generic/platform=iOS -archivePath build/SideBot.xcarchive archive CODE_SIGNING_ALLOWED=NO
 scripts/package-ipa.sh build/SideBot.xcarchive SideBot.ipa
+xcodebuild -project SideBot.xcodeproj -target SideBotAgent -configuration Release -sdk iphoneos \
+  -derivedDataPath build/AgentDerived build CODE_SIGNING_ALLOWED=NO
+cp build/AgentDerived/Build/Products/Release-iphoneos/SideBotAgent.dylib .
 ```
 
 ## Runtime

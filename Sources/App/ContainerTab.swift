@@ -45,8 +45,8 @@ struct ContainerTab: View {
                 case .success(let urls):
                     guard let url = urls.first else { return }
                     Task {
-                        if let error = await model.install(fileURL: url) {
-                            model.errorMessage = error
+                        if let error = await self.model.install(fileURL: url) {
+                            self.model.errorMessage = error
                         }
                     }
                 case .failure(let error):
@@ -262,8 +262,8 @@ struct GuestRow: View {
     private func launch(jit: Bool) {
         working = true
         Task {
-            await model.launch(app, jit: jit)
-            working = false
+            await self.model.launch(app, jit: jit)
+            self.working = false
         }
     }
 }

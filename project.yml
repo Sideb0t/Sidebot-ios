@@ -124,6 +124,23 @@ targets:
         SKIP_INSTALL: YES
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
 
+  # ---- SideBotAgent.dylib: screenshot/tap/swipe HTTP server for games, loaded with a constructor ----
+  SideBotAgent:
+    type: library.dynamic
+    platform: iOS
+    sources:
+      - path: AgentDylib
+    settings:
+      base:
+        PRODUCT_NAME: SideBotAgent
+        PRODUCT_BUNDLE_IDENTIFIER: com.sidebot.ios.agent
+        PRODUCT_MODULE_NAME: SideBotAgent
+        EXECUTABLE_PREFIX: ""
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: NO
+        CLANG_CXX_LANGUAGE_STANDARD: gnu++20
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
+
   # ---- LiveProcess: the extension guest .ipa run inside (com.apple.ar.viewer) ----
   LiveProcess:
     type: app-extension

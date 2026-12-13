@@ -51,7 +51,7 @@ final class SideBotModel: ObservableObject {
         CertificateStore.shared.load()
         refreshInstalled()
         keeper.restore()
-        Task { certificate = await CertificateStore.shared.validate() }
+        Task { self.certificate = await CertificateStore.shared.validate() }
         updateLiveActivity()
     }
 
@@ -278,7 +278,7 @@ final class SideBotModel: ObservableObject {
             errorMessage = L10n.t("Невідoма команда: \(url.absoluteString)", "Unknown command: \(url.absoluteString)")
             return
         }
-        Task { await perform(link) }
+        Task { await self.perform(link) }
     }
 
     /// "Open in SideBot" from the Share Sheet / Files: .ipa installs, .p12 goes to Settings for its password,
@@ -295,7 +295,7 @@ final class SideBotModel: ObservableObject {
         if name.hasSuffix(".ipa") {
             selectedTab = .container
             Task {
-                if let error = await install(fileURL: source) { errorMessage = error }
+                if let error = await self.install(fileURL: source) { self.errorMessage = error }
             }
         } else if name.hasSuffix(".p12") || name.hasSuffix(".pfx") {
             selectedTab = .settings

@@ -53,18 +53,18 @@ enum SideBotDeepLink: Equatable {
 
 /// The shareable descriptions used by the Settings screen and the report.
 enum DeepLinkCatalog {
-    static let entries: [(scheme: String, purpose: String)] = [
-        ("sidebot://install?url=<ipa>&bundle=<id>&name=<title>",
-         L10n.t("Завантажити, підписати й установити .ipa за посиланням", "Download, sign and install an .ipa from a URL")),
-        ("sidebot://launch?guest=<bundle|name>&jit=true",
-         L10n.t("Запустити гостьовий додаток (з JIT-прапорцем або без)", "Launch a guest app (with or without the JIT flag)")),
-        ("sidebot://refresh-all",
-         L10n.t("Перепідписати всі встановлені додатки", "Re-sign every installed app")),
-        ("sidebot://keep-alive?mode=audio|location|off",
-         L10n.t("Перемкнути режим утримання фону", "Switch the background keep-alive mode")),
-        ("sidebot://import-cert?url=<p12>&password=<pass>",
-         L10n.t("Імпортувати сертифікат .p12", "Import a .p12 certificate")),
-        ("sidebot://open?tab=sidebot|container|settings",
-         L10n.t("Відкрити потрібну вкладку", "Open a tab")),
+    struct Entry: Identifiable {
+        let scheme: String
+        let purpose: String
+        var id: String { scheme }
+    }
+
+    static let entries: [Entry] = [
+        Entry(scheme: "sidebot://install?url=<ipa>&bundle=<id>&name=<title>", purpose: L10n.t("Завантажити, підписати й установити .ipa за посиланням", "Download, sign and install an .ipa from a URL")),
+        Entry(scheme: "sidebot://launch?guest=<bundle|name>&jit=true", purpose: L10n.t("Запустити гостьовий додаток (з JIT-прапорцем або без)", "Launch a guest app (with or without the JIT flag)")),
+        Entry(scheme: "sidebot://refresh-all", purpose: L10n.t("Перепідписати всі встановлені додатки", "Re-sign every installed app")),
+        Entry(scheme: "sidebot://keep-alive?mode=audio|location|off", purpose: L10n.t("Перемкнути режим утримання фону", "Switch the background keep-alive mode")),
+        Entry(scheme: "sidebot://import-cert?url=<p12>&password=<pass>", purpose: L10n.t("Імпортувати сертифікат .p12", "Import a .p12 certificate")),
+        Entry(scheme: "sidebot://open?tab=sidebot|container|settings", purpose: L10n.t("Відкрити потрібну вкладку", "Open a tab")),
     ]
 }

@@ -14,7 +14,7 @@ final class SideBotWebBridge: NSObject, WKScriptMessageHandler {
         guard message.name == Self.handlerName, let body = message.body as? [String: Any] else { return }
         let action = (body["action"] as? String)?.lowercased() ?? ""
         Task { @MainActor in
-            guard let model else { return }
+            guard let model = self.model else { return }
             switch action {
             case "state", "status":
                 break
@@ -22,7 +22,7 @@ final class SideBotWebBridge: NSObject, WKScriptMessageHandler {
                 let mode = KeepAliveMode(rawValue: (body["mode"] as? String)?.lowercased() ?? "off") ?? .off
                 model.setKeepAlive(mode)
             case "audio":
-                let on = (body["on"] as? Bool) ?? ((body["on"] as? Int) ?? 0 == 1)
+                let on = Self.boolValue(body["on"])
                 var mode = model.keeper.mode
                 switch (on, mode) {
                 case (true, .off): mode = .audio
@@ -33,7 +33,7 @@ final class SideBotWebBridge: NSObject, WKScriptMessageHandler {
                 }
                 model.setKeepAlive(mode)
             case "location":
-                let on = (body["on"] as? Bool) ?? ((body["on"] as? Int) ?? 0 == 1)
+                let on = Self.boolValue(body["on"])
                 var mode = model.keeper.mode
                 switch (on, mode) {
                 case (true, .off): mode = .location
@@ -67,6 +67,14 @@ final class SideBotWebBridge: NSObject, WKScriptMessageHandler {
             }
             model.updateLiveActivity()
         }
+    }
+
+    /// JS sends booleans, but a page may send 1/0 too.
+    private static func boolValue(_ value: Any?) -> Bool {
+        if let flag = value as? Bool { return flag }
+        if let number = value as? NSNumber { return number.boolValue }
+        if let text = value as? String { return ["1", "true", "on", "yes"].contains(text.lowercased()) }
+        return false
     }
 }
 

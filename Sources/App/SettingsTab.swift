@@ -111,12 +111,12 @@ struct SettingsTab: View {
 
             if model.certificate != nil {
                 Button {
-                    Task { await model.validateCertificate() }
+                    Task { await self.model.validateCertificate() }
                 } label: {
                     Label(L10n.t("Перевірити сертифікат", "Check certificate"), systemImage: "checkmark.shield")
                 }
                 Button {
-                    Task { await model.refreshAll() }
+                    Task { await self.model.refreshAll() }
                 } label: {
                     Label(L10n.t("Підписати всі додатки", "Re-sign every app"), systemImage: "signature")
                 }
@@ -273,8 +273,8 @@ struct SettingsTab: View {
                         guard let url = pendingCertificate else { return }
                         showPasswordSheet = false
                         Task {
-                            if let error = await model.importCertificate(fileURL: url, password: password) {
-                                model.errorMessage = error
+                            if let error = await self.model.importCertificate(fileURL: url, password: password) {
+                                self.model.errorMessage = error
                             }
                         }
                     }

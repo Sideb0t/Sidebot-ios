@@ -44,6 +44,17 @@ jobs:
       - name: Package SideBot.ipa
         run: ./scripts/package-ipa.sh build/SideBot.xcarchive SideBot.ipa
 
+      - name: Build SideBotAgent.dylib
+        run: |
+          set -o pipefail
+          xcodebuild -project SideBot.xcodeproj -target SideBotAgent \
+            -configuration Release -sdk iphoneos \
+            -derivedDataPath build/AgentDerived \
+            build CODE_SIGNING_ALLOWED=NO 2>&1 | tee agent-build-log.txt | tail -40
+          cp build/AgentDerived/Build/Products/Release-iphoneos/SideBotAgent.dylib SideBotAgent.dylib
+          codesign -f -s - --timestamp=none SideBotAgent.dylib
+          file SideBotAgent.dylib
+
       - name: Verify archive layout
         run: |
           set -euo pipefail
@@ -65,12 +76,21 @@ jobs:
           path: SideBot.ipa
           if-no-files-found: error
 
+      - name: Upload agent dylib artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SideBotAgent-dylib
+          path: SideBotAgent.dylib
+          if-no-files-found: error
+
       - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: build-log
-          path: build-log.txt
+          path: |
+            build-log.txt
+            agent-build-log.txt
           if-no-files-found: ignore
 
       - name: Release
@@ -78,6 +98,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" SideBot.ipa \
+          gh release create "${GITHUB_REF_NAME}" SideBot.ipa SideBotAgent.dylib \
             --title "SideBot ${GITHUB_REF_NAME}" \
             --notes "Unsigned SideBot.ipa (sign with SideStore/AltStore or your own certificate). Built from ${GITHUB_SHA}."
