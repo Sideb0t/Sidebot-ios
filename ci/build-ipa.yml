@@ -14,76 +14,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Xcode and tools
-        run: |
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
-          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
-          xcodegen --version
+      - name: Build SideBot.ipa and SideBotAgent.dylib
+        run: ./scripts/ci-build.sh
 
-      - name: Fetch OpenSSL for ZSign
-        run: ./scripts/fetch-lc-deps.sh
-
-      - name: Generate Xcode project
-        run: xcodegen generate
-
-      - name: Resolve Swift packages
-        run: |
-          xcodebuild -project SideBot.xcodeproj -scheme SideBot \
-            -resolvePackageDependencies 2>&1 | tail -20
-
-      - name: Archive (unsigned)
-        run: |
-          set -o pipefail
-          xcodebuild -project SideBot.xcodeproj -scheme SideBot \
-            -configuration Release -sdk iphoneos -destination generic/platform=iOS \
-            -derivedDataPath build/DerivedData \
-            -archivePath build/SideBot.xcarchive \
-            archive CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-log.txt | tail -60
-
-      - name: Package SideBot.ipa
-        run: ./scripts/package-ipa.sh build/SideBot.xcarchive SideBot.ipa
-
-      - name: Build SideBotAgent.dylib
-        run: |
-          set -o pipefail
-          xcodebuild -project SideBot.xcodeproj -target SideBotAgent \
-            -configuration Release -sdk iphoneos \
-            -derivedDataPath build/AgentDerived \
-            build CODE_SIGNING_ALLOWED=NO 2>&1 | tee agent-build-log.txt | tail -40
-          cp build/AgentDerived/Build/Products/Release-iphoneos/SideBotAgent.dylib SideBotAgent.dylib
-          codesign -f -s - --timestamp=none SideBotAgent.dylib
-          file SideBotAgent.dylib
-
-      - name: Verify archive layout
-        run: |
-          set -euo pipefail
-          unzip -l SideBot.ipa | grep -E 'Payload/SideBot.app/(SideBot|Info.plist)$'
-          unzip -l SideBot.ipa | grep 'PlugIns/LiveProcess.appex/LiveProcess$'
-          unzip -l SideBot.ipa | grep 'Frameworks/LiveContainerShared.framework/LiveContainerShared$'
-          unzip -l SideBot.ipa | grep 'Frameworks/ZSign.dylib$'
-          rm -rf verify && mkdir verify && ditto -x -k SideBot.ipa verify
-          file verify/Payload/SideBot.app/SideBot
-          file verify/Payload/SideBot.app/PlugIns/LiveProcess.appex/LiveProcess
-          /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' verify/Payload/SideBot.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' verify/Payload/SideBot.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' verify/Payload/SideBot.app/PlugIns/LiveProcess.appex/Info.plist
-
-      - name: Upload IPA artifact
+      - name: Upload SideBot.ipa
         uses: actions/upload-artifact@v4
         with:
           name: SideBot-ipa
           path: SideBot.ipa
           if-no-files-found: error
 
-      - name: Upload agent dylib artifact
+      - name: Upload SideBotAgent.dylib
         uses: actions/upload-artifact@v4
         with:
           name: SideBotAgent-dylib
           path: SideBotAgent.dylib
           if-no-files-found: error
 
-      - name: Upload build log on failure
+      - name: Upload build logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -100,4 +48,4 @@ jobs:
         run: |
           gh release create "${GITHUB_REF_NAME}" SideBot.ipa SideBotAgent.dylib \
             --title "SideBot ${GITHUB_REF_NAME}" \
-            --notes "Unsigned SideBot.ipa (sign with SideStore/AltStore or your own certificate). Built from ${GITHUB_SHA}."
+            --notes "Unsigned SideBot.ipa plus SideBotAgent.dylib, built from ${GITHUB_SHA}."

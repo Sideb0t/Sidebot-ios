@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# The whole CI build, so the workflow file itself rarely needs edits (the GitHub App that pushes this repo may not
+# have the `workflows` permission). Runs on a macOS runner with Xcode installed.
+#
+# Outputs: SideBot.ipa, SideBotAgent.dylib, build-log.txt, agent-build-log.txt
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+echo "== Xcode =="
+xcodebuild -version
+xcrun --sdk iphoneos --show-sdk-version
+
+if ! command -v xcodegen >/dev/null 2>&1; then
+  brew install xcodegen
+fi
+xcodegen --version
+
+echo "== OpenSSL for ZSign =="
+./scripts/fetch-lc-deps.sh
+
+echo "== Project =="
+xcodegen generate
+
+echo "== Swift packages =="
+set -o pipefail
+xcodebuild -project SideBot.xcodeproj -scheme SideBot -resolvePackageDependencies 2>&1 | tail -20
+
+echo "== Archive SideBot (unsigned) =="
+xcodebuild -project SideBot.xcodeproj -scheme SideBot \
+  -configuration Release -sdk iphoneos -destination generic/platform=iOS \
+  -derivedDataPath build/DerivedData \
+  -archivePath build/SideBot.xcarchive \
+  archive CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-log.txt | tail -80
+
+echo "== Package IPA =="
+./scripts/package-ipa.sh build/SideBot.xcarchive SideBot.ipa
+
+echo "== SideBotAgent.dylib =="
+xcodebuild -project SideBot.xcodeproj -target SideBotAgent \
+  -configuration Release -sdk iphoneos \
+  -derivedDataPath build/AgentDerived \
+  build CODE_SIGNING_ALLOWED=NO 2>&1 | tee agent-build-log.txt | tail -40
+cp build/AgentDerived/Build/Products/Release-iphoneos/SideBotAgent.dylib SideBotAgent.dylib
+codesign -f -s - --timestamp=none SideBotAgent.dylib
+file SideBotAgent.dylib
+
+echo "== Verify IPA layout =="
+unzip -l SideBot.ipa | grep -E 'Payload/SideBot.app/(SideBot|Info.plist)$'
+unzip -l SideBot.ipa | grep 'PlugIns/LiveProcess.appex/LiveProcess$'
+unzip -l SideBot.ipa | grep 'PlugIns/SideBotActivity.appex/SideBotActivity$'
+unzip -l SideBot.ipa | grep 'Frameworks/LiveContainerShared.framework/LiveContainerShared$'
+unzip -l SideBot.ipa | grep 'Frameworks/ZSign.dylib$'
+rm -rf verify && mkdir verify && ditto -x -k SideBot.ipa verify
+file verify/Payload/SideBot.app/SideBot
+file verify/Payload/SideBot.app/PlugIns/LiveProcess.appex/LiveProcess
+/usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' verify/Payload/SideBot.app/Info.plist
+/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' verify/Payload/SideBot.app/Info.plist
+/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' verify/Payload/SideBot.app/PlugIns/LiveProcess.appex/Info.plist
+/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' verify/Payload/SideBot.app/PlugIns/SideBotActivity.appex/Info.plist
+
+echo "== Done =="
+ls -l SideBot.ipa SideBotAgent.dylib
