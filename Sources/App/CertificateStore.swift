@@ -68,7 +68,7 @@ final class CertificateStore {
     /// Expiry through ZSign (needs the p12 already injected).
     func validate() async -> CertificateInfo? {
         guard p12 != nil else { return nil }
-        let result = await withCheckedContinuation { (continuation: CheckedContinuation<(Int, TimeInterval, String?), Never>) in
+        let result = await withCheckedContinuation { (continuation: CheckedContinuation<(Int32, TimeInterval, String?), Never>) in
             SideBotLCRuntime.validateCertificate { status, expiresAt, message in
                 continuation.resume(returning: (status, expiresAt, message))
             }
