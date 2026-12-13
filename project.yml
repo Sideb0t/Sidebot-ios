@@ -45,6 +45,7 @@ targets:
       - vendor/LiveContainer/Shim/LCAppInfoStubs.m
       - path: Resources/silence.wav
         buildPhase: resources
+      - path: Resources/Assets.xcassets
     dependencies:
       - package: ZIPFoundation
       # Embedded LiveContainer runtime (vendor/LiveContainer).
@@ -67,6 +68,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sidebot.ios
         PRODUCT_NAME: SideBot
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_FILE: Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         SWIFT_OBJC_BRIDGING_HEADER: Sources/App/Runtime/SideBot-Bridging.h

@@ -90,7 +90,7 @@ struct SideBotStatusView: View {
             .widgetURL(URL(string: "sidebot://open?tab=settings"))
 
         case .accessoryInline:
-            Text("SideBot · \(daysText) · \(entry.snapshot.mode.shortTitle)")
+            Text("SideBot · \(daysText) · \((KeepAliveMode(rawValue: entry.snapshot.mode) ?? .off).shortTitle)")
                 .widgetURL(URL(string: "sidebot://refresh-all"))
 
         case .accessoryRectangular:
