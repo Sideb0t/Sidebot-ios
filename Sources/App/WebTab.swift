@@ -105,6 +105,20 @@ struct WebTab: View {
             ZStack(alignment: .top) {
                 Theme.background.ignoresSafeArea()
                 VStack(spacing: 0) {
+                    HStack {
+                        LoopbackVPNButton()
+                        Spacer()
+                        if model.keeper.isEnabled {
+                            Text(model.keeper.mode.shortTitle)
+                                .font(.caption2.monospaced())
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Capsule().fill(Color.white.opacity(0.08)))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
                     addressBar
                     ZStack(alignment: .top) {
                         WebViewContainer(controller: controller)

@@ -18,6 +18,7 @@ struct SettingsTab: View {
             Form {
                 serverSection
                 signingSection
+                loopbackSection
                 keepAliveSection
                 liveActivitySection
                 filesSection
@@ -167,6 +168,29 @@ struct SettingsTab: View {
         } footer: {
             Text(L10n.t("Аудіо: AVAudioSession .playback із тихим зацикленим треком нульової гучності. Локація: безперервні оновлення з allowsBackgroundLocationUpdates. Обидва режими входять у UIBackgroundModes (audio, location, fetch).",
                         "Audio: AVAudioSession .playback with a silent looping zero-volume track. Location: continuous updates with allowsBackgroundLocationUpdates. Both are declared in UIBackgroundModes (audio, location, fetch)."))
+        }
+    }
+
+    private var loopbackSection: some View {
+        Section {
+            LoopbackVPNButton()
+            ForEach(LoopbackVPN.targets) { target in
+                HStack(spacing: 8) {
+                    Text(target.title).font(.caption.weight(.medium))
+                    Text(target.scheme).font(.caption2.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            if !LoopbackVPN.anyInstalled {
+                Text(L10n.t("Жодного з цих застосунків не встановлено — кнопка спробує кожен по черзі.",
+                            "None of these apps is installed — the button tries each in turn."))
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+            }
+        } header: {
+            Text(L10n.t("Loopback VPN · 10.7.0.1", "Loopback VPN · 10.7.0.1"))
+        } footer: {
+            Text(L10n.t("Один тап відкриває тунель через localdevvpn://enable?scheme=sidebot, далі wireguard:// або clashmi://, і повертає вас у SideBot.",
+                        "One tap opens the tunnel via localdevvpn://enable?scheme=sidebot, then wireguard:// or clashmi://, and brings you back to SideBot."))
         }
     }
 

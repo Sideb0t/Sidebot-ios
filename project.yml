@@ -135,6 +135,7 @@ targets:
       - path: TranslationLayer
         excludes:
           - "Husk-LICENSE.txt"
+      - path: TranslationLayerHost
     settings:
       base:
         PRODUCT_NAME: TranslationLayer
