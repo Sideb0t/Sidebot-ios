@@ -1,0 +1,6 @@
+// Swift view of the vendored LiveContainer runtime (vendor/LiveContainer). Keep this small: the private
+// UIKit/FrontBoard declarations stay behind LCRuntimeHost.h's ObjC wrapper.
+#import "LCSharedUtils.h"
+#import "LCAppInfo.h"
+#import "LCUtils.h"
+#import "LCRuntimeHost.h"

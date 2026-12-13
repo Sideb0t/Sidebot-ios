@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Package the unsigned device xcarchive as a sideload-ready IPA: copy the .app into Payload/, sign ad hoc
+# inside-out (frameworks/dylibs, then PlugIns/*.appex with its own entitlements, then the app), zip, report.
+# SideStore/AltStore re-signs everything with the user's certificate on install.
+#
+# usage: scripts/package-ipa.sh <xcarchive> <out.ipa>
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+ARCHIVE=${1:?xcarchive}
+IPA=${2:?out.ipa}
+STAGE="$ROOT/build/ipa-stage"
+APP_NAME=SideBot.app
+
+rm -rf "$STAGE"; mkdir -p "$STAGE/Payload"
+ditto "$ARCHIVE/Products/Applications/$APP_NAME" "$STAGE/Payload/$APP_NAME"
+APP="$STAGE/Payload/$APP_NAME"
+
+# Inside-out: nested bundles/dylibs before the app itself.
+find "$APP/Frameworks" -maxdepth 1 \( -name '*.dylib' -o -name '*.framework' \) -print0 2>/dev/null |
+  xargs -0 -n 16 codesign -f -s - --timestamp=none
+for appex in "$APP"/PlugIns/*.appex; do
+  [ -d "$appex" ] || continue
+  case "$(basename "$appex" .appex)" in
+    LiveProcess)     ENTITLEMENTS="$ROOT/Resources/LiveProcess/LiveProcess.entitlements" ;;
+    SideBotActivity) ENTITLEMENTS="" ;;
+    *)               ENTITLEMENTS="" ;;
+  esac
+  if [ -n "$ENTITLEMENTS" ]; then
+    codesign -f -s - --timestamp=none --entitlements "$ENTITLEMENTS" "$appex"
+  else
+    codesign -f -s - --timestamp=none "$appex"
+  fi
+done
+codesign -f -s - --timestamp=none --entitlements "$ROOT/Resources/SideBot.entitlements" "$APP"
+codesign --verify --deep --strict "$APP"
+
+rm -f "$IPA"
+(cd "$STAGE" && zip -qry -X "$IPA" Payload)
+printf 'ipa: %s\nbytes: %s\nsha256: %s\napp: %s\n' "$IPA" "$(stat -f%z "$IPA")" \
+  "$(shasum -a 256 "$IPA" | cut -d' ' -f1)" "$(du -sh "$APP" | cut -f1)"

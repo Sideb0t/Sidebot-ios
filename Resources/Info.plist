@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>SideBot</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>SideBot</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<!-- Keep-alive: silent audio loop, background location, and background fetch (the new requirement). -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>location</string>
+		<string>fetch</string>
+	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>SideBot keeps its container and web server reachable while it is in the background. Location keeps it alive the same way any background-capable app stays running.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>SideBot keeps its container and web server reachable in the background. Choose "Always" so the keep-alive survives when the screen is off.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>SideBot opens your local SideBot server (for example http://127.0.0.1:8080 or your sidehost address) and can reach devices on your network. Apps running inside SideBot can use the local network when you allow it.</string>
+	<!-- Live Activity / Dynamic Island -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
+	<!-- http://127.0.0.1:8080 and a plain-http sidehost address are the normal case for the web tab. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.sidebot.ios</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>sidebot</string>
+			</array>
+		</dict>
+	</array>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>sidestore</string>
+		<string>altstore</string>
+		<string>altstore-classic</string>
+	</array>
+	<!-- Share Sheet / "Open in SideBot": .ipa, .p12 and .mobiledevicepairing. -->
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>iOS App Archive</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.apple.itunes.ipa</string>
+				<string>public.archive</string>
+			</array>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>ipa</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>PKCS #12 Certificate</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.rsa.pkcs-12</string>
+			</array>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>p12</string>
+				<string>pfx</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Device Pairing File</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.apple.mobiledevice.pairing</string>
+				<string>public.data</string>
+			</array>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>mobiledevicepairing</string>
+				<string>mobiledevicepairingrecord</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Guest apps run inside this app and its LiveProcess extension: iOS reads these for their privacy prompts. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Apps running inside SideBot can use the camera when they ask.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Apps running inside SideBot can use the microphone when they ask.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Apps running inside SideBot can read your photo library when they ask.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Apps running inside SideBot can add to your photo library when they ask.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Apps running inside SideBot can read your contacts when they ask.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Apps running inside SideBot can read and change your calendar when they ask.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Apps running inside SideBot can read and change your reminders when they ask.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Apps running inside SideBot can use Face ID when they ask.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Apps running inside SideBot can use motion data when they ask.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Apps running inside SideBot can use speech recognition when they ask.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Apps running inside SideBot can use Bluetooth when they ask.</string>
+</dict>
+</plist>

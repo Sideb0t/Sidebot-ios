@@ -1,0 +1,70 @@
+import Foundation
+
+enum SideBotTab: String {
+    case sidebot
+    case container
+    case settings
+}
+
+/// `sidebot://` commands. Every route is also reachable from Shortcuts (see SideBotIntents.swift).
+enum SideBotDeepLink: Equatable {
+    case install(url: URL, bundle: String?, name: String?)
+    case launch(guest: String, jit: Bool)
+    case refreshAll
+    case keepAlive(KeepAliveMode)
+    case importCertificate(url: URL, password: String)
+    case open(tab: SideBotTab)
+
+    static func parse(_ url: URL) -> SideBotDeepLink? {
+        guard url.scheme?.lowercased() == "sidebot" else { return nil }
+        // sidebot://refresh-all has no host and lands in `host`; sidebot://open?tab=… has host "open".
+        let route = (url.host ?? url.path.replacingOccurrences(of: "/", with: "")).lowercased()
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func value(_ name: String) -> String? {
+            items.first { $0.name.lowercased() == name }?.value?.removingPercentEncoding
+        }
+        func flag(_ name: String) -> Bool {
+            let raw = value(name)?.lowercased()
+            return raw == "1" || raw == "true" || raw == "yes" || raw == "on"
+        }
+
+        switch route {
+        case "install":
+            guard let raw = value("url"), let remote = URL(string: raw) else { return nil }
+            return .install(url: remote, bundle: value("bundle"), name: value("name"))
+        case "launch":
+            guard let guest = value("guest") ?? value("bundle"), !guest.isEmpty else { return nil }
+            return .launch(guest: guest, jit: flag("jit"))
+        case "refresh-all", "refreshall", "refresh":
+            return .refreshAll
+        case "keep-alive", "keepalive":
+            let mode = KeepAliveMode(rawValue: (value("mode") ?? "off").lowercased()) ?? .off
+            return .keepAlive(mode)
+        case "import-cert", "importcert":
+            guard let raw = value("url"), let remote = URL(string: raw), let password = value("password") else { return nil }
+            return .importCertificate(url: remote, password: password)
+        case "open":
+            return .open(tab: SideBotTab(rawValue: (value("tab") ?? "sidebot").lowercased()) ?? .sidebot)
+        default:
+            return nil
+        }
+    }
+}
+
+/// The shareable descriptions used by the Settings screen and the report.
+enum DeepLinkCatalog {
+    static let entries: [(scheme: String, purpose: String)] = [
+        ("sidebot://install?url=<ipa>&bundle=<id>&name=<title>",
+         L10n.t("Завантажити, підписати й установити .ipa за посиланням", "Download, sign and install an .ipa from a URL")),
+        ("sidebot://launch?guest=<bundle|name>&jit=true",
+         L10n.t("Запустити гостьовий додаток (з JIT-прапорцем або без)", "Launch a guest app (with or without the JIT flag)")),
+        ("sidebot://refresh-all",
+         L10n.t("Перепідписати всі встановлені додатки", "Re-sign every installed app")),
+        ("sidebot://keep-alive?mode=audio|location|off",
+         L10n.t("Перемкнути режим утримання фону", "Switch the background keep-alive mode")),
+        ("sidebot://import-cert?url=<p12>&password=<pass>",
+         L10n.t("Імпортувати сертифікат .p12", "Import a .p12 certificate")),
+        ("sidebot://open?tab=sidebot|container|settings",
+         L10n.t("Відкрити потрібну вкладку", "Open a tab")),
+    ]
+}

@@ -1,0 +1,84 @@
+# SideBot iOS
+
+A native SideBot host for iPhone: the SideBot web UI in a `WKWebView`, and a built-in
+[LiveContainer](https://github.com/LiveContainer/LiveContainer) runtime (`LiveProcess` extension) so imported `.ipa`
+files are signed with your certificate and run **inside this app** — no separate `LiveContainer.app`.
+
+Built by GitHub Actions (`.github/workflows/build-ipa.yml`) into an unsigned `SideBot.ipa` that SideStore or
+AltStore Classic re-signs on install.
+
+## What it does
+
+- **SideBot tab** — `WKWebView` at `http://127.0.0.1:8080` (or any sidehost address), address bar, history.
+- **Container tab** — import an `.ipa` from Files, sign it with your `.p12` (ZSign, in-process), launch it in the
+  `LiveProcess` extension (`com.apple.ar.viewer`), or remove it. Guest data containers are kept.
+- **Settings** — certificate import (`.p12` + password, Keychain), certificate expiry, re-sign all, pairing-file
+  storage, background keep-alive, Live Activity, URL-scheme reference.
+- **Keep-alive (all three background modes declared)** — `UIBackgroundModes: audio, location, fetch`:
+  - silent looping audio (`AVAudioSession` `.playback`, zero volume, `numberOfLoops = -1`),
+  - background location (`allowsBackgroundLocationUpdates`, no auto-pause),
+  - `fetch` for background work; switches in Settings.
+- **Live Activity / Dynamic Island** — certificate days, running guest, keep-alive mode.
+- **Widgets** — Lock Screen (`accessoryCircular`, `accessoryRectangular`, `accessoryInline`) and Home Screen
+  (`systemSmall`, `systemMedium`): certificate days and keep-alive mode; taps open `sidebot://` routes.
+- **Shortcuts (App Intents)** — refresh all apps, launch a guest (optional JIT flag), set keep-alive, check
+  certificate expiry, install an `.ipa` from a URL, import a `.p12`.
+- **URL scheme `sidebot://`** — see below.
+- **JS bridge** — `window.webkit.messageHandlers.sidebot` from the page, `window.sidebotReceive(state)` back.
+
+## URL scheme
+
+| Route | Purpose |
+|---|---|
+| `sidebot://install?url=<ipa>&bundle=<id>&name=<title>` | download, sign, install an `.ipa` |
+| `sidebot://launch?guest=<bundle\|name>&jit=true` | launch a guest app |
+| `sidebot://refresh-all` | re-sign every installed app |
+| `sidebot://keep-alive?mode=audio\|location\|off` | switch the keep-alive mode |
+| `sidebot://import-cert?url=<p12>&password=<pass>` | import a certificate |
+| `sidebot://open?tab=sidebot\|container\|settings` | open a tab |
+
+`onOpenURL` also accepts `file://` handoffs ("Open in SideBot") for `.ipa`, `.p12` and `.mobiledevicepairing`
+(`CFBundleDocumentTypes` + `LSSupportsOpeningDocumentsInPlace`).
+
+## JS bridge
+
+```js
+window.sidebot.keepAlive('audio');      // 'off' | 'audio' | 'location' | 'both'
+window.sidebot.launch('com.example.app', true);
+window.sidebot.install('https://example.com/App.ipa');
+window.sidebot.refreshAll();
+window.sidebot.openTab('container');
+window.sidebot.onState(function (state) { console.log(state); }); // or window 'sidebot-state' event
+```
+
+## Build
+
+```
+scripts/fetch-lc-deps.sh     # pinned OpenSSL.xcframework for ZSign (sha256 checked)
+xcodegen generate
+xcodebuild -project SideBot.xcodeproj -scheme SideBot -configuration Release -sdk iphoneos \
+  -destination generic/platform=iOS -archivePath build/SideBot.xcarchive archive CODE_SIGNING_ALLOWED=NO
+scripts/package-ipa.sh build/SideBot.xcarchive SideBot.ipa
+```
+
+## Runtime
+
+`vendor/LiveContainer` is LiveContainer at `f7965ef` (litehook `a7e9f59`), trimmed the same way as
+[blackpaw-studio/appwright](https://github.com/blackpaw-studio/appwright) — see
+`vendor/LiveContainer/PATCHES.md`. The appwright-only hooks baked into the vendored `LCBootstrap.m` (crash capture,
+screenshots, agent diagnostics, guest notifications) are inert stubs in `Stubs/`.
+
+## Known limits
+
+- Guest apps must be signed with the **same certificate** SideBot itself is installed with, otherwise the guest
+  images cannot be loaded into the extension process.
+- The `JIT` flag marks the guest (`LCAppInfo.isJITNeeded`) and launches it; attaching a real JIT/debugger is still
+  a separate step (StikDebug & co.), as with any sideloaded JIT enabler.
+- Widget numbers need an App Group (`group.com.sidebot.ios`), which a free Apple ID cannot provision; without it the
+  widget shows `—` and still opens SideBot. The Live Activity carries the live numbers without any entitlement.
+- The pairing file is stored (`Documents/Pairing`) but not consumed: SideStore's XPC/iDevice support is not vendored.
+
+## Licence
+
+`vendor/LiveContainer` is AGPL-3.0-only (see `vendor/LiveContainer/LICENSES`); the rest of this repository is
+provided as-is for personal sideloading. LiveContainer and appwright are the work of their authors.

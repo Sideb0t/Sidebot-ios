@@ -1,0 +1,167 @@
+name: SideBot
+options:
+  bundleIdPrefix: com.sidebot
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    ENABLE_BITCODE: NO
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEAD_CODE_STRIPPING: YES
+    # LiveContainer relied on Xcode header maps across its folders; spell the folders out instead.
+    LC_ROOT: $(PROJECT_DIR)/vendor/LiveContainer
+    LC_HEADER_SEARCH_PATHS: >-
+      $(LC_ROOT)/LiveContainer $(LC_ROOT)/LiveContainer/Tweaks $(LC_ROOT)/litehook/src
+      $(LC_ROOT)/litehook/external/include $(LC_ROOT)/LiveContainerSwiftUI/Utilities
+      $(LC_ROOT)/LiveContainerSwiftUI/Models $(LC_ROOT)/LiveContainerSwiftUI/MultitaskSupport
+      $(PROJECT_DIR)/Stubs
+packages:
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation
+    from: 0.9.19
+targets:
+  # ---- Host app: SideBot web UI + container tab + settings, with the embedded LiveContainer runtime ----
+  SideBot:
+    type: application
+    platform: iOS
+    sources:
+      - Sources/App
+      - Sources/Shared
+      # LiveContainer's signing/hosting surface, compiled into the app (see vendor/LiveContainer/PATCHES.md).
+      - vendor/LiveContainer/LiveContainerSwiftUI/Models/LCAppInfo.h
+      - vendor/LiveContainer/LiveContainerSwiftUI/Models/LCAppInfo.m
+      - vendor/LiveContainer/LiveContainerSwiftUI/Utilities/LCUtils.h
+      - vendor/LiveContainer/LiveContainerSwiftUI/Utilities/LCUtils.m
+      - vendor/LiveContainer/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.h
+      - vendor/LiveContainer/LiveContainerSwiftUI/MultitaskSupport/AppSceneViewController.m
+      - vendor/LiveContainer/LiveContainerSwiftUI/MultitaskSupport/UIKitHooks.m
+      - vendor/LiveContainer/LiveContainerSwiftUI/MultitaskSupport/UIKitPrivate+MultitaskSupport.h
+      - vendor/LiveContainer/Shim/LCAppInfoStubs.m
+      - path: Resources/silence.wav
+        buildPhase: resources
+    dependencies:
+      - package: ZIPFoundation
+      # Embedded LiveContainer runtime (vendor/LiveContainer).
+      - target: LiveContainerShared
+      - target: ZSign       # dlopen'd by LCUtils from @executable_path/Frameworks/ZSign.dylib
+        link: false
+        embed: true
+        copy:
+          destination: frameworks
+      - target: LiveProcess
+      - target: SideBotActivity
+      - framework: vendor/LiveContainer/Dependencies/OpenSSL.xcframework
+        embed: true
+      - sdk: Security.framework
+      - sdk: IOKit.framework
+      - sdk: ActivityKit.framework
+      - sdk: AVFoundation.framework
+      - sdk: CoreLocation.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sidebot.ios
+        PRODUCT_NAME: SideBot
+        INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/App/Runtime/SideBot-Bridging.h
+        HEADER_SEARCH_PATHS: $(inherited) $(LC_HEADER_SEARCH_PATHS)
+        CLANG_CXX_LANGUAGE_STANDARD: gnu++20
+        OTHER_LDFLAGS: ["-lc++"]
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks"]
+
+  # ---- Vendored LiveContainer runtime (loaded by LiveProcess and by the host) ----
+  LiveContainerShared:
+    type: framework
+    platform: iOS
+    sources:
+      - path: vendor/LiveContainer/LiveContainer
+        headerVisibility: project
+      - path: vendor/LiveContainer/litehook/src
+        headerVisibility: project
+      - path: vendor/LiveContainer/litehook/external/include
+        headerVisibility: project
+      # Stubs for the appwright-only hooks baked into the vendored LCBootstrap.m (crash capture,
+      # screenshots, agent diagnostics, guest notifications). This build does not use them.
+      - path: Stubs
+        headerVisibility: project
+    dependencies:
+      - sdk: Security.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sidebot.ios.LiveContainerShared
+        PRODUCT_NAME: LiveContainerShared
+        EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64   # litehook's arm64 asm
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+        OTHER_CFLAGS: ["-fcommon"]
+        APPLICATION_EXTENSION_API_ONLY: YES   # LiveProcess.appex links it
+        CLANG_CXX_LANGUAGE_STANDARD: gnu++20
+        HEADER_SEARCH_PATHS: $(inherited) $(LC_HEADER_SEARCH_PATHS)
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
+
+  # ---- ZSign: in-process IPA signing (dlopen'd, so not linked) ----
+  ZSign:
+    type: library.dynamic
+    platform: iOS
+    sources:
+      - path: vendor/LiveContainer/ZSign
+    dependencies:
+      - framework: vendor/LiveContainer/Dependencies/OpenSSL.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_NAME: ZSign
+        EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+        EXECUTABLE_PREFIX: ""
+        CLANG_CXX_LANGUAGE_STANDARD: gnu++20
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
+
+  # ---- LiveProcess: the extension guest .ipa run inside (com.apple.ar.viewer) ----
+  LiveProcess:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: vendor/LiveContainer/LiveProcess
+    dependencies:
+      - target: LiveContainerShared
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sidebot.ios.LiveProcess
+        PRODUCT_NAME: LiveProcess
+        INFOPLIST_FILE: Resources/LiveProcess/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64   # litehook's arm64 asm
+        EXECUTABLE_NAME: LiveProcess
+        DEAD_CODE_STRIPPING: NO
+        ENABLE_DEBUG_DYLIB: NO
+        HEADER_SEARCH_PATHS: $(inherited) $(LC_HEADER_SEARCH_PATHS)
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
+
+  # ---- Live Activity / Dynamic Island widget ----
+  SideBotActivity:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Sources/Widget
+      - Sources/Shared
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+      - sdk: ActivityKit.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sidebot.ios.Activity
+        PRODUCT_NAME: SideBotActivity
+        INFOPLIST_FILE: Resources/Widget/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
