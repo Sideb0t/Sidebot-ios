@@ -8,6 +8,11 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 ARCHIVE=${1:?xcarchive}
 IPA=${2:?out.ipa}
+# Resolve the output path now: the zip step runs inside the staging folder, so a relative path would land there.
+case "$IPA" in
+  /*) ;;
+  *) IPA="$PWD/$IPA" ;;
+esac
 STAGE="$ROOT/build/ipa-stage"
 APP_NAME=SideBot.app
 
