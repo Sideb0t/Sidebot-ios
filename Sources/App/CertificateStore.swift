@@ -2,9 +2,9 @@ import Foundation
 import Security
 
 struct CertificateInfo: Equatable {
-    var teamID: String?
-    var expiresAt: Date?
-    var subject: String?
+    var teamID: String? = nil
+    var expiresAt: Date? = nil
+    var subject: String? = nil
 
     var daysRemaining: Int? {
         guard let expiresAt else { return nil }

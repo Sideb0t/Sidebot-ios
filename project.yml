@@ -182,3 +182,17 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         SKIP_INSTALL: YES
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
+
+schemes:
+  SideBot:
+    build:
+      targets:
+        SideBot: all
+    run:
+      config: Release
+    archive:
+      config: Release
+    profile:
+      config: Release
+    analyze:
+      config: Release

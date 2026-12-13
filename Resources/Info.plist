@@ -130,7 +130,6 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>com.apple.mobiledevice.pairing</string>
-				<string>public.data</string>
 			</array>
 			<key>CFBundleTypeExtensions</key>
 			<array>

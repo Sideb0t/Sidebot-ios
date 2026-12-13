@@ -41,6 +41,7 @@ final class SideBotModel: ObservableObject {
 
     let keeper = BackgroundKeeper.shared
     private let library = GuestLibrary.shared
+    private var keeperCancellable: AnyCancellable?
 
     private static let serverKey = "serverURL"
 
@@ -51,6 +52,10 @@ final class SideBotModel: ObservableObject {
         CertificateStore.shared.load()
         refreshInstalled()
         keeper.restore()
+        // Views read `model.keeper.mode`; pass the keeper's changes through so they refresh.
+        keeperCancellable = keeper.objectWillChange.sink { [weak self] _ in
+            self?.objectWillChange.send()
+        }
         Task { self.certificate = await CertificateStore.shared.validate() }
         updateLiveActivity()
     }
