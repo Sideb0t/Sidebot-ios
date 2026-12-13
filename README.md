@@ -51,6 +51,21 @@ window.sidebot.openTab('container');
 window.sidebot.onState(function (state) { console.log(state); }); // or window 'sidebot-state' event
 ```
 
+## Android / APK (Husk translation layer)
+
+`TranslationLayer/` is [Leviidev/Husk](https://github.com/Leviidev/Husk)'s `src/translation-layer/` at the
+commit this was copied from (GPL-2.0-or-later, `TranslationLayer/Husk-LICENSE.txt`): the APK scanner, the ELF/Dex
+readers, the JIT-memory loader, the bionic shim, the blitter and the NativeActivity host. It is compiled into the
+app as a static library and reached through `husk-tl.h`:
+
+- `husk_tl_scan` — the report the **Android / APK** tab shows for an imported `.apk` (ABIs, Dex, every arm64
+  library's page layout, relocations and imports).
+- `husk_tl_attempt_start` / `_frames` / `_log` / `_frame_acquire` — the experimental in-process run, shown
+  full-screen with the guest's frames and touches forwarded by `husk_tl_send_touch`.
+
+Husk's own documentation states the layer is experimental and that most apps do not open yet; the tab reports what
+the scan found and shows the attempt's log rather than claiming a run succeeded.
+
 ## SideBotAgent.dylib
 
 `AgentDylib/` builds a standalone `arm64` iOS dylib with no CydiaSubstrate: a constructor starts an HTTP server on

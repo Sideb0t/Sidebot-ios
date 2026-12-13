@@ -64,6 +64,7 @@ targets:
       - sdk: ActivityKit.framework
       - sdk: AVFoundation.framework
       - sdk: CoreLocation.framework
+      - target: TranslationLayer
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sidebot.ios
@@ -72,7 +73,7 @@ targets:
         INFOPLIST_FILE: Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         SWIFT_OBJC_BRIDGING_HEADER: Sources/App/Runtime/SideBot-Bridging.h
-        HEADER_SEARCH_PATHS: $(inherited) $(LC_HEADER_SEARCH_PATHS)
+        HEADER_SEARCH_PATHS: $(inherited) $(LC_HEADER_SEARCH_PATHS) $(PROJECT_DIR)/TranslationLayer
         CLANG_CXX_LANGUAGE_STANDARD: gnu++20
         OTHER_LDFLAGS: ["-lc++"]
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks"]
@@ -125,6 +126,22 @@ targets:
         CLANG_CXX_LANGUAGE_STANDARD: gnu++20
         SKIP_INSTALL: YES
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
+
+  # ---- Husk translation layer: APK scan + in-process arm64 attempt (GPL-2.0-or-later, see TranslationLayer/) ----
+  TranslationLayer:
+    type: library.static
+    platform: iOS
+    sources:
+      - path: TranslationLayer
+        excludes:
+          - "Husk-LICENSE.txt"
+    settings:
+      base:
+        PRODUCT_NAME: TranslationLayer
+        PRODUCT_BUNDLE_IDENTIFIER: com.sidebot.ios.translationlayer
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: NO
+        CLANG_C_LANGUAGE_STANDARD: gnu11
 
   # ---- SideBotAgent.dylib: screenshot/tap/swipe HTTP server for games, loaded with a constructor ----
   SideBotAgent:

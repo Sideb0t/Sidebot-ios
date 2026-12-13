@@ -3,6 +3,7 @@ import Foundation
 enum SideBotTab: String {
     case sidebot
     case container
+    case android
     case settings
 }
 

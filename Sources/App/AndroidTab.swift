@@ -1,0 +1,478 @@
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+
+/// Android apps through Husk's translation layer: an APK is scanned for what running it would take, and the
+/// experimental in-process attempt can be started (Husk's own `husk_tl_attempt_*`).
+///
+/// This is the layer's own state of the art: the scan is exact, while the attempt loads the APK's arm64 libraries
+/// into JIT memory and reports what happened in its log — Husk's documentation says the runtime does not open most
+/// apps yet, and the screen says the same instead of pretending.
+@MainActor
+final class AndroidStore: ObservableObject {
+    static let shared = AndroidStore()
+
+    struct Entry: Identifiable, Hashable {
+        let id: String
+        let name: String
+        let apkURL: URL
+        var report: TLReport?
+
+        var subtitle: String {
+            guard let report else { return L10n.t("Ще не сканували", "Not scanned yet") }
+            let abis = report.abis.isEmpty ? "—" : report.abis.joined(separator: ", ")
+            return "\(report.verdict) · \(abis)"
+        }
+    }
+
+    @Published var entries: [Entry] = []
+    @Published var busy = false
+    @Published var statusLine = ""
+    @Published var errorMessage: String?
+
+    private var root: URL {
+        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("TranslationLayer/Apps", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private init() {
+        reload()
+    }
+
+    func reload() {
+        let directories = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        entries = directories.compactMap { folder -> Entry? in
+            let apk = folder.appendingPathComponent("base.apk")
+            guard FileManager.default.fileExists(atPath: apk.path) else { return nil }
+            let name = (try? String(contentsOf: folder.appendingPathComponent("name.txt"), encoding: .utf8))
+                ?? folder.lastPathComponent
+            return Entry(id: folder.lastPathComponent, name: name, apkURL: apk, report: nil)
+        }
+        .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        for index in entries.indices {
+            entries[index].report = scanReport(apk: entries[index].apkURL)
+        }
+    }
+
+    /// Caches the report beside the APK, so the list stays informative across launches.
+    private func scanReport(apk: URL) -> TLReport? {
+        let cached = apk.deletingLastPathComponent().appendingPathComponent("report.json")
+        if let data = try? Data(contentsOf: cached), let report = try? JSONDecoder().decode(TLReport.self, from: data) {
+            return report
+        }
+        let result = TLBridge.scan(paths: [apk.path])
+        if let report = result.report {
+            try? Data(result.rawJSON.utf8).write(to: cached)
+            return report
+        }
+        return nil
+    }
+
+    func importAPK(from url: URL) async {
+        busy = true
+        defer { busy = false }
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        let name = url.deletingPathExtension().lastPathComponent
+        let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: url, to: folder.appendingPathComponent("base.apk"))
+            try Data(name.utf8).write(to: folder.appendingPathComponent("name.txt"))
+            statusLine = L10n.t("Сканую \(name)…", "Scanning \(name)…")
+            reload()
+            if let entry = entries.first(where: { $0.id == folder.lastPathComponent }), let report = entry.report {
+                statusLine = "\(report.verdict): \(report.summary)"
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func remove(_ entry: Entry) {
+        try? FileManager.default.removeItem(at: root.appendingPathComponent(entry.id, isDirectory: true))
+        reload()
+    }
+
+    func rescan(_ entry: Entry) -> TLReport? {
+        let cached = entry.apkURL.deletingLastPathComponent().appendingPathComponent("report.json")
+        try? FileManager.default.removeItem(at: cached)
+        let result = TLBridge.scan(paths: [entry.apkURL.path])
+        if let report = result.report {
+            try? Data(result.rawJSON.utf8).write(to: cached)
+        }
+        reload()
+        return result.report
+    }
+}
+
+struct AndroidTab: View {
+    @ObservedObject private var store = AndroidStore.shared
+    @State private var showImporter = false
+    @State private var pendingDelete: AndroidStore.Entry?
+    @State private var attempt: AndroidStore.Entry?
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Theme.background.ignoresSafeArea()
+                ScrollView {
+                    VStack(spacing: 14) {
+                        importCard
+                        if !store.statusLine.isEmpty {
+                            Text(store.statusLine)
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        if store.entries.isEmpty {
+                            emptyCard
+                        } else {
+                            ForEach(store.entries) { entry in
+                                NavigationLink {
+                                    AndroidDetailView(entry: entry, attempt: $attempt)
+                                        .environmentObject(SideBotModel.shared)
+                                } label: {
+                                    row(entry)
+                                }
+                                .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button(role: .destructive) { store.remove(entry) } label: {
+                                        Label(L10n.t("Видалити", "Remove"), systemImage: "trash")
+                                    }
+                                }
+                            }
+                        }
+                        Text(L10n.t("Трансляційний шар: Husk (GPL-2.0-or-later). Сканування точне; запуск — експериментальний, як і в самому Husk.",
+                                    "Translation layer: Husk (GPL-2.0-or-later). The scan is exact; the run is experimental, as in Husk itself."))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 4)
+                    }
+                    .padding(16)
+                }
+            }
+            .navigationTitle(L10n.t("Android / APK", "Android / APK"))
+            .fileImporter(isPresented: $showImporter,
+                          allowedContentTypes: [UTType(filenameExtension: "apk") ?? .data, .data]) { result in
+                if case .success(let url) = result {
+                    Task { await store.importAPK(from: url) }
+                }
+            }
+            .fullScreenCover(item: $attempt) { entry in
+                AndroidAttemptView(entry: entry)
+            }
+            .alert(L10n.t("Помилка", "Error"),
+                   isPresented: Binding(get: { store.errorMessage != nil },
+                                        set: { if !$0 { store.errorMessage = nil } })) {
+                Button("OK", role: .cancel) { store.errorMessage = nil }
+            } message: {
+                Text(store.errorMessage ?? "")
+            }
+        }
+    }
+
+    private var importCard: some View {
+        Button {
+            showImporter = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "square.and.arrow.down.on.square.fill")
+                    .font(.title2)
+                    .foregroundStyle(Theme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.t("Імпорт .apk", "Import .apk"))
+                        .font(.headline)
+                    Text(L10n.t("husk_tl_scan: ABI, Dex, нативні бібліотеки", "husk_tl_scan: ABIs, Dex, native libraries"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if store.busy { ProgressView() }
+            }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke))
+        }
+        .buttonStyle(.plain)
+        .disabled(store.busy)
+    }
+
+    private var emptyCard: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "shippingbox.and.arrow.backward")
+                .font(.system(size: 32))
+                .foregroundStyle(.secondary)
+            Text(L10n.t("Жодного APK", "No APK yet"))
+                .font(.headline)
+            Text(L10n.t("Імпортуйте .apk — SideBot покаже, що потрібно, щоб його запустити, і дасть спробувати запуск.",
+                        "Import an .apk — SideBot shows what running it would take and offers the attempt."))
+                .font(.caption)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(24)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
+    }
+
+    private func row(_ entry: AndroidStore.Entry) -> some View {
+        HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 11).fill(Color.green.opacity(0.16))
+                Image(systemName: "cube.fill").foregroundStyle(Theme.accent)
+            }
+            .frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.name).font(.headline).lineLimit(1)
+                Text(entry.subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke))
+    }
+}
+
+struct AndroidDetailView: View {
+    @ObservedObject private var store = AndroidStore.shared
+    let entry: AndroidStore.Entry
+    @Binding var attempt: AndroidStore.Entry?
+
+    private var report: TLReport? {
+        store.entries.first(where: { $0.id == entry.id })?.report ?? entry.report
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let report {
+                    verdictCard(report)
+                    facts(report)
+                    if let libraries = report.libraries, !libraries.isEmpty {
+                        librariesSection(libraries)
+                    }
+                } else {
+                    Text(L10n.t("Звіту немає.", "No report.")).foregroundStyle(.secondary)
+                }
+
+                Button {
+                    attempt = entry
+                } label: {
+                    Label(L10n.t("Спробувати запуск (експериментально)", "Try running it (experimental)"),
+                          systemImage: "play.circle.fill")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.accent.opacity(0.18)))
+                        .foregroundStyle(Theme.accent)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    _ = store.rescan(entry)
+                } label: {
+                    Label(L10n.t("Пересканувати", "Scan again"), systemImage: "arrow.clockwise")
+                        .font(.footnote)
+                }
+            }
+            .padding(16)
+        }
+        .background(Theme.background.ignoresSafeArea())
+        .navigationTitle(entry.name)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func verdictCard(_ report: TLReport) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: report.ok ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                    .foregroundStyle(report.ok ? Theme.accent : .orange)
+                Text(report.verdict).font(.headline)
+            }
+            Text(report.summary).font(.footnote).foregroundStyle(.secondary)
+            if let engine = report.engine {
+                Text(L10n.t("Рушій: \(engine)", "Engine: \(engine)")).font(.caption2.monospaced())
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke))
+    }
+
+    private func facts(_ report: TLReport) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            fact("ABI", report.abis.isEmpty ? "—" : report.abis.joined(separator: ", "))
+            fact("Dex", "\(report.dexCount) · \(ByteCountFormatter.string(fromByteCount: report.dexBytes, countStyle: .file))")
+            fact(L10n.t("Маніфест", "Manifest"), report.hasManifest ? "✓" : "—")
+            fact(L10n.t("Нативні бібліотеки", "Native libraries"), "\(report.libraries?.count ?? 0)")
+            if let systemLibraries = report.systemLibraries, !systemLibraries.isEmpty {
+                fact(L10n.t("Системні", "System"), systemLibraries.joined(separator: ", "))
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
+    }
+
+    private func fact(_ key: String, _ value: String) -> some View {
+        HStack(alignment: .top) {
+            Text(key).font(.caption).foregroundStyle(.secondary).frame(width: 130, alignment: .leading)
+            Text(value).font(.caption.monospaced()).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func librariesSection(_ libraries: [TLLibrary]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.t("Бібліотеки", "Libraries")).font(.headline)
+            ForEach(libraries) { library in
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text(library.name).font(.caption.monospaced()).lineLimit(1)
+                        Spacer()
+                        Text(library.status).font(.caption2).foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 8) {
+                        Text(library.abi).font(.caption2).foregroundStyle(.secondary)
+                        if let layout = library.layout { Text(layout).font(.caption2).foregroundStyle(.secondary) }
+                        if let bytes = library.bytes {
+                            Text(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    if let notes = library.notes, !notes.isEmpty {
+                        Text(notes.joined(separator: " · ")).font(.caption2).foregroundStyle(.orange)
+                    }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card.opacity(0.7)))
+            }
+        }
+    }
+}
+
+/// Full-screen experimental run: Husk's attempt, its frames and its log.
+struct AndroidAttemptView: View {
+    let entry: AndroidStore.Entry
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var image: CGImage?
+    @State private var log = ""
+    @State private var frames = 0
+    @State private var finished = false
+    @State private var timer: Timer?
+    @State private var generation: UInt64 = 0
+    @State private var frameSize = CGSize(width: 720, height: 1280)
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VStack(spacing: 0) {
+                header
+                if let image {
+                    GeometryReader { proxy in
+                        Image(decorative: image, scale: 1)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                            .gesture(
+                                DragGesture(minimumDistance: 0)
+                                    .onChanged { value in
+                                        let point = guestPoint(value.location, in: proxy.size)
+                                        TLBridge.sendTouch(action: value.translation == .zero ? 0 : 2,
+                                                           x: point.x, y: point.y)
+                                    }
+                                    .onEnded { value in
+                                        let point = guestPoint(value.location, in: proxy.size)
+                                        TLBridge.sendTouch(action: 1, x: point.x, y: point.y)
+                                    }
+                            )
+                    }
+                } else {
+                    VStack(spacing: 12) {
+                        ProgressView()
+                        Text(finished
+                             ? L10n.t("Кадрів не було.", "No frames were produced.")
+                             : L10n.t("Запускаю гостьові бібліотеки…", "Starting the guest libraries…"))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                if !log.isEmpty {
+                    ScrollView {
+                        Text(log)
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(10)
+                    }
+                    .frame(height: 140)
+                    .background(Color.white.opacity(0.04))
+                }
+            }
+        }
+        .onAppear(perform: start)
+        .onDisappear {
+            timer?.invalidate()
+            TLBridge.attemptStop()
+        }
+    }
+
+    private var header: some View {
+        HStack {
+            Text(entry.name).font(.caption.weight(.semibold)).lineLimit(1)
+            Text("· \(frames) fps\(finished ? " · done" : "")")
+                .font(.caption2.monospaced())
+                .foregroundStyle(.secondary)
+            Spacer()
+            Button {
+                TLBridge.attemptStop()
+                TLBridge.attemptReset()
+                dismiss()
+            } label: {
+                Label(L10n.t("Закрити", "Close"), systemImage: "xmark")
+                    .font(.caption.weight(.semibold))
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.red.opacity(0.85))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial)
+    }
+
+    private func start() {
+        TLBridge.attemptReset()
+        guard TLBridge.attemptStart(paths: [entry.apkURL.path], seconds: 60) else {
+            log = L10n.t("husk_tl_attempt_start відмовився стартувати.", "husk_tl_attempt_start refused to start.")
+            finished = true
+            return
+        }
+        timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { _ in
+            Task { @MainActor in
+                frames = TLBridge.attemptFrames()
+                if let frame = TLBridge.nextFrame(lastGeneration: &generation) {
+                    image = frame.image
+                    frameSize = CGSize(width: frame.image.width, height: frame.image.height)
+                }
+                if TLBridge.attemptDone().done {
+                    finished = true
+                    log = TLBridge.attemptLog() ?? ""
+                    timer?.invalidate()
+                }
+            }
+        }
+    }
+
+    private func guestPoint(_ location: CGPoint, in size: CGSize) -> CGPoint {
+        guard size.width > 0, size.height > 0 else { return location }
+        let scaleX = frameSize.width / size.width
+        let scaleY = frameSize.height / size.height
+        return CGPoint(x: location.x * scaleX, y: location.y * scaleY)
+    }
+}

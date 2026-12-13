@@ -37,6 +37,10 @@ struct RootView: View {
                 .tabItem { Label(L10n.t("Контейнер", "Container"), systemImage: "square.stack.3d.up.fill") }
                 .tag(SideBotTab.container)
 
+            AndroidTab()
+                .tabItem { Label("Android", systemImage: "cube.transparent.fill") }
+                .tag(SideBotTab.android)
+
             SettingsTab()
                 .tabItem { Label(L10n.t("Налаштування", "Settings"), systemImage: "slider.horizontal.3") }
                 .tag(SideBotTab.settings)

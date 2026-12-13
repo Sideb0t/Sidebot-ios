@@ -4,3 +4,5 @@
 #import "LCAppInfo.h"
 #import "LCUtils.h"
 #import "LCRuntimeHost.h"
+// Husk translation layer (TranslationLayer/husk-tl.h): APK scan and the in-process arm64 attempt.
+#import "husk-tl.h"
