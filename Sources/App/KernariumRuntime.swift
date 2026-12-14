@@ -63,7 +63,7 @@ final class KernariumRuntime: ObservableObject {
 
     // MARK: Boot
 
-    func bootIfNeeded() {
+    @MainActor func bootIfNeeded() {
         guard !bootedDirs else { return }
         bootedDirs = true
         createRootFS()
@@ -93,11 +93,11 @@ final class KernariumRuntime: ObservableObject {
         }
     }
 
-    private func setBooted(_ value: Bool) { booted = value }
+    private @MainActor func setBooted(_ value: Bool) { booted = value }
 
     /// The backend is the app's own: it comes up with the app so the first tab is served over HTTP (the page's
     /// absolute icon and config paths need a root) and stays up while the app runs.
-    func autoStart() {
+    @MainActor func autoStart() {
         guard !botRunning else { return }
         do {
             try LocalBotServer.shared.start(port: LocalBotServer.defaultPort)
@@ -109,7 +109,7 @@ final class KernariumRuntime: ObservableObject {
         }
     }
 
-    private func createRootFS() {
+    private @MainActor func createRootFS() {
         let fm = FileManager.default
         try? fm.createDirectory(at: root, withIntermediateDirectories: true)
         let structure = ["bin", "etc", "home", "root", "tmp", "var", "var/log", "usr", "usr/bin", "usr/lib", "opt", "data"]
@@ -138,18 +138,18 @@ final class KernariumRuntime: ObservableObject {
 
     // MARK: Console plumbing
 
-    func append(_ text: String, _ kind: KernariumLine.Kind = .out) {
+    @MainActor func append(_ text: String, _ kind: KernariumLine.Kind = .out) {
         for piece in text.split(separator: "\n", omittingEmptySubsequences: false) {
             lines.append(KernariumLine(text: String(piece), kind: kind))
         }
         if lines.count > 600 { lines.removeFirst(lines.count - 600) }
     }
 
-    func clear() { lines.removeAll() }
+    @MainActor func clear() { lines.removeAll() }
 
     var prompt: String { "root@kernarium:\(cwd)# " }
 
-    func submit(_ raw: String) async {
+    @MainActor func submit(_ raw: String) async {
         let command = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         input = ""
         guard !command.isEmpty else { return }
@@ -162,7 +162,7 @@ final class KernariumRuntime: ObservableObject {
 
     // MARK: Commands
 
-    private func execute(_ raw: String) async {
+    private @MainActor func execute(_ raw: String) async {
         // Very small command line: words and one level of quoting.
         let words = raw.split(separator: " ", omittingEmptySubsequences: true).map { String($0) }
         guard let verb = words.first?.lowercased() else { return }
@@ -211,7 +211,8 @@ final class KernariumRuntime: ObservableObject {
             append("фон:         \(backgroundLabel) (\(BackgroundKeeper.shared.mode.title))", .out)
             append("бот:         \(botRunning ? "працює на 127.0.0.1:\(botPort), запитів: \(botRequests)" : "зупинений")",
                    botRunning ? .ok : .dim)
-            append("контейнер:   \(SideBotModel.shared.installed.count) .ipa · \(AndroidStore.shared.entries.count) .apk", .out)
+            let counts = await MainActor.run { (ipa: SideBotModel.shared.installed.count, apk: AndroidStore.shared.entries.count) }
+            append("контейнер:   \(counts.ipa) .ipa · \(counts.apk) .apk", .out)
 
         case "uname":
             if args.contains("-a") {
@@ -386,13 +387,16 @@ final class KernariumRuntime: ObservableObject {
             }
 
         case "net":
-            LocalNetworkDiscovery.shared.refreshInterfaces()
-            for line in LocalNetworkDiscovery.shared.interfaceSummary() { append(line) }
+            let lines = await MainActor.run { () -> [String] in
+                LocalNetworkDiscovery.shared.refreshInterfaces()
+                return LocalNetworkDiscovery.interfaceAddresses()
+            }
+            for line in lines { append("мережа: \(line)") }
             append(botRunning ? "loopback: 127.0.0.1:\(botPort) (локальний бот)" : "loopback: 127.0.0.1 — бот не запущений",
                    botRunning ? .ok : .dim)
 
         case "apk":
-            let entries = AndroidStore.shared.entries
+            let entries = await MainActor.run { AndroidStore.shared.entries }
             if entries.isEmpty { append("Andarium: жодного .apk. Імпорт — у вкладці «Контейнер» → APK.", .dim); return }
             for entry in entries {
                 append("\(entry.name) — \(entry.subtitle)")
@@ -413,24 +417,26 @@ final class KernariumRuntime: ObservableObject {
 
     // MARK: Local bot
 
-    func startBot() async {
+    @MainActor func startBot() async {
         guard !botRunning else { append("бот уже працює: http://127.0.0.1:\(botPort)", .ok); return }
         do {
             try LocalBotServer.shared.start(port: LocalBotServer.defaultPort)
             botPort = LocalBotServer.defaultPort
             botRunning = true
             let address = "http://127.0.0.1:\(botPort)"
-            SideBotModel.shared.saveServerURL(address)
+            await MainActor.run { SideBotModel.shared.saveServerURL(address) }
             NotificationCenter.default.post(name: .sideBotServerChanged, object: nil)
             append("бот піднято: \(address) · інтерфейс і API віддаються з бандла", .ok)
             append("перша вкладка SideBot тепер працює повністю локально, без зовнішніх серверів", .dim)
-            SideBotModel.shared.statusLine = L10n.t("Локальний бот: \(address)", "Local bot: \(address)")
+            await MainActor.run {
+                SideBotModel.shared.statusLine = L10n.t("Локальний бот: \(address)", "Local bot: \(address)")
+            }
         } catch {
             append("бот не стартував: \(error.localizedDescription)", .err)
         }
     }
 
-    func stopBot() async {
+    @MainActor func stopBot() async {
         LocalBotServer.shared.stop()
         botRunning = false
         append("бот зупинено", .dim)
@@ -440,7 +446,7 @@ final class KernariumRuntime: ObservableObject {
 
     // MARK: Memory
 
-    func refreshMemory() {
+    @MainActor func refreshMemory() {
         totalMegabytes = Int(KernariumRuntime.physicalMemory() / 1_048_576)
         // What this process can still ask the system for, minus what it already holds. With the
         // increased-memory-limit entitlement the ceiling is above the default jetsam limit.
