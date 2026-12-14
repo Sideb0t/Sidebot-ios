@@ -17,7 +17,7 @@ struct KernariumLine: Identifiable {
 /// executes against them. The mainline 6.18 kernel is named in the header as the target the runtime is being
 /// brought up on; a guest kernel needs JIT (`com.apple.security.cs.allow-jit`, only with a signing profile that
 /// grants it) and ptrace/fork, which an unsigned SideStore build does not have. `status` prints exactly that.
-@Mainactor
+@MainActor
 final class KernariumRuntime: ObservableObject {
     static let shared = KernariumRuntime()
 

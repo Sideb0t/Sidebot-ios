@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Panels opened on top of the tabs (settings, the Android/APK screen, LocalDev, the server address).
 /// The bottom bar is the five tabs themselves; nothing else competes with them.

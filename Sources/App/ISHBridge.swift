@@ -125,7 +125,7 @@ final class ISHBridge {
         let function = unsafeBitCast(imp, to: ExecWaitFn.self)
         return await withCheckedContinuation { continuation in
             let block: @convention(block) (NSString?, NSError?) -> Void = { output, error in
-                if let output, !output.isEmpty {
+                if let output, output.length > 0 {
                     continuation.resume(returning: output)
                 } else if let error {
                     continuation.resume(returning: error.localizedDescription)
