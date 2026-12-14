@@ -229,6 +229,19 @@ struct AppHeader: View {
                     .kerning(1.2)
                     .foregroundStyle(.white)
             }
+
+            // One tap to the native settings from every tab: background, notifications, .p12, LocalDev/Bonjour.
+            Button {
+                model.sheet = .settings
+            } label: {
+                VectorIconView(icon: .gear)
+                    .frame(width: 20, height: 20)
+                    .foregroundStyle(.white.opacity(0.75))
+                    .padding(6)
+                    .background(Circle().fill(Color.white.opacity(0.06)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.t("Налаштування", "Settings"))
         }
         .padding(.horizontal, 14)
         .padding(.top, 4)

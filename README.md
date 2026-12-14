@@ -9,20 +9,39 @@ AltStore Classic re-signs on install.
 
 ## What it does
 
-- **SideBot tab** — `WKWebView` at `http://127.0.0.1:8080` (or any sidehost address), address bar, history.
-- **Container tab** — import an `.ipa` from Files, sign it with your `.p12` (ZSign, in-process), launch it in the
-  `LiveProcess` extension (`com.apple.ar.viewer`), or remove it. Guest data containers are kept.
-- **Settings** — certificate import (`.p12` + password, Keychain), certificate expiry, re-sign all, pairing-file
-  storage, background keep-alive, Live Activity, URL-scheme reference.
-- **Keep-alive (all three background modes declared)** — `UIBackgroundModes: audio, location, fetch`:
-  - silent looping audio (`AVAudioSession` `.playback`, zero volume, `numberOfLoops = -1`),
-  - background location (`allowsBackgroundLocationUpdates`, no auto-pause),
-  - `fetch` for background work; switches in Settings.
-- **Live Activity / Dynamic Island** — certificate days, running guest, keep-alive mode.
-- **Widgets** — Lock Screen (`accessoryCircular`, `accessoryRectangular`, `accessoryInline`) and Home Screen
-  (`systemSmall`, `systemMedium`): certificate days and keep-alive mode; taps open `sidebot://` routes.
-- **Shortcuts (App Intents)** — refresh all apps, launch a guest (optional JIT flag), set keep-alive, check
-  certificate expiry, install an `.ipa` from a URL, import a `.p12`.
+The bottom bar is five native tabs:
+
+1. **SideBot** — the project's own `sidebot.html` on the whole screen (`Resources/WebUI`, unmodified, with its
+   icons), served by the app's own backend on `http://127.0.0.1:8080` so its absolute icon and config paths
+   resolve. No address bar, no back/forward buttons, no second tab bar. Falls back to the bundled file.
+2. **Контейнер** — import an `.ipa`, sign it with your `.p12` (ZSign, in-process), launch it in the
+   `LiveProcess` extension (`com.apple.ar.viewer`) with a **Запуск + JIT** button, import `.apk`, or remove an
+   app; guest data containers are kept. Its toolbar opens the App Store page, the Android/APK module and settings.
+3. **App Store** — `appstore.html`: search, download and the version history, against the same local backend.
+4. **Автоклікер** — `agent.html`: the AI agent and the tap scenarios.
+5. **Linux** — Kernarium: a console over a real rootfs in `Documents/Kernarium`, the memory and background
+   state, and a one-tap local backend. A second tap on the active tab flips it to **Andarium** (Android: the
+   WebView capability probe, the host address for the LineageOS images and the APK module) and back; the tab
+   takes the name and icon of what is on screen.
+
+The gear in the header opens the native settings from every tab — background, notifications, `.p12`, LocalDev.
+
+- **Local backend** — `LocalBotServer`, a native HTTP server on `127.0.0.1:8080`: the pages above, the
+  `/miniapp-api` endpoints they call (`state`, `status`, `action`, `botlog`), `/appicon/<bundle>.png`, and
+  cross-origin isolation headers for a WebAssembly guest. No Minis, no sidehost, no network needed.
+- **Kernarium** — user-mode Linux environment: real files, `ls/cat/cp/mv/df/free/ps` over them, the app's real
+  memory numbers, and an honest package matrix (`curl` and `git` run natively; `python3`, `ffmpeg`, `rclone`
+  need a guest kernel with JIT). The mainline 6.18 kernel is the target, not a claim: `status` says so.
+- **LocalDev without a VPN** — `NSBonjourServices` (`_apple-mobdev2._tcp`, `_remotepairing._tcp`,
+  `_remotepairing-pairable-host._tcp`, `_http._tcp`) plus an `NWBrowser` screen and the device's own addresses;
+  the loopback backend is probed directly.
+- **Keep-alive (all three background modes declared)** — `UIBackgroundModes: audio, location, fetch`: silent
+  looping audio, background location, `fetch`; switches in Settings.
+- **Notifications** — `UNUserNotificationCenter` registration at launch; local notifications for a guest that
+  started, the keep-alive mode and the local backend.
+- **Live Activity / Dynamic Island** and **widgets** — certificate days, running guest, keep-alive mode.
+- **Shortcuts (App Intents)** — refresh all apps, launch a guest (optional JIT), set keep-alive, check the
+  certificate, install an `.ipa` from a URL, import a `.p12`.
 - **URL scheme `sidebot://`** — see below.
 - **JS bridge** — `window.webkit.messageHandlers.sidebot` from the page, `window.sidebotReceive(state)` back.
 

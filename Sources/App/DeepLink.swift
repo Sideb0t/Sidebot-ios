@@ -52,7 +52,11 @@ enum SideBotDeepLink: Equatable {
             guard let raw = value("url"), let remote = URL(string: raw), let password = value("password") else { return nil }
             return .importCertificate(url: remote, password: password)
         case "open":
-            return .open(tab: SideBotTab(rawValue: (value("tab") ?? "sidebot").lowercased()) ?? .sidebot)
+            let raw = (value("tab") ?? "sidebot").lowercased()
+            let tab = SideBotTab(rawValue: raw)
+                ?? (raw == "appstore" || raw == "store" ? .appStore : nil)
+                ?? .sidebot
+            return .open(tab: tab)
         default:
             return nil
         }

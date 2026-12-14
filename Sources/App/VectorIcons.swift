@@ -11,6 +11,7 @@ enum VectorIcon {
     case logo
     case terminal
     case screen
+    case gear
 
     /// Coordinates are 0…24, then scaled to the frame the view asks for.
     func path(in size: CGSize) -> Path {
@@ -82,6 +83,30 @@ enum VectorIcon {
                                 cornerSize: CGSize(width: 2.6 * s, height: 2.6 * s))
             path.move(to: p(6.5, 9.5)); path.addLine(to: p(9.0, 12.0)); path.addLine(to: p(6.5, 14.5))
             path.move(to: p(11.5, 15.0)); path.addLine(to: p(16.5, 15.0))
+
+        case .gear:
+            // Gear: eight teeth on a ring with a hole in the middle.
+            path.addEllipse(in: CGRect(x: 8.6 * s, y: 8.6 * s, width: 6.8 * s, height: 6.8 * s))
+            let centre = CGPoint(x: 12 * s, y: 12 * s)
+            for index in 0..<8 {
+                let angle = Double(index) * Double.pi / 4.0
+                let inner = 7.2 * s
+                let outer = 10.6 * s
+                let halfWidth = 1.15 * s
+                let x1 = centre.x + CGFloat(cos(angle)) * inner - CGFloat(sin(angle)) * halfWidth
+                let y1 = centre.y + CGFloat(sin(angle)) * inner + CGFloat(cos(angle)) * halfWidth
+                let x2 = centre.x + CGFloat(cos(angle)) * outer - CGFloat(sin(angle)) * halfWidth
+                let y2 = centre.y + CGFloat(sin(angle)) * outer + CGFloat(cos(angle)) * halfWidth
+                let x3 = centre.x + CGFloat(cos(angle)) * outer + CGFloat(sin(angle)) * halfWidth
+                let y3 = centre.y + CGFloat(sin(angle)) * outer - CGFloat(cos(angle)) * halfWidth
+                let x4 = centre.x + CGFloat(cos(angle)) * inner + CGFloat(sin(angle)) * halfWidth
+                let y4 = centre.y + CGFloat(sin(angle)) * inner - CGFloat(cos(angle)) * halfWidth
+                path.move(to: CGPoint(x: x1, y: y1))
+                path.addLine(to: CGPoint(x: x2, y: y2))
+                path.addLine(to: CGPoint(x: x3, y: y3))
+                path.addLine(to: CGPoint(x: x4, y: y4))
+                path.closeSubpath()
+            }
 
         case .screen:
             path.addRoundedRect(in: CGRect(x: 2.5 * s, y: 3.5 * s, width: 19 * s, height: 13 * s),
