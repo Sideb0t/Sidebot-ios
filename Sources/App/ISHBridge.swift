@@ -126,7 +126,7 @@ final class ISHBridge {
         return await withCheckedContinuation { continuation in
             let block: @convention(block) (NSString?, NSError?) -> Void = { output, error in
                 if let output, output.length > 0 {
-                    continuation.resume(returning: output)
+                    continuation.resume(returning: output as String)
                 } else if let error {
                     continuation.resume(returning: error.localizedDescription)
                 } else {
