@@ -211,7 +211,11 @@ enum AIEngine {
     static var status: String {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
-            return L10n.t("Apple FoundationModels · працює в процесі", "Apple FoundationModels · runs in process")
+            if SystemLanguageModel.default.isAvailable {
+                return L10n.t("Apple FoundationModels · працює в процесі", "Apple FoundationModels · runs in process")
+            }
+            return L10n.t("Apple FoundationModels є, але модель недоступна (потрібен Apple Intelligence)",
+                          "Apple FoundationModels is present, but the model is unavailable (Apple Intelligence is needed)")
         }
         #endif
         if isLlamaLinked {
@@ -228,6 +232,10 @@ enum AIEngine {
     static func answer(_ prompt: String) async -> String {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
+            if !SystemLanguageModel.default.isAvailable {
+                return L10n.t("Apple Intelligence недоступний на цьому пристрої — увімкніть його в Налаштуваннях.",
+                              "Apple Intelligence is unavailable on this device — turn it on in Settings.")
+            }
             do {
                 let session = LanguageModelSession()
                 let response = try await session.respond(to: prompt)

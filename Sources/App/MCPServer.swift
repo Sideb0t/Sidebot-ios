@@ -1,6 +1,9 @@
 import Foundation
 import Network
 
+/// The socket queue lives outside the actor: the listener's callbacks run here, and only their results hop to main.
+private let mcpQueue = DispatchQueue(label: "com.sidebot.mcp")
+
 /// A local MCP server (Model Context Protocol, Streamable HTTP) on `http://127.0.0.1:8787/mcp`, so an AI agent
 /// running on the phone or on a laptop beside it can drive SideBot without Minis, a tunnel or an account.
 ///
@@ -27,7 +30,6 @@ final class MCPServer: ObservableObject {
     }
 
     private var listener: NWListener?
-    private let queue = DispatchQueue(label: "com.sidebot.mcp")
 
     private init() {
         enabled = UserDefaults.standard.object(forKey: "sidebot.mcp.enabled") as? Bool ?? true
@@ -68,7 +70,7 @@ final class MCPServer: ObservableObject {
                     }
                 }
             }
-            listener.start(queue: queue)
+            listener.start(queue: mcpQueue)
             self.listener = listener
             running = true
         } catch {
@@ -104,12 +106,14 @@ final class MCPServer: ObservableObject {
 
     // MARK: HTTP
 
-    private func accept(_ connection: NWConnection) {
-        connection.start(queue: queue)
+    // The listener's callbacks arrive on `queue`, not on the main actor, so the socket half is nonisolated and only
+    // the state it reports hops to the main actor.
+    nonisolated private func accept(_ connection: NWConnection) {
+        connection.start(queue: mcpQueue)
         receive(connection, buffer: Data())
     }
 
-    private func receive(_ connection: NWConnection, buffer: Data) {
+    nonisolated private func receive(_ connection: NWConnection, buffer: Data) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 256 * 1024) { [weak self] data, _, isComplete, error in
             guard let self else { connection.cancel(); return }
             var accumulated = buffer
@@ -126,8 +130,8 @@ final class MCPServer: ObservableObject {
         }
     }
 
-    private func respond(_ request: HTTPRequest, on connection: NWConnection) {
-        requests += 1
+    nonisolated private func respond(_ request: HTTPRequest, on connection: NWConnection) {
+        Task { @MainActor in self.requests += 1 }
         if request.method == "GET" {
             // The transport's optional server-to-client stream is not offered; a plain GET says where the endpoint is.
             let body = Data("SideBot MCP endpoint: POST \(Self.endpoint)\n".utf8)
@@ -155,7 +159,7 @@ final class MCPServer: ObservableObject {
         }
     }
 
-    private func send(status: Int, type: String, body: Data, on connection: NWConnection) {
+    nonisolated private func send(status: Int, type: String, body: Data, on connection: NWConnection) {
         var header = "HTTP/1.1 \(status) \(HTTPStatus.reason(status))\r\n"
         header += "Content-Type: \(type)\r\n"
         header += "Content-Length: \(body.count)\r\n"

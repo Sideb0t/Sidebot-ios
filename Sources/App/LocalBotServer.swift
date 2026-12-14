@@ -392,6 +392,17 @@ final class LocalBotServer {
             DeviceAppsStore.shared.reload()
             return ["ok": true, "count": DeviceAppsStore.shared.apps.count,
                     "source": DeviceAppsStore.shared.sourceLabel]
+        case "installed_apps", "phone_apps":
+            // The page's «Синхронізувати з iPhone»: the phone's own list, never the container's guests.
+            DeviceAppsStore.shared.reload()
+            let list = DeviceAppsStore.shared.apps
+            guard !list.isEmpty else {
+                return ["ok": false,
+                        "text": DeviceAppsStore.shared.sourceLabel + " · " + InstallationProxy.status]
+            }
+            return ["ok": true,
+                    "bundles": list.map { $0.bundleID },
+                    "source": DeviceAppsStore.shared.sourceLabel]
         case "local_restart":
             KernariumRuntime.shared.restartLocal()
             return ["ok": true, "ready": LocalBotServer.shared.ready]
