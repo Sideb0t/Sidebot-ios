@@ -21,12 +21,27 @@ if [ -d "$DEST/Frameworks/LibSwipterm.xcframework" ] && grep -q "path: vendor/Sw
   echo "SwiptermKit present and wired"; exit 0
 fi
 
-LATEST=$(curl -fsSL "$API/releases/latest")
-TAG=$(printf '%s' "$LATEST" | python3 -c 'import sys,json; print(json.load(sys.stdin)["tag_name"])')
-BODY=$(printf '%s' "$LATEST" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("body",""))')
-BINARY_TAG=$(printf '%s' "$BODY" | grep -oE 'binary\.[0-9a-f]+' | head -1)
+# The unauthenticated REST API is rate-limited hard on shared runner IPs (403), so the latest release is resolved
+# from the /releases/latest redirect and its page, both of which are plain web URLs.
+TAG=""
+if [ -n "${GITHUB_TOKEN:-}" ]; then
+  TAG=$(curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" "$API/releases/latest" \
+        | python3 -c 'import sys,json; print(json.load(sys.stdin)["tag_name"])' 2>/dev/null || true)
+fi
+if [ -z "$TAG" ]; then
+  TAG=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/swipt-automation/SwiptermKit/releases/latest | sed 's|.*/||')
+fi
+[ -n "$TAG" ] || { echo "could not resolve the latest release tag" >&2; exit 1; }
+
+BINARY_TAG=""
+PAGE=$(curl -fsSL "https://github.com/swipt-automation/SwiptermKit/releases/tag/$TAG" || true)
+BINARY_TAG=$(printf '%s' "$PAGE" | grep -oE 'binary\.[0-9a-f]{8,}' | head -1)
+if [ -z "$BINARY_TAG" ] && [ -n "${GITHUB_TOKEN:-}" ]; then
+  BINARY_TAG=$(curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" "$API/releases/tags/$TAG" \
+    | python3 -c 'import sys,json; import re; b=json.load(sys.stdin).get("body","") or ""; m=re.search(r"binary\.[0-9a-f]+", b); print(m.group(0) if m else "")')
+fi
 if [ -z "$BINARY_TAG" ]; then
-  echo "no binary.<sha> tag in the release body of $TAG" >&2; exit 1
+  echo "no binary.<sha> tag for release $TAG" >&2; exit 1
 fi
 echo "release $TAG → binaries $BINARY_TAG"
 
@@ -38,7 +53,7 @@ mkdir -p "$DEST/Frameworks"
 for asset in LibSwipterm.xcframework.zip LibSwiptermKernel.xcframework.zip; do
   url="https://github.com/swipt-automation/SwiptermKit/releases/download/$BINARY_TAG/$asset"
   echo "downloading $asset"
-  curl -fsSL --retry 3 -o "$DEST/$asset" "$url"
+  curl -fsSL --retry 3 ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} -o "$DEST/$asset" "$url"
   unzip -q -o "$DEST/$asset" -d "$DEST/Frameworks"
   rm -f "$DEST/$asset"
 done
