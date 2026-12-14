@@ -93,7 +93,7 @@ final class LocalBotServer {
         // "/" and "/sidebot.html" are the interface itself.
         let last = (path as NSString).lastPathComponent
         let name = (last.isEmpty || last == "/") ? "sidebot.html" : last
-        let candidates = ["sidebot.html", "agent.html", "appstore.html",
+        let candidates = ["sidebot.html", "agent.html", "appstore.html", "sidebyside.html",
                           "manifest.json", "sidebot.mobileconfig", "appstore.mobileconfig"]
         let isHtml = candidates.contains(name)
         let isIcon = name.hasSuffix(".png")

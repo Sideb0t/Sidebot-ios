@@ -12,6 +12,7 @@ enum VectorIcon {
     case terminal
     case screen
     case gear
+    case layers
 
     /// Coordinates are 0…24, then scaled to the frame the view asks for.
     func path(in size: CGSize) -> Path {
@@ -83,6 +84,13 @@ enum VectorIcon {
                                 cornerSize: CGSize(width: 2.6 * s, height: 2.6 * s))
             path.move(to: p(6.5, 9.5)); path.addLine(to: p(9.0, 12.0)); path.addLine(to: p(6.5, 14.5))
             path.move(to: p(11.5, 15.0)); path.addLine(to: p(16.5, 15.0))
+
+        case .layers:
+            // Two stacked frames: the Side by Side view.
+            path.addRoundedRect(in: CGRect(x: 3.0 * s, y: 3.0 * s, width: 13 * s, height: 13 * s),
+                                cornerSize: CGSize(width: 2.4 * s, height: 2.4 * s))
+            path.addRoundedRect(in: CGRect(x: 8.0 * s, y: 8.0 * s, width: 13 * s, height: 13 * s),
+                                cornerSize: CGSize(width: 2.4 * s, height: 2.4 * s))
 
         case .gear:
             // Gear: eight teeth on a ring with a hole in the middle.

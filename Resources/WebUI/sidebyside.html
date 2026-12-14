@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0c10">
+<title>Side by Side · SideBot</title>
+<style>
+:root{
+  --bg:#0b0c10; --card:#14161d; --card2:#101218; --line:rgba(255,255,255,.09);
+  --text:#f5f6f8; --muted:#8e94a1; --dim:#6b7280;
+  --blue:#0a84ff; --blue-soft:rgba(10,132,255,.14); --green:#30d158;
+  --red:#ff453a; --radius:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Liberation Sans","Segoe UI",Roboto,"Helvetica Neue",Arial,"DejaVu Sans",sans-serif;
+  -webkit-font-smoothing:antialiased}
+body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.app{max-width:560px;margin:0 auto;padding:0 16px}
+a{color:inherit}
+button{font-family:inherit}
+
+/* ---------- header ---------- */
+.hd{display:flex;align-items:flex-start;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 0 14px;
+  border-bottom:1px solid var(--line)}
+.hd .back{width:44px;height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:center;
+  border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--text);
+  text-decoration:none;cursor:pointer}
+.hd .back svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.hd .ttl{flex:1;min-width:0;padding-top:1px}
+.hd h1{margin:0;font-size:25px;font-weight:800;letter-spacing:-.3px;line-height:1.15}
+.hd .sub{margin:3px 0 0;font-size:13.5px;color:var(--muted)}
+.hd .tools{display:flex;align-items:center;gap:6px;padding-top:4px}
+.iconbtn{width:38px;height:38px;display:flex;align-items:center;justify-content:center;border-radius:12px;
+  background:transparent;border:1px solid transparent;color:var(--muted);cursor:pointer}
+.iconbtn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.iconbtn:active{background:rgba(255,255,255,.06)}
+
+/* ---------- blocks ---------- */
+section{margin-top:22px}
+.bh{display:flex;align-items:baseline;gap:7px;margin:0 2px 9px;font-size:15px;font-weight:700;color:#dfe3ea}
+.bh .n{color:#c9cfda;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.card.tap{cursor:pointer}
+.card.tap:active{background:#171a22}
+
+/* ---------- step 1: app ---------- */
+.approw{display:flex;align-items:center;gap:12px}
+.appicon{width:52px;height:52px;flex:0 0 52px;border-radius:13px;object-fit:cover;background:#1d2130;
+  border:1px solid rgba(255,255,255,.1)}
+.appicon.fb{display:flex;align-items:center;justify-content:center;color:#8ea0ff;font-weight:800;font-size:20px}
+.approw .meta{flex:1;min-width:0}
+.appname{margin:0;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.appsize{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.chg{flex:0 0 auto;padding:8px 13px;border-radius:11px;background:var(--blue-soft);
+  border:1px solid rgba(10,132,255,.4);color:#4fa3ff;font-size:13.5px;font-weight:700;cursor:pointer}
+.chg:active{background:rgba(10,132,255,.24)}
+.emptyline{margin:0;color:var(--dim);font-size:13.5px;line-height:1.45}
+
+/* ---------- step 2: device ---------- */
+.devrow{display:flex;align-items:center;gap:12px}
+.devicon{width:38px;height:38px;flex:0 0 38px;position:relative;color:#c7ccd6;display:flex;align-items:center;justify-content:center}
+.devicon svg{width:26px;height:34px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.devicon .dot{position:absolute;right:1px;bottom:2px;width:9px;height:9px;border-radius:50%;background:var(--dim);border:2px solid var(--card)}
+.devicon .dot.on{background:var(--green)}
+.devicon .dot.err{background:var(--red)}
+.devrow .meta{flex:1;min-width:0}
+.devname{margin:0;font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.devline{display:flex;align-items:center;gap:8px;margin-top:5px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700}
+.pill.on{background:rgba(48,209,88,.16);color:#39d567;border:1px solid rgba(48,209,88,.3)}
+.pill.off{background:rgba(255,255,255,.07);color:var(--muted);border:1px solid var(--line)}
+.pill.warn{background:rgba(255,159,10,.14);color:#ffa726;border:1px solid rgba(255,159,10,.32)}
+.devbtn{flex:0 0 auto;padding:9px 12px;border-radius:11px;background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.14);color:#e8ebf1;font-size:12.5px;font-weight:700;cursor:pointer;
+  max-width:47%;line-height:1.2}
+.devbtn:active{background:rgba(255,255,255,.12)}
+.devip{font-size:12.5px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.sub2{margin:10px 0 0;font-size:12.5px;color:var(--dim);line-height:1.45}
+
+/* ---------- step 3: apple id ---------- */
+.lbl{display:block;margin:0 0 6px;font-size:13.5px;color:#aab1bd;font-weight:600}
+.lbl+.inp{margin-bottom:13px}
+.inp{width:100%;padding:13px 14px;border-radius:12px;background:var(--card2);
+  border:1px solid rgba(255,255,255,.12);color:var(--text);font-size:16px;outline:none;-webkit-appearance:none}
+.inp:focus{border-color:rgba(10,132,255,.6);background:#0e1118}
+.inp::placeholder{color:#5f6672}
+.hint{margin:2px 0 0;font-size:12.5px;color:var(--dim);line-height:1.45}
+.profiles{display:flex;gap:7px;flex-wrap:wrap;margin:11px 0 0}
+.pchip{padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line);
+  color:#cbd2dd;font-size:12px;font-weight:600;cursor:pointer}
+.pchip.on{background:var(--blue-soft);border-color:rgba(10,132,255,.45);color:#4fa3ff}
+
+/* ---------- primary ---------- */
+.go{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:22px;
+  padding:17px 18px;border:0;border-radius:15px;background:var(--blue);color:#fff;
+  font-size:17px;font-weight:800;letter-spacing:-.2px;cursor:pointer;box-shadow:0 8px 24px rgba(10,132,255,.28)}
+.go svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.go:active{background:#0b78e4}
+.go[disabled]{opacity:.5;box-shadow:none}
+
+/* ---------- progress ---------- */
+.prog{margin-top:16px}
+.prog .ph{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.prog .ph h2{margin:0;font-size:15.5px;font-weight:700;color:#dfe3ea;flex:1}
+.prog .pct{font-size:14px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.bar{height:7px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+.bar>i{display:block;height:100%;width:0;border-radius:999px;background:var(--blue);transition:width .3s ease}
+.bar.busy>i{background:linear-gradient(90deg,#0a84ff,#4facfe)}
+.logs{list-style:none;margin:12px 0 0;padding:0;font-size:13px;color:#c5ccd6;line-height:1.5}
+.logs li{display:flex;gap:9px;padding:2px 0;word-break:break-word}
+.logs li .b{flex:0 0 6px;width:6px;height:6px;margin-top:7px;border-radius:50%;background:#4b5563}
+.logs li.ok .b{background:var(--green)}
+.logs li.err .b{background:var(--red)}
+.logs li.act .b{background:var(--blue)}
+.logs li.muted{color:var(--dim)}
+.logbox{max-height:190px;overflow:auto;margin-top:10px;padding:0 2px}
+
+/* ---------- sheets ---------- */
+.sheet{position:fixed;inset:0;z-index:40;display:none;align-items:flex-end;justify-content:center;
+  background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.sheet.on{display:flex}
+.sheet .inner{width:100%;max-width:560px;max-height:86vh;overflow:auto;background:#12141b;
+  border:1px solid var(--line);border-radius:20px 20px 0 0;padding:16px 16px calc(22px + env(safe-area-inset-bottom))}
+.sheet .sh{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.sheet h3{margin:0;font-size:16px;font-weight:800;flex:1}
+.sheet .x{width:32px;height:32px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid var(--line);
+  color:#cbd2dd;font-size:16px;line-height:1;cursor:pointer}
+.rowitem{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px;margin-bottom:8px;
+  border-radius:13px;background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--text);cursor:pointer}
+.rowitem.on{border-color:rgba(10,132,255,.55);background:rgba(10,132,255,.12)}
+.rowitem .ri{width:38px;height:38px;flex:0 0 38px;border-radius:10px;object-fit:cover;background:#1d2130}
+.rowitem .rm{flex:1;min-width:0}
+.rowitem b{display:block;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rowitem span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.acts{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.act{display:flex;align-items:center;gap:10px;padding:12px;border-radius:13px;background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.12);color:var(--text);font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+.act svg{width:19px;height:19px;stroke:#7fb6ff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 19px}
+.act small{display:block;font-size:11.5px;color:var(--muted);font-weight:500;margin-top:2px}
+.act:active{background:rgba(255,255,255,.1)}
+.form2{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.form2 .fr{display:flex;gap:8px}
+.form2 .inp{margin:0}
+.btn2{padding:12px 15px;border-radius:12px;background:var(--blue);border:0;color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+.btn2.ghost{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#e8ebf1}
+.divline{height:1px;background:var(--line);margin:14px 0}
+
+/* ---------- misc ---------- */
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(14px);
+  max-width:88%;padding:11px 16px;border-radius:12px;background:#1c2029;border:1px solid var(--line);
+  color:#eef1f6;font-size:13.5px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.err{background:#2a1518;border-color:rgba(255,69,58,.45);color:#ffb4ae}
+.spin{width:15px;height:15px;border-radius:50%;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;
+  animation:sp .8s linear infinite;display:inline-block;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.foot{margin:18px 2px 0;font-size:12px;color:var(--dim);text-align:center;line-height:1.5}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="hd">
+    <a class="back" id="backBtn" href="/sidebot.html" aria-label="SideBot">
+      <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+    </a>
+    <div class="ttl">
+      <h1 id="tTitle">Side by Side</h1>
+      <p class="sub" id="tSub">Встановлення другу по Wi-Fi</p>
+    </div>
+    <div class="tools">
+      <button class="iconbtn" id="resetBtn" data-i18n-aria="reset" aria-label="Скинути">
+        <svg viewBox="0 0 24 24"><path d="M4 6h10"/><path d="M18 6h2"/><circle cx="16" cy="6" r="2"/><path d="M4 12h6"/><path d="M14 12h6"/><circle cx="12" cy="12" r="2"/><path d="M4 18h9"/><path d="M17 18h3"/><circle cx="15" cy="18" r="2"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 1. app -->
+  <section>
+    <div class="bh"><span class="n">1.</span><span data-i18n="s1">Додаток (.ipa)</span></div>
+    <div class="card tap" id="ipaCard">
+      <div class="approw" id="ipaRow">
+        <div class="appicon fb" id="ipaFallback">A</div>
+        <div class="meta">
+          <p class="appname" id="ipaName" data-i18n="noApp">Ще не вибрано</p>
+          <p class="appsize" id="ipaSize" data-i18n="noAppHint">Вибери .ipa з бібліотеки або з файлів</p>
+        </div>
+        <button class="chg" id="ipaChange" data-i18n="change">Змінити</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. device -->
+  <section>
+    <div class="bh"><span class="n">2.</span><span data-i18n="s2">iPhone друга (Wi-Fi)</span></div>
+    <div class="card" id="devCard">
+      <div class="devrow">
+        <div class="devicon">
+          <svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M10.5 18.6h3"/></svg>
+          <i class="dot" id="devDot"></i>
+        </div>
+        <div class="meta">
+          <p class="devname" id="devName" data-i18n="noDevice">Телефон не вибрано</p>
+          <div class="devline">
+            <span class="pill off" id="devPill" data-i18n="pickPhone">Вибери телефон</span>
+            <span class="devip" id="devIp"></span>
+          </div>
+        </div>
+        <button class="devbtn" id="devOpen" data-i18n="wifiPair">Пошук Wi-Fi / Паринг</button>
+      </div>
+      <p class="sub2" id="devHint" data-i18n="devHint">Спаруй iPhone друга один раз — далі все ставиться по Wi-Fi, без кабелю.</p>
+    </div>
+  </section>
+
+  <!-- 3. apple id -->
+  <section>
+    <div class="bh"><span class="n">3.</span><span data-i18n="s3">Apple ID друга</span></div>
+    <div class="card">
+      <label class="lbl" for="aidInp" data-i18n="appleIdLbl">Apple ID (email)</label>
+      <input class="inp" id="aidInp" type="email" inputmode="email" autocomplete="off" autocapitalize="off"
+             spellcheck="false" placeholder="name@icloud.com">
+      <label class="lbl" for="pwInp" data-i18n="passwordLbl">Пароль</label>
+      <input class="inp" id="pwInp" type="password" autocomplete="new-password" placeholder="••••••••">
+      <p class="hint" id="aidHint" data-i18n="aidHint">Пароль іде лише в цей підпис і не зберігається. Твій основний профіль не змінюється.</p>
+      <div class="profiles" id="aidChips"></div>
+    </div>
+  </section>
+
+  <button class="go" id="goBtn">
+    <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4 20h16"/></svg>
+    <span data-i18n="signInstall">Підписати та встановити</span>
+  </button>
+
+  <!-- progress -->
+  <section>
+    <div class="card prog">
+      <div class="ph">
+        <h2 data-i18n="progress">Прогрес</h2>
+        <span class="pct" id="pctTxt">0%</span>
+      </div>
+      <div class="bar" id="bar"><i id="barFill"></i></div>
+      <div class="logbox">
+        <ul class="logs" id="logs">
+          <li class="muted" id="idleLine" data-i18n="idle">Готово до старту.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <p class="foot" data-i18n="foot">Side by Side підписує .ipa сертифікатом Apple ID друга й ставить його на його iPhone по Wi-Fi.</p>
+</div>
+
+<!-- ---------- app picker ---------- -->
+<div class="sheet" id="appSheet">
+  <div class="inner">
+    <div class="sh">
+      <h3 data-i18n="pickApp">Додаток для встановлення</h3>
+      <button class="x" data-close="appSheet">×</button>
+    </div>
+    <div id="appList"></div>
+    <div class="divline"></div>
+    <div class="acts">
+      <button class="act" id="ipaUploadBtn">
+        <svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+        <span><span data-i18n="uploadIpa">Завантажити .ipa з файлів</span><small data-i18n="uploadIpaHint">Файл збережеться тут і не ставитиметься на цей телефон</small></span>
+      </button>
+    </div>
+    <input type="file" id="ipaFile" accept=".ipa" class="hidden" style="display:none">
+    <div id="uploadState" class="hint" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<!-- ---------- device sheet ---------- -->
+<div class="sheet" id="devSheet">
+  <div class="inner">
+    <div class="sh">
+      <h3 data-i18n="pickPhoneTitle">iPhone друга</h3>
+      <button class="x" data-close="devSheet">×</button>
+    </div>
+    <div id="devList"></div>
+    <div class="acts">
+      <button class="act" id="searchBtn">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>
+        <span><span data-i18n="searchWifi">Пошук у Wi-Fi</span><small data-i18n="searchWifiHint">Знаходить уже спарені iPhone у локальній мережі / Tailscale</small></span>
+      </button>
+      <button class="act" id="cableBtn">
+        <svg viewBox="0 0 24 24"><path d="M8 7V4"/><path d="M16 7V4"/><rect x="6" y="7" width="12" height="8" rx="2"/><path d="M12 15v5"/></svg>
+        <span><span data-i18n="cablePair">Паринг по кабелю</span><small data-i18n="cablePairHint">Перший паринг робить комп'ютер: iPhone ↔ iPhone iOS не дозволяє</small></span>
+      </button>
+      <button class="act" id="importBtn">
+        <svg viewBox="0 0 24 24"><path d="M12 4v10"/><path d="M7.5 9.5L12 14l4.5-4.5"/><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>
+        <span><span data-i18n="importPair">Імпорт pairing-файла</span><small data-i18n="importPairHint">.mobiledevicepairing / .plist через AirDrop або чат</small></span>
+      </button>
+    </div>
+    <input type="file" id="pairFile" accept=".plist,.mobiledevicepairing" class="hidden" style="display:none">
+    <div class="divline"></div>
+    <div class="form2">
+      <div class="fr">
+        <input class="inp" id="newName" type="text" autocomplete="off" data-i18n-ph="name" placeholder="Назва">
+        <input class="inp" id="newIp" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" data-i18n-ph="ip" placeholder="IP у Wi-Fi">
+      </div>
+      <div class="fr">
+        <button class="btn2" id="addDevBtn" style="flex:1" data-i18n="addPhone">Додати телефон</button>
+        <button class="btn2 ghost" id="myIpBtn" style="flex:0 0 auto" data-i18n="myIp">Мій IP</button>
+      </div>
+      <div class="hint" id="devSheetHint"></div>
+    </div>
+    <div id="devState" class="hint" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* Side by Side · SideBot — 2026-12-12 (#65)
+   One screen: pick an .ipa, pick the friend's iPhone, their Apple ID, sign and
+   install over Wi-Fi. Every action is a POST to the bot's own /miniapp-api with
+   the launch token from the URL; the password never leaves the POST body and
+   is never stored. */
+var API_TOKEN = (function(){
+  try{ return new URLSearchParams(location.search).get('t') || window.__LOCAL_TOKEN__ || ''; }catch(e){ return window.__LOCAL_TOKEN__ || ''; }
+})();
+var LANG = (function(){
+  var n = (navigator.language || 'uk').slice(0,2).toLowerCase();
+  return ({uk:1, ru:1, de:1, en:1})[n] ? n : 'uk';
+})();
+
+var I18N = {
+  uk: {
+    title:'Side by Side', sub:'Встановлення другу по Wi-Fi', reset:'Скинути',
+    s1:'Додаток (.ipa)', s2:'iPhone друга (Wi-Fi)', s3:'Apple ID друга',
+    noApp:'Ще не вибрано', noAppHint:'Вибери .ipa з бібліотеки або з файлів', change:'Змінити',
+    noDevice:'Телефон не вибрано', pickPhone:'Вибери телефон', wifiPair:'Пошук Wi-Fi / Паринг',
+    devHint:'Спаруй iPhone друга один раз — далі все ставиться по Wi-Fi, без кабелю.',
+    appleIdLbl:'Apple ID (email)', passwordLbl:'Пароль',
+    aidHint:'Пароль іде лише в цей підпис і не зберігається. Твій основний профіль не змінюється.',
+    signInstall:'Підписати та встановити', progress:'Прогрес', idle:'Готово до старту.',
+    foot:'Side by Side підписує .ipa сертифікатом Apple ID друга й ставить його на його iPhone по Wi-Fi.',
+    pickApp:'Додаток для встановлення', uploadIpa:'Завантажити .ipa з файлів',
+    uploadIpaHint:'Файл збережеться тут і не ставитиметься на цей телефон',
+    pickPhoneTitle:'iPhone друга', searchWifi:'Пошук у Wi-Fi',
+    searchWifiHint:'Знаходить уже спарені iPhone у локальній мережі / Tailscale',
+    cablePair:'Паринг по кабелю',
+    cablePairHint:'Перший паринг робить комп\'ютер: iPhone ↔ iPhone iOS не дозволяє',
+    importPair:'Імпорт pairing-файла', importPairHint:'.mobiledevicepairing / .plist через AirDrop або чат',
+    addPhone:'Додати телефон', myIp:'Мій IP', name:'Назва', ip:'IP у Wi-Fi',
+    online:'В мережі', offline:'Не в мережі', unchecked:'Не перевірено',
+    saved:'Збережено', added:'Додано %s', savedPairing:'Файл пари збережено.',
+    pickFirst:'Спершу вибери .ipa.', pickDevice:'Спершу вибери iPhone друга.',
+    needPairing:'Немає файла пари для %s — імпортуй його.',
+    needAid:'Впиши Apple ID друга.', needPw:'Впиши пароль Apple ID друга.',
+    signing:'Підпис і встановлення…', started:'Підписую для %s…', done:'Готово: %s',
+    failed:'Помилка: %s', send2fa:'Введи 6-значний код Apple ID.', codePh:'Код 2FA',
+    confirm:'Підтвердити', noToken:'Сторінку відкрито без токена — відкрий її з SideBot.',
+    noConn:'Немає зв\'язку з ботом.', work:'Виконую…', nothing:'Немає файлів.',
+    libTitle:'Установлені додатки', inboxTitle:'Завантажені .ipa', phones:'Збережені телефони',
+    remove:'Прибрати', noApps:'Немає встановлених додатків із кешем .ipa.',
+    noPhones:'Ще немає доданих телефонів.', probeDone:'Перевірено: %s у мережі.',
+    upFail:'Завантаження не вдалося: %s', uploading:'Завантажую %s… %s%%',
+    pairStarted:'Запускаю паринг…', readyOn:'Натисни «Підписати та встановити».',
+    sizeMb:'%s МБ', unknownSize:'розмір невідомий',
+    uploadPick:'Спочатку вибери файл.', resetDone:'Поля очищено.',
+    step:'Крок %s із 3'
+  },
+  ru: {
+    title:'Side by Side', sub:'Установка другу по Wi-Fi', reset:'Сбросить',
+    s1:'Приложение (.ipa)', s2:'iPhone друга (Wi-Fi)', s3:'Apple ID друга',
+    noApp:'Ещё не выбрано', noAppHint:'Выбери .ipa из библиотеки или из файлов', change:'Изменить',
+    noDevice:'Телефон не выбран', pickPhone:'Выбери телефон', wifiPair:'Поиск Wi-Fi / Паринг',
+    devHint:'Спарь iPhone друга один раз — дальше всё ставится по Wi-Fi, без кабеля.',
+    appleIdLbl:'Apple ID (email)', passwordLbl:'Пароль',
+    aidHint:'Пароль идёт только в эту подпись и не сохраняется. Твой основной профиль не меняется.',
+    signInstall:'Подписать и установить', progress:'Прогресс', idle:'Готово к старту.',
+    foot:'Side by Side подписывает .ipa сертификатом Apple ID друга и ставит его на его iPhone по Wi-Fi.',
+    pickApp:'Приложение для установки', uploadIpa:'Загрузить .ipa из файлов',
+    uploadIpaHint:'Файл сохранится здесь и не будет ставиться на этот телефон',
+    pickPhoneTitle:'iPhone друга', searchWifi:'Поиск в Wi-Fi',
+    searchWifiHint:'Находит уже спаренные iPhone в локальной сети / Tailscale',
+    cablePair:'Паринг по кабелю',
+    cablePairHint:'Первый паринг делает компьютер: iPhone ↔ iPhone iOS не разрешает',
+    importPair:'Импорт pairing-файла', importPairHint:'.mobiledevicepairing / .plist через AirDrop или чат',
+    addPhone:'Добавить телефон', myIp:'Мой IP', name:'Название', ip:'IP в Wi-Fi',
+    online:'В сети', offline:'Не в сети', unchecked:'Не проверено',
+    saved:'Сохранено', added:'Добавлено %s', savedPairing:'Файл паринга сохранён.',
+    pickFirst:'Сначала выбери .ipa.', pickDevice:'Сначала выбери iPhone друга.',
+    needPairing:'Нет файла паринга для %s — импортируй его.',
+    needAid:'Впиши Apple ID друга.', needPw:'Впиши пароль Apple ID друга.',
+    signing:'Подпись и установка…', started:'Подписываю для %s…', done:'Готово: %s',
+    failed:'Ошибка: %s', send2fa:'Введи 6-значный код Apple ID.', codePh:'Код 2FA',
+    confirm:'Подтвердить', noToken:'Страница открыта без токена — открой её из SideBot.',
+    noConn:'Нет связи с ботом.', work:'Выполняю…', nothing:'Нет файлов.',
+    libTitle:'Установленные приложения', inboxTitle:'Загруженные .ipa', phones:'Сохранённые телефоны',
+    remove:'Убрать', noApps:'Нет установленных приложений с кешем .ipa.',
+    noPhones:'Пока нет добавленных телефонов.', probeDone:'Проверено: %s в сети.',
+    upFail:'Загрузка не удалась: %s', uploading:'Загружаю %s… %s%%',
+    pairStarted:'Запускаю паринг…', readyOn:'Нажми «Подписать и установить».',
+    sizeMb:'%s МБ', unknownSize:'размер неизвестен',
+    uploadPick:'Сначала выбери файл.', resetDone:'Поля очищены.',
+    step:'Шаг %s из 3'
+  },
+  de: {
+    title:'Side by Side', sub:'Installation für einen Freund per WLAN', reset:'Zurücksetzen',
+    s1:'App (.ipa)', s2:'iPhone des Freundes (WLAN)', s3:'Apple-ID des Freundes',
+    noApp:'Noch nichts gewählt', noAppHint:'.ipa aus der Bibliothek oder aus Dateien wählen', change:'Ändern',
+    noDevice:'Kein Telefon gewählt', pickPhone:'Telefon wählen', wifiPair:'WLAN-Suche / Pairing',
+    devHint:'Das iPhone des Freundes einmal paaren — danach läuft alles über WLAN, ohne Kabel.',
+    appleIdLbl:'Apple-ID (E-Mail)', passwordLbl:'Passwort',
+    aidHint:'Das Passwort geht nur in diese Signatur und wird nicht gespeichert. Dein Hauptprofil bleibt unverändert.',
+    signInstall:'Signieren und installieren', progress:'Fortschritt', idle:'Bereit zum Start.',
+    foot:'Side by Side signiert die .ipa mit dem Apple-ID-Zertifikat des Freundes und installiert sie per WLAN auf seinem iPhone.',
+    pickApp:'App zum Installieren', uploadIpa:'.ipa aus Dateien laden',
+    uploadIpaHint:'Die Datei bleibt hier und wird nicht auf diesem iPhone installiert',
+    pickPhoneTitle:'iPhone des Freundes', searchWifi:'WLAN-Suche',
+    searchWifiHint:'Findet bereits gepaarte iPhones im lokalen Netz / Tailscale',
+    cablePair:'Pairing per Kabel',
+    cablePairHint:'Das erste Pairing macht ein Computer: iPhone ↔ iPhone erlaubt iOS nicht',
+    importPair:'Pairing-Datei importieren', importPairHint:'.mobiledevicepairing / .plist per AirDrop oder Chat',
+    addPhone:'Telefon hinzufügen', myIp:'Meine IP', name:'Name', ip:'WLAN-IP',
+    online:'Im Netz', offline:'Nicht im Netz', unchecked:'Nicht geprüft',
+    saved:'Gespeichert', added:'%s hinzugefügt', savedPairing:'Pairing-Datei gespeichert.',
+    pickFirst:'Zuerst eine .ipa wählen.', pickDevice:'Zuerst das iPhone des Freundes wählen.',
+    needPairing:'Keine Pairing-Datei für %s — bitte importieren.',
+    needAid:'Apple-ID des Freundes eingeben.', needPw:'Passwort der Apple-ID eingeben.',
+    signing:'Signieren und installieren…', started:'Signiere für %s…', done:'Fertig: %s',
+    failed:'Fehler: %s', send2fa:'6-stelligen Apple-ID-Code eingeben.', codePh:'2FA-Code',
+    confirm:'Bestätigen', noToken:'Seite ohne Token geöffnet — bitte aus SideBot öffnen.',
+    noConn:'Keine Verbindung zum Bot.', work:'Läuft…', nothing:'Keine Dateien.',
+    libTitle:'Installierte Apps', inboxTitle:'Geladene .ipa', phones:'Gespeicherte Telefone',
+    remove:'Entfernen', noApps:'Keine installierten Apps mit .ipa-Cache.',
+    noPhones:'Noch keine Telefone hinzugefügt.', probeDone:'Geprüft: %s im Netz.',
+    upFail:'Upload fehlgeschlagen: %s', uploading:'Lade %s… %s%%',
+    pairStarted:'Pairing wird gestartet…', readyOn:'Tippe auf „Signieren und installieren“.',
+    sizeMb:'%s MB', unknownSize:'Größe unbekannt',
+    uploadPick:'Zuerst eine Datei wählen.', resetDone:'Felder geleert.',
+    step:'Schritt %s von 3'
+  },
+  en: {
+    title:'Side by Side', sub:'Installing for a friend over Wi-Fi', reset:'Reset',
+    s1:'App (.ipa)', s2:"Friend's iPhone (Wi-Fi)", s3:"Friend's Apple ID",
+    noApp:'Nothing chosen yet', noAppHint:'Pick an .ipa from the library or from Files', change:'Change',
+    noDevice:'No phone chosen', pickPhone:'Pick a phone', wifiPair:'Wi-Fi search / Pairing',
+    devHint:'Pair the friend\'s iPhone once — after that everything installs over Wi-Fi, no cable.',
+    appleIdLbl:'Apple ID (email)', passwordLbl:'Password',
+    aidHint:'The password goes into this signing only and is not stored. Your main profile stays untouched.',
+    signInstall:'Sign and install', progress:'Progress', idle:'Ready to start.',
+    foot:'Side by Side signs the .ipa with the friend\'s Apple ID certificate and installs it on their iPhone over Wi-Fi.',
+    pickApp:'App to install', uploadIpa:'Upload an .ipa from Files',
+    uploadIpaHint:'The file stays here and is not installed on this iPhone',
+    pickPhoneTitle:"Friend's iPhone", searchWifi:'Wi-Fi search',
+    searchWifiHint:'Finds already paired iPhones on the local network / Tailscale',
+    cablePair:'Pairing over cable',
+    cablePairHint:'The first pairing is made by a computer: iOS does not allow iPhone ↔ iPhone',
+    importPair:'Import pairing file', importPairHint:'.mobiledevicepairing / .plist over AirDrop or chat',
+    addPhone:'Add a phone', myIp:'My IP', name:'Name', ip:'Wi-Fi IP',
+    online:'Online', offline:'Offline', unchecked:'Not checked',
+    saved:'Saved', added:'Added %s', savedPairing:'Pairing file saved.',
+    pickFirst:'Pick an .ipa first.', pickDevice:"Pick the friend's iPhone first.",
+    needPairing:'No pairing file for %s — import it.',
+    needAid:"Enter the friend's Apple ID.", needPw:"Enter the friend's Apple ID password.",
+    signing:'Signing and installing…', started:'Signing for %s…', done:'Done: %s',
+    failed:'Error: %s', send2fa:'Enter the 6-digit Apple ID code.', codePh:'2FA code',
+    confirm:'Confirm', noToken:'Opened without a token — open it from SideBot.',
+    noConn:'No connection to the bot.', work:'Working…', nothing:'No files.',
+    libTitle:'Installed apps', inboxTitle:'Uploaded .ipa', phones:'Saved phones',
+    remove:'Remove', noApps:'No installed apps with an .ipa cache.',
+    noPhones:'No phones added yet.', probeDone:'Checked: %s online.',
+    upFail:'Upload failed: %s', uploading:'Uploading %s… %s%%',
+    pairStarted:'Starting pairing…', readyOn:'Tap "Sign and install".',
+    sizeMb:'%s MB', unknownSize:'size unknown',
+    uploadPick:'Pick a file first.', resetDone:'Fields cleared.',
+    step:'Step %s of 3'
+  }
+};
+
+function T(key){
+  var d = I18N[LANG] || I18N.uk;
+  var v = d[key];
+  if(v == null) v = (I18N.uk[key] != null ? I18N.uk[key] : key);
+  for(var i=1;i<arguments.length;i++){ v = String(v).replace('%s', arguments[i]); }
+  return v;
+}
+function el(id){ return document.getElementById(id); }
+function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function fmtSize(n){
+  n = Number(n||0);
+  if(!n) return T('unknownSize');
+  if(n >= 1048576) return T('sizeMb', (n/1048576).toFixed(1));
+  return T('sizeMb', (n/1048576).toFixed(2));
+}
+
+var S = {lang:'uk', guests:[], apps:[], inbox:[], pairings:[], device:{}, profile:{},
+         app:null, guest:null, job:null, timer:null, busy:false};
+
+/* ---------------- toast ---------------- */
+var _toastT = null;
+function toast(msg, bad){
+  var t = el('toast');
+  t.textContent = String(msg||'');
+  t.className = 'toast on' + (bad ? ' err' : '');
+  if(_toastT) clearTimeout(_toastT);
+  _toastT = setTimeout(function(){ t.className = 'toast'; }, bad ? 4200 : 2400);
+}
+
+/* ---------------- language ---------------- */
+function applyLang(){
+  var nodes = document.querySelectorAll('[data-i18n]');
+  for(var i=0;i<nodes.length;i++){
+    var k = nodes[i].getAttribute('data-i18n');
+    if(!k || !(k in (I18N[LANG]||I18N.uk))) continue;
+    nodes[i].textContent = T(k);
+  }
+  var ph = document.querySelectorAll('[data-i18n-ph]');
+  for(var j=0;j<ph.length;j++){ ph[j].setAttribute('placeholder', T(ph[j].getAttribute('data-i18n-ph'))); }
+  var ar = document.querySelectorAll('[data-i18n-aria]');
+  for(var m=0;m<ar.length;m++){ ar[m].setAttribute('aria-label', T(ar[m].getAttribute('data-i18n-aria'))); }
+  document.documentElement.setAttribute('lang', LANG);
+  document.title = T('title') + ' · SideBot';
+}
+
+/* ---------------- api ---------------- */
+function api(action, body, timeoutMs){
+  var payload = {action:action, token:API_TOKEN};
+  for(var k in (body||{})){ payload[k] = body[k]; }
+  return new Promise(function(resolve, reject){
+    var to = setTimeout(function(){ reject(new Error('timeout')); }, timeoutMs || 30000);
+    fetch('/miniapp-api', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)}).then(function(r){
+      clearTimeout(to);
+      if(!r.ok){ reject(new Error('http '+r.status)); return; }
+      r.json().then(resolve, reject);
+    }, function(e){ clearTimeout(to); reject(e); });
+  });
+}
+
+/* ---------------- render ---------------- */
+function renderApp(){
+  var a = S.app;
+  var img = document.querySelector('#ipaRow img.appicon');
+  var fb = el('ipaFallback');
+  if(!a){
+    if(img) img.parentNode.removeChild(img);
+    fb.style.display = 'flex';
+    fb.textContent = 'A';
+    el('ipaName').textContent = T('noApp');
+    el('ipaSize').textContent = T('noAppHint');
+    return;
+  }
+  fb.style.display = 'none';
+  if(!img){
+    img = document.createElement('img');
+    img.className = 'appicon';
+    img.alt = '';
+    img.onerror = function(){ this.style.display='none'; fb.style.display='flex'; fb.textContent = (a.n||'A').charAt(0).toUpperCase(); };
+    el('ipaRow').insertBefore(img, el('ipaRow').firstChild);
+  }
+  img.style.display = 'block';
+  img.src = a.icon || '';
+  fb.textContent = (a.n||'A').charAt(0).toUpperCase();
+  el('ipaName').textContent = a.n || a.name || (a.b || 'IPA');
+  el('ipaSize').textContent = fmtSize(a.size) + (a.v ? ' · v' + a.v : '');
+}
+
+function renderDevice(){
+  var g = S.guest;
+  var dot = el('devDot'), pill = el('devPill');
+  if(!g){
+    el('devName').textContent = T('noDevice');
+    el('devIp').textContent = '';
+    pill.className = 'pill off';
+    pill.textContent = T('pickPhone');
+    dot.className = 'dot';
+    return;
+  }
+  el('devName').textContent = g.name || g.ip || 'iPhone';
+  el('devIp').textContent = g.ip || '';
+  if(g.online === true){ pill.className='pill on'; pill.textContent = T('online'); dot.className='dot on'; }
+  else if(g.online === false){ pill.className='pill off'; pill.textContent = T('offline'); dot.className='dot err'; }
+  else { pill.className='pill warn'; pill.textContent = T('unchecked'); dot.className='dot'; }
+  if(!g.pairing){ pill.className='pill warn'; pill.textContent = T('pickPhone'); }
+}
+
+function renderAppsSheet(){
+  var box = el('appList');
+  var h = '';
+  if(S.apps.length){
+    h += '<div class="hint" style="margin:0 0 8px">' + esc(T('libTitle')) + '</div>';
+    for(var i=0;i<S.apps.length;i++){
+      var a = S.apps[i];
+      h += '<button class="rowitem" data-app="'+i+'">'
+        + '<img class="ri" src="'+esc(a.icon||'')+'" alt="" onerror="this.style.visibility=\'hidden\'">'
+        + '<span class="rm"><b>'+esc(a.n||a.b)+'</b><span>'+esc(fmtSize(a.size))+(a.v?' · v'+esc(a.v):'')+'</span></span></button>';
+    }
+  }
+  if(S.inbox.length){
+    h += '<div class="hint" style="margin:10px 0 8px">' + esc(T('inboxTitle')) + '</div>';
+    for(var j=0;j<S.inbox.length;j++){
+      var f = S.inbox[j];
+      h += '<button class="rowitem" data-inbox="'+j+'">'
+        + '<span class="ri" style="display:flex;align-items:center;justify-content:center;color:#8ea0ff;font-weight:800">IPA</span>'
+        + '<span class="rm"><b>'+esc(f.name)+'</b><span>'+esc(fmtSize(f.size))+'</span></span></button>';
+    }
+  }
+  if(!h) h = '<p class="hint">' + esc(T('noApps')) + '</p>';
+  box.innerHTML = h;
+  var btns = box.querySelectorAll('[data-app]');
+  for(var b=0;b<btns.length;b++){
+    btns[b].addEventListener('click', function(){
+      var k = Number(this.getAttribute('data-app'));
+      var a = S.apps[k];
+      S.app = {n:a.n, b:a.b, v:a.v, size:a.size, icon:a.icon, ipa:a.ipa, aid:a.aid};
+      try{ localStorage.setItem('sb_sbs_app', JSON.stringify(S.app)); }catch(e){}
+      if(a.aid && !el('aidInp').value){ el('aidInp').value = a.aid; }
+      renderApp(); closeSheet('appSheet');
+    });
+  }
+  var ib = box.querySelectorAll('[data-inbox]');
+  for(var c=0;c<ib.length;c++){
+    ib[c].addEventListener('click', function(){
+      var k = Number(this.getAttribute('data-inbox'));
+      var f = S.inbox[k];
+      S.app = {n:f.name.replace(/\.ipa$/i,''), ipa:f.ipa, size:f.size, icon:''};
+      renderApp(); closeSheet('appSheet');
+    });
+  }
+}
+
+function renderDevSheet(){
+  var box = el('devList');
+  var h = '';
+  if(S.guests.length){
+    h += '<div class="hint" style="margin:0 0 8px">' + esc(T('phones')) + '</div>';
+    for(var i=0;i<S.guests.length;i++){
+      var g = S.guests[i];
+      var cls = 'rowitem' + (S.guest && S.guest.id === g.id ? ' on' : '');
+      var st = g.online === true ? T('online') : (g.online === false ? T('offline') : T('unchecked'));
+      h += '<button class="'+cls+'" data-guest="'+esc(g.id)+'">'
+        + '<span class="ri" style="display:flex;align-items:center;justify-content:center;color:#c7ccd6">'
+        + '<svg width="18" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M10.5 18.6h3"/></svg></span>'
+        + '<span class="rm"><b>'+esc(g.name||g.ip)+'</b><span>'+esc(g.ip||'')+' · '+esc(st)
+        + (g.pairing ? '' : ' · ' + esc(T('needPairing', g.name||g.ip).slice(0, 40))) + '</span></span></button>';
+    }
+  } else {
+    h = '<p class="hint">' + esc(T('noPhones')) + '</p>';
+  }
+  box.innerHTML = h;
+  var btns = box.querySelectorAll('[data-guest]');
+  for(var b=0;b<btns.length;b++){
+    btns[b].addEventListener('click', function(){
+      var id = this.getAttribute('data-guest');
+      var g = null;
+      for(var k=0;k<S.guests.length;k++){ if(S.guests[k].id === id) g = S.guests[k]; }
+      if(!g) return;
+      S.guest = {id:g.id, name:g.name, ip:g.ip, pairing:g.pairing, apple_id:g.apple_id, online:g.online};
+      try{ localStorage.setItem('sb_sbs_guest', g.id); }catch(e){}
+      if(g.apple_id) el('aidInp').value = g.apple_id;
+      renderDevice(); closeSheet('devSheet');
+    });
+  }
+}
+
+function renderAidChips(){
+  var box = el('aidChips');
+  var h = '';
+  for(var i=0;i<S.guests.length;i++){
+    var g = S.guests[i];
+    if(!g.apple_id) continue;
+    h += '<button class="pchip" data-aid="'+esc(g.apple_id)+'">'+esc(g.apple_id)+' · '+esc(g.name||'')+'</button>';
+  }
+  box.innerHTML = h;
+  var btns = box.querySelectorAll('[data-aid]');
+  for(var b=0;b<btns.length;b++){
+    btns[b].addEventListener('click', function(){
+      el('aidInp').value = this.getAttribute('data-aid');
+      el('pwInp').focus();
+    });
+  }
+}
+
+/* ---------------- progress ---------------- */
+function setProgress(pct, cls){
+  pct = Math.max(0, Math.min(100, Math.round(Number(pct||0))));
+  el('barFill').style.width = pct + '%';
+  el('pctTxt').textContent = pct + '%';
+  el('bar').className = 'bar' + (cls ? ' ' + cls : '');
+}
+function clearLogs(){
+  el('logs').innerHTML = '';
+}
+function addLine(text, kind){
+  var ul = el('logs');
+  var li = document.createElement('li');
+  li.className = kind || '';
+  li.innerHTML = '<i class="b"></i><span>' + esc(text) + '</span>';
+  ul.appendChild(li);
+  var box = ul.parentNode;
+  box.scrollTop = box.scrollHeight;
+  while(ul.children.length > 40){ ul.removeChild(ul.firstChild); }
+}
+
+/* ---------------- sheets ---------------- */
+function openSheet(id){ el(id).classList.add('on'); }
+function closeSheet(id){ el(id).classList.remove('on'); }
+var closers = document.querySelectorAll('[data-close]');
+for(var ci=0;ci<closers.length;ci++){
+  closers[ci].addEventListener('click', function(){ closeSheet(this.getAttribute('data-close')); });
+}
+var sheets = document.querySelectorAll('.sheet');
+for(var si=0;si<sheets.length;si++){
+  sheets[si].addEventListener('click', function(ev){ if(ev.target === this) this.classList.remove('on'); });
+}
+
+/* ---------------- state ---------------- */
+function loadState(silent){
+  if(!silent) addLine(T('work'), 'muted');
+  return api('sbs_state', {}, 20000).then(function(r){
+    if(!r || !r.ok){ throw new Error((r && r.text) || 'state'); }
+    S.lang = r.lang || S.lang;
+    if(S.lang !== LANG && I18N[S.lang]){ LANG = S.lang; applyLang(); }
+    S.guests = r.guests || [];
+    S.apps = r.apps || [];
+    S.inbox = r.inbox || [];
+    S.pairings = r.pairings || [];
+    S.device = r.device || {};
+    S.profile = r.profile || {};
+    el('devSheetHint').textContent = (S.device.ip ? (T('myIp') + ': ' + S.device.ip) : '')
+      + (S.profile.apple_id ? ' · ' + S.profile.apple_id : '');
+    // keep the chosen phone across reloads
+    if(!S.guest){
+      var keep = null;
+      try{ keep = localStorage.getItem('sb_sbs_guest'); }catch(e){}
+      if(keep){
+        for(var i=0;i<S.guests.length;i++){ if(S.guests[i].id === keep){ S.guest = S.guests[i]; break; } }
+      }
+    }
+    if(!S.app){
+      try{
+        var raw = localStorage.getItem('sb_sbs_app');
+        if(raw){ S.app = JSON.parse(raw); }
+      }catch(e){}
+    }
+    renderApp(); renderDevice(); renderAidChips(); renderAppsSheet(); renderDevSheet();
+    if(S.guest && S.guest.apple_id && !el('aidInp').value) el('aidInp').value = S.guest.apple_id;
+    return r;
+  });
+}
+
+/* ---------------- polling ---------------- */
+function pollJob(jid){
+  S.job = jid;
+  if(S.timer) clearInterval(S.timer);
+  var seen = 0;
+  S.timer = setInterval(function(){
+    api('status', {job: jid}, 15000).then(function(r){
+      if(!r){ return; }
+      if(r.status === 'need_2fa'){
+        if(!el('twofaRow')) show2fa(jid);
+        return;
+      }
+      if(r.pct != null){ setProgress(r.pct, 'busy'); }
+      if(r.logs && r.logs.length){
+        for(var i=seen;i<r.logs.length;i++){ addLine(r.logs[i], 'act'); }
+        seen = r.logs.length;
+      }
+      if(r.text){ addLine(r.text, r.status === 'failed' ? 'err' : (r.status === 'done' ? 'ok' : '')); }
+      if(r.status === 'done'){
+        setProgress(100, ''); stopPoll();
+        toast(T('done', r.text || ''), false);
+      } else if(r.status === 'failed' || r.status === 'error'){
+        setProgress(100, ''); stopPoll();
+        addLine(T('failed', r.text || ''), 'err');
+        toast(r.text || T('failed', ''), true);
+      } else if(r.status === 'chat'){
+        stopPoll();
+        addLine(r.text || T('readyOn'), 'muted');
+      }
+    }).catch(function(){ /* keep polling */ });
+  }, 2500);
+}
+function stopPoll(){
+  if(S.timer){ clearInterval(S.timer); S.timer = null; }
+  S.busy = false;
+  el('goBtn').disabled = false;
+}
+function show2fa(jid){
+  var ul = el('logs');
+  var li = document.createElement('li');
+  li.id = 'twofaRow';
+  li.className = 'act';
+  li.innerHTML = '<i class="b"></i><span>' + esc(T('send2fa')) + '</span>';
+  ul.appendChild(li);
+  var wrap = document.createElement('li');
+  wrap.style.display = 'flex';
+  wrap.style.gap = '8px';
+  wrap.style.marginTop = '8px';
+  wrap.innerHTML = '<input class="inp" id="codeInp" inputmode="numeric" autocomplete="one-time-code" '
+    + 'style="flex:1;padding:10px 12px;font-size:15px" placeholder="' + esc(T('codePh')) + '">'
+    + '<button class="btn2" id="codeBtn">' + esc(T('confirm')) + '</button>';
+  ul.appendChild(wrap);
+  el('codeBtn').addEventListener('click', function(){
+    var code = (el('codeInp').value || '').trim();
+    if(!code) return;
+    api('2fa', {job: jid, code: code}, 15000).then(function(r){
+      addLine(r && r.text ? r.text : T('work'), 'ok');
+      if(wrap.parentNode) wrap.parentNode.removeChild(wrap);
+    }).catch(function(){ toast(T('noConn'), true); });
+  });
+}
+
+/* ---------------- actions ---------------- */
+el('ipaCard').addEventListener('click', function(){
+  /* the whole card opens the picker; "Змінити" stops the event itself, so a
+     tap on it does not open the sheet twice */
+  renderAppsSheet(); openSheet('appSheet');
+});
+el('ipaChange').addEventListener('click', function(ev){
+  ev.stopPropagation(); renderAppsSheet(); openSheet('appSheet');
+});
+el('devOpen').addEventListener('click', function(){ renderDevSheet(); openSheet('devSheet'); });
+
+el('ipaUploadBtn').addEventListener('click', function(){ el('ipaFile').click(); });
+el('ipaFile').addEventListener('change', function(){
+  var f = this.files && this.files[0];
+  if(!f){ return; }
+  if(!API_TOKEN){ toast(T('noToken'), true); return; }
+  el('uploadState').textContent = T('uploading', f.name, 0);
+  var fd = new FormData();
+  fd.append('token', API_TOKEN);
+  fd.append('file', f, f.name);
+  var xhr = new XMLHttpRequest();
+  xhr.open('POST', '/miniapp-sbs-ipa', true);
+  xhr.upload.onprogress = function(e){
+    if(!e.lengthComputable) return;
+    el('uploadState').textContent = T('uploading', f.name, Math.round(e.loaded / e.total * 100));
+  };
+  xhr.onload = function(){
+    var r = null;
+    try{ r = JSON.parse(xhr.responseText || '{}'); }catch(e){}
+    if(xhr.status === 200 && r && r.ok){
+      S.inbox = r.inbox || [];
+      S.app = {n:r.name.replace(/\.ipa$/i,''), ipa:r.ipa, size:r.size, icon:''};
+      try{ localStorage.setItem('sb_sbs_app', JSON.stringify(S.app)); }catch(e){}
+      el('uploadState').textContent = '';
+      renderApp(); renderAppsSheet(); closeSheet('appSheet');
+      toast(T('saved'));
+    } else {
+      el('uploadState').textContent = T('upFail', (r && (r.error || r.text)) || ('HTTP ' + xhr.status));
+    }
+  };
+  xhr.onerror = function(){ el('uploadState').textContent = T('upFail', 'network'); };
+  xhr.send(fd);
+});
+
+el('searchBtn').addEventListener('click', function(){
+  el('devState').textContent = T('work');
+  api('sbs_probe', {}, 20000).then(function(r){
+    S.guests = r.guests || S.guests;
+    var on = 0;
+    for(var i=0;i<S.guests.length;i++){ if(S.guests[i].online === true) on++; }
+    if(S.guest){
+      for(var k=0;k<S.guests.length;k++){ if(S.guests[k].id === S.guest.id) S.guest = S.guests[k]; }
+    }
+    renderDevSheet(); renderDevice();
+    el('devState').textContent = T('probeDone', on);
+    if(on && !S.guest){
+      for(var m=0;m<S.guests.length;m++){
+        if(S.guests[m].online === true){ S.guest = S.guests[m]; break; }
+      }
+      renderDevice();
+    }
+  }).catch(function(){ el('devState').textContent = T('noConn'); });
+});
+
+el('cableBtn').addEventListener('click', function(){
+  el('devState').textContent = T('pairStarted');
+  clearLogs(); setProgress(5, 'busy'); S.busy = true;
+  api('sbs_cable_pair', {id:(S.guest && S.guest.id) || '', name:(S.guest && S.guest.name) || ''}, 20000).then(function(r){
+    if(!r || !r.ok){ el('devState').textContent = (r && r.text) || T('noConn'); stopPoll(); return; }
+    if(r.job){ pollJob(r.job); }
+  }).catch(function(){ el('devState').textContent = T('noConn'); stopPoll(); });
+});
+
+el('importBtn').addEventListener('click', function(){ el('pairFile').click(); });
+el('pairFile').addEventListener('change', function(){
+  var f = this.files && this.files[0];
+  if(!f){ el('devState').textContent = T('uploadPick'); return; }
+  if(!API_TOKEN){ toast(T('noToken'), true); return; }
+  var reader = new FileReader();
+  reader.onload = function(){
+    var b64 = String(reader.result || '');
+    var comma = b64.indexOf(',');
+    if(comma >= 0) b64 = b64.slice(comma + 1);
+    el('devState').textContent = T('work');
+    api('sbs_import_pairing', {
+      id:(S.guest && S.guest.id) || '',
+      name:(S.guest && S.guest.name) || f.name.replace(/\.(plist|mobiledevicepairing)$/i,''),
+      ip:(S.guest && S.guest.ip) || (el('newIp').value || '').trim(),
+      apple_id:(el('aidInp').value || '').trim(),
+      data:b64
+    }, 30000).then(function(r){
+      if(!r || !r.ok){ el('devState').textContent = (r && r.text) || T('noConn'); return; }
+      S.guests = r.guests || [];
+      var gid = r.id;
+      for(var i=0;i<S.guests.length;i++){ if(S.guests[i].id === gid) S.guest = S.guests[i]; }
+      renderDevSheet(); renderDevice(); renderAidChips();
+      el('devState').textContent = T('savedPairing');
+      toast(T('savedPairing'));
+      closeSheet('devSheet');
+    }).catch(function(){ el('devState').textContent = T('noConn'); });
+  };
+  reader.readAsDataURL(f);
+});
+
+el('addDevBtn').addEventListener('click', function(){
+  var nm = (el('newName').value || '').trim();
+  var ip = (el('newIp').value || '').trim();
+  if(!nm || !ip){ el('devState').textContent = T('pickPhone'); return; }
+  api('sbs_add', {name:nm, ip:ip, pairing:'', apple_id:(el('aidInp').value || '').trim()}, 20000).then(function(r){
+    if(!r || !r.ok){ el('devState').textContent = (r && r.text) || T('noConn'); return; }
+    S.guests = r.items || [];
+    for(var i=0;i<S.guests.length;i++){ if(S.guests[i].ip === ip) S.guest = S.guests[i]; }
+    el('newName').value = ''; el('newIp').value = '';
+    renderDevSheet(); renderDevice(); renderAidChips();
+    toast(T('added', nm));
+  }).catch(function(){ el('devState').textContent = T('noConn'); });
+});
+
+el('myIpBtn').addEventListener('click', function(){
+  if(S.device && S.device.ip){ el('newIp').value = S.device.ip; }
+  else { el('devState').textContent = T('noConn'); }
+});
+
+el('goBtn').addEventListener('click', function(){
+  if(S.busy){ return; }
+  if(!API_TOKEN){ toast(T('noToken'), true); return; }
+  if(!S.app){ toast(T('pickFirst'), true); return; }
+  if(!S.guest){ toast(T('pickDevice'), true); openSheet('devSheet'); return; }
+  if(!S.guest.pairing){ toast(T('needPairing', S.guest.name || S.guest.ip), true); return; }
+  var aid = (el('aidInp').value || '').trim();
+  var pw = el('pwInp').value || '';
+  if(!aid){ toast(T('needAid'), true); el('aidInp').focus(); return; }
+  if(!pw){ toast(T('needPw'), true); el('pwInp').focus(); return; }
+  S.busy = true;
+  el('goBtn').disabled = true;
+  clearLogs();
+  setProgress(8, 'busy');
+  addLine(T('signing'), 'act');
+  api('sbs_install', {
+    id:S.guest.id, bundle:S.app.b || '', ipa:S.app.ipa || '',
+    apple_id:aid, password:pw
+  }, 30000).then(function(r){
+    el('pwInp').value = '';
+    if(!r || !r.ok){
+      stopPoll(); setProgress(100, '');
+      addLine((r && r.text) || T('noConn'), 'err');
+      return;
+    }
+    if(r.job){
+      if(r.text) addLine(r.text, 'muted');
+      pollJob(r.job);
+    } else {
+      stopPoll(); addLine(r.text || T('work'), 'muted');
+    }
+  }).catch(function(){ el('pwInp').value = ''; stopPoll(); addLine(T('noConn'), 'err'); });
+});
+
+el('resetBtn').addEventListener('click', function(){
+  S.app = null; S.guest = null;
+  try{ localStorage.removeItem('sb_sbs_app'); localStorage.removeItem('sb_sbs_guest'); }catch(e){}
+  el('aidInp').value = ''; el('pwInp').value = '';
+  renderApp(); renderDevice(); setProgress(0, ''); clearLogs();
+  var ul = el('logs');
+  var li = document.createElement('li');
+  li.id = 'idleLine'; li.className = 'muted';
+  li.innerHTML = '<i class="b"></i><span>' + esc(T('idle')) + '</span>';
+  ul.appendChild(li);
+  toast(T('resetDone'));
+});
+
+/* back always lands in the Mini App, token included */
+el('backBtn').addEventListener('click', function(ev){
+  if(!API_TOKEN){ return; }
+  ev.preventDefault();
+  location.href = '/sidebot.html?t=' + encodeURIComponent(API_TOKEN);
+});
+
+/* ---------------- boot ---------------- */
+applyLang();
+setProgress(0, '');
+if(!API_TOKEN){
+  clearLogs();
+  addLine(T('noToken'), 'err');
+}
+loadState(true).catch(function(){
+  clearLogs();
+  addLine(T('noConn'), 'err');
+});
+</script>
+</body>
+</html>

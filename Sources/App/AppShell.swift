@@ -23,12 +23,52 @@ final class TabChrome: ObservableObject {
     private init() {}
 }
 
+/// What the first tab shows. A re-tap on the active `SideBot` tab flips it to the project's `sidebyside.html`
+/// and back, the same rule the fourth tab uses for Linux ↔ Andarium.
+enum HomeSurface: String {
+    case sidebot
+    case sideBySide
+
+    var title: String {
+        switch self {
+        case .sidebot: return "SideBot"
+        case .sideBySide: return "Side by Side"
+        }
+    }
+
+    var icon: VectorIcon {
+        switch self {
+        case .sidebot: return .bot
+        case .sideBySide: return .layers
+        }
+    }
+
+    var page: String {
+        switch self {
+        case .sidebot: return "sidebot.html"
+        case .sideBySide: return "sidebyside.html"
+        }
+    }
+}
+
+@MainActor
+final class HomeSurfaceStore: ObservableObject {
+    static let shared = HomeSurfaceStore()
+    @Published var surface: HomeSurface = .sidebot
+    private init() {}
+
+    func toggle() {
+        surface = surface == .sidebot ? .sideBySide : .sidebot
+    }
+}
+
 /// The whole screen: five native tabs, the dark-glass bar the mockup draws, and a panel layer on top.
 struct SideBotRootView: View {
     @EnvironmentObject private var model: SideBotModel
     @ObservedObject private var android = AndroidStore.shared
     @ObservedObject private var kernarium = KernariumRuntime.shared
     @ObservedObject private var chrome = TabChrome.shared
+    @ObservedObject private var home = HomeSurfaceStore.shared
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -37,8 +77,11 @@ struct SideBotRootView: View {
             // Every tab stays mounted: switching back must not reload the html interface or the container list.
             ZStack {
                 WebTab()
-                    .opacity(model.selectedTab == .sidebot ? 1 : 0)
-                    .allowsHitTesting(model.selectedTab == .sidebot)
+                    .opacity(model.selectedTab == .sidebot && home.surface == .sidebot ? 1 : 0)
+                    .allowsHitTesting(model.selectedTab == .sidebot && home.surface == .sidebot)
+                ProjectPageTab(page: "sidebyside.html", fallbackTitle: "Side by Side")
+                    .opacity(model.selectedTab == .sidebot && home.surface == .sideBySide ? 1 : 0)
+                    .allowsHitTesting(model.selectedTab == .sidebot && home.surface == .sideBySide)
                 ContainerTab()
                     .opacity(model.selectedTab == .container ? 1 : 0)
                     .allowsHitTesting(model.selectedTab == .container)
@@ -57,10 +100,13 @@ struct SideBotRootView: View {
                 Spacer(minLength: 0)
                 if chrome.globalBarVisible {
                     SideBotTabBar(selected: model.selectedTab) { tab in
-                        // The fourth tab is a switch: first tap opens Linux, a tap on the active one flips it to
-                        // Andarium and back, and the tab takes the name and icon of what is on screen.
+                        // Two tabs are switches: a tap on the active SideBot flips it to Side by Side, and a tap
+                        // on the active Linux flips it to Andarium; the tab takes the name and icon of what is
+                        // on screen.
                         if tab == .linux, model.selectedTab == .linux {
                             LinuxSurfaceStore.shared.toggle()
+                        } else if tab == .sidebot, model.selectedTab == .sidebot {
+                            HomeSurfaceStore.shared.toggle()
                         } else {
                             model.selectedTab = tab
                         }
@@ -154,6 +200,7 @@ struct SideBotTabBar: View {
     let selected: SideBotTab
     let onTap: (SideBotTab) -> Void
     @ObservedObject private var surface = LinuxSurfaceStore.shared
+    @ObservedObject private var home = HomeSurfaceStore.shared
 
     private struct Item {
         let tab: SideBotTab
@@ -162,7 +209,7 @@ struct SideBotTabBar: View {
     }
 
     private var items: [Item] {
-        [Item(tab: .sidebot, title: "SideBot", icon: .bot),
+        [Item(tab: .sidebot, title: home.surface.title, icon: home.surface.icon),
          Item(tab: .container, title: L10n.t("Контейнер", "Container"), icon: .box),
          Item(tab: .appStore, title: "App Store", icon: .bag),
          Item(tab: .autoclicker, title: L10n.t("Автоклікер", "Autoclicker"), icon: .cursor),
@@ -220,10 +267,11 @@ struct CompactTabHandle: View {
     let selected: SideBotTab
     let onTap: () -> Void
     @ObservedObject private var surface = LinuxSurfaceStore.shared
+    @ObservedObject private var home = HomeSurfaceStore.shared
 
     private var title: String {
         switch selected {
-        case .sidebot: return "SideBot"
+        case .sidebot: return home.surface.title
         case .container: return L10n.t("Контейнер", "Container")
         case .appStore: return "App Store"
         case .autoclicker: return L10n.t("Автоклікер", "Autoclicker")
@@ -235,7 +283,7 @@ struct CompactTabHandle: View {
 
     private var icon: VectorIcon {
         switch selected {
-        case .sidebot: return .bot
+        case .sidebot: return home.surface.icon
         case .container: return .box
         case .appStore: return .bag
         case .autoclicker: return .cursor
@@ -268,7 +316,9 @@ struct CompactTabHandle: View {
 
 /// The strip above every tab: environment pills on the left, the wordmark on the right.
 struct AppHeader: View {
-    @EnvironmentObject private var model: SideBotModel
+    // Read the model directly: the header is used inside panels and sheets as well as the five tabs, and it must
+    // never depend on an environment object being present to draw.
+    @ObservedObject private var model = SideBotModel.shared
     @ObservedObject private var kernarium = KernariumRuntime.shared
 
     var body: some View {
