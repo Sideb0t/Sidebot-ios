@@ -6,3 +6,5 @@
 #import "LCRuntimeHost.h"
 // Husk translation layer (TranslationLayer/husk-tl.h): APK scan and the in-process arm64 attempt.
 #import "husk-tl.h"
+// gzip for the .deb reader (TweaksInstaller); zlib ships with iOS.
+#import "SBGzip.h"
