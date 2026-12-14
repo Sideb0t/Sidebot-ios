@@ -22,7 +22,19 @@ The bottom bar is five native tabs:
 5. **Linux** — Kernarium: a console over a real rootfs in `Documents/Kernarium`, the memory and background
    state, and a one-tap local backend. A second tap on the active tab flips it to **Andarium** (Android: the
    WebView capability probe, the host address for the LineageOS images and the APK module) and back; the tab
-   takes the name and icon of what is on screen.
+   takes the name and icon of what is on screen. The same rule applies to the first tab: a second tap on **SideBot**
+   opens **Side by Side** (`sidebyside.html`) and back.
+
+There is **one panel at the bottom at a time**. The global bar shows the five tabs while you choose one; picking a
+tab folds it away so the section is alone at the bottom (sidebot.html's own Новини / Джерела / Огляд / Мої додатки /
+Налаштування), and the small handle in the same place brings the global bar back. The gear in the header opens the
+native settings from anywhere.
+
+Linux engines, in order of what is actually linked: **SwiptermKit** (64-bit ARM64 VMM, GPL-3.0) is vendored by
+`scripts/fetch-swipterm.sh` and linked when the download succeeds — the console reports whether a root image is
+installed. **iSH-ARM64** (`scripts/fetch-ish.sh`, `ISH_BUILD=1`) builds a real aarch64 kernel that needs no JIT;
+until then the console is a user-mode shell over the app's own file system and says so. The Alpine rootfs is packed
+by `scripts/fetch-alpine-rootfs.sh`.
 
 The gear in the header opens the native settings from every tab — background, notifications, `.p12`, LocalDev.
 
