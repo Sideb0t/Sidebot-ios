@@ -11,10 +11,16 @@ struct GameBrowser: View {
     @StateObject private var web = GameWebController()
     @State private var hudVisible = true
 
-    private let quickLinks: [(String, String)] = [
-        ("CrazyGames", "https://www.crazygames.com"),
-        ("Poki", "https://poki.com"),
-        ("Friv", "https://www.friv.com"),
+    private struct QuickLink: Identifiable {
+        let name: String
+        let url: String
+        var id: String { url }
+    }
+
+    private let quickLinks: [QuickLink] = [
+        QuickLink(name: "CrazyGames", url: "https://www.crazygames.com"),
+        QuickLink(name: "Poki", url: "https://poki.com"),
+        QuickLink(name: "Friv", url: "https://www.friv.com"),
     ]
 
     var body: some View {
@@ -70,8 +76,10 @@ struct GameBrowser: View {
             .buttonStyle(.plain)
 
             Menu {
-                ForEach(quickLinks, id: \.1) { link in
-                    Button(link.0) { web.load(URL(string: link.1)!) }
+                ForEach(quickLinks) { link in
+                    Button(link.name) {
+                        if let url = URL(string: link.url) { web.load(url) }
+                    }
                 }
                 if Reynard.isInstalled {
                     Button {
