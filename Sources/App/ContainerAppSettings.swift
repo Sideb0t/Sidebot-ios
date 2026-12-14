@@ -240,8 +240,9 @@ struct ContainerAppSettings: View {
             } label: {
                 Label(L10n.t("Імпорт твіка (.deb)", "Import a tweak (.deb)"), systemImage: "shippingbox.and.arrow.backward")
             }
-            if let folder = AppInfoStore.string("LCTweakFolder", in: info), !folder.isEmpty {
-                Text(folder).font(.caption2.monospaced()).foregroundStyle(.secondary)
+            let tweakFolder = AppInfoStore.string("LCTweakFolder", in: info)
+            if !tweakFolder.isEmpty {
+                Text(tweakFolder).font(.caption2.monospaced()).foregroundStyle(.secondary)
             }
         } header: {
             Text(L10n.t("Дані та твіки", "Data and tweaks"))

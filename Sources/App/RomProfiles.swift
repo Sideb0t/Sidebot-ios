@@ -73,7 +73,7 @@ final class RomStore: ObservableObject {
     private var indexURL: URL { root.appendingPathComponent("profiles.json") }
 
     var current: RomProfile {
-        profiles.first(where: { $0.id == currentID }) ?? profiles.first ?? RomProfile.fallback
+        profiles.first(where: { $0.id == currentID }) ?? profiles.first ?? RomStore.fallback
     }
 
     func directory(for profile: RomProfile) -> URL {
@@ -100,7 +100,7 @@ final class RomStore: ObservableObject {
            let decoded = try? JSONDecoder().decode([RomProfile].self, from: data), !decoded.isEmpty {
             profiles = decoded
         } else {
-            profiles = [RomProfile.fallback]
+            profiles = [RomStore.fallback]
             save()
         }
         currentID = UserDefaults.standard.string(forKey: indexKey) ?? profiles[0].id
@@ -116,16 +116,16 @@ final class RomStore: ObservableObject {
     // MARK: Editing
 
     @discardableResult
-    func create(name: String, copying current: Bool = false) -> RomProfile {
-        var profile = RomProfile.fallback
+    func create(name: String, copying copyDataFromActive: Bool = false) -> RomProfile {
+        var profile = RomStore.fallback
         profile.id = UUID().uuidString
         profile.name = name.isEmpty ? L10n.t("ROM \(profiles.count + 1)", "ROM \(profiles.count + 1)") : name
         profile.createdAt = Date()
         profile.keychainGroupId = profiles.count
-        profile.colorHex = RomProfile.palette[profiles.count % RomProfile.palette.count]
+        profile.colorHex = RomStore.palette[profiles.count % RomStore.palette.count]
         profiles.append(profile)
         save()
-        if copying { copyData(from: self.current, to: profile) }
+        if copyDataFromActive { copyData(from: self.current, to: profile) }
         return profile
     }
 

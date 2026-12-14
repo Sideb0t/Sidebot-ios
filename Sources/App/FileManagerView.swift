@@ -21,7 +21,7 @@ struct FMRoot: Identifiable, Hashable {
     var title: String
     var url: URL
 
-    static func all() -> [FMRoot] {
+    @MainActor static func all() -> [FMRoot] {
         let documents = RuntimePaths.documents
         var roots: [FMRoot] = [
             FMRoot(id: "documents", title: L10n.t("Документи", "Documents"), url: documents),

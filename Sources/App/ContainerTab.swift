@@ -393,6 +393,7 @@ struct ContainerTab: View {
         GuestAppBanner(app: app,
                        tint: IconTint.color(for: app.icon, key: app.bundleID),
                        romName: roms.romName(forApp: app) ?? activeROM.name,
+                       isJIT: isJIT(app),
                        isRunning: runtime.isRunning(app.bundleID),
                        notices: notices.count(app.bundleID),
                        isWorking: working.contains(app.bundleID),
@@ -679,6 +680,7 @@ struct GuestAppBanner: View {
     let app: GuestApp
     let tint: UIColor
     let romName: String
+    let isJIT: Bool
     let isRunning: Bool
     let notices: Int
     let isWorking: Bool

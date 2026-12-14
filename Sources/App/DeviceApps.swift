@@ -130,7 +130,7 @@ final class DeviceAppsStore: ObservableObject {
 
     // MARK: Cache formats
 
-    static func decode(_ data: Data) -> [DeviceApp] {
+    nonisolated static func decode(_ data: Data) -> [DeviceApp] {
         let object = try? JSONSerialization.jsonObject(with: data)
         let rows: [[String: Any]]
         if let array = object as? [[String: Any]] {
@@ -158,7 +158,7 @@ final class DeviceAppsStore: ObservableObject {
         }
     }
 
-    private static func date(_ value: Any?) -> Date? {
+    nonisolated private static func date(_ value: Any?) -> Date? {
         if let string = value as? String {
             let iso = ISO8601DateFormatter()
             if let date = iso.date(from: string) { return date }

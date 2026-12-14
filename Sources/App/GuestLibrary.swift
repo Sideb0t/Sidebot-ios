@@ -152,7 +152,7 @@ final class GuestLibrary {
         }
         // A new app joins the active ROM profile: it gets a data folder of that profile and the container info the
         // runtime reads (keychain namespace, identity, proxy).
-        RomStore.shared.activate(RomStore.shared.current)
+        await MainActor.run { RomStore.shared.activate(RomStore.shared.current) }
         progress(L10n.t("Готово: \(installed.displayName)", "Done: \(installed.displayName)"))
         return installed
     }

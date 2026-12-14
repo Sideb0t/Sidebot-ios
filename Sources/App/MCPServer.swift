@@ -176,7 +176,7 @@ final class MCPServer: ObservableObject {
 
     // MARK: JSON-RPC
 
-    static func errorResponse(id: Any, code: Int, message: String) -> Data {
+    nonisolated static func errorResponse(id: Any, code: Int, message: String) -> Data {
         let payload: [String: Any] = ["jsonrpc": "2.0", "id": id, "error": ["code": code, "message": message]]
         return (try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])) ?? Data("{}".utf8)
     }
@@ -195,13 +195,13 @@ final class MCPServer: ObservableObject {
 
         switch method {
         case "initialize":
-            let result: [String: Any] = [
+            let handshake: [String: Any] = [
                 "protocolVersion": "2025-06-18",
                 "capabilities": ["tools": ["listChanged": false]],
                 "serverInfo": ["name": "sidebot-local", "version": "2.0"],
                 "instructions": "SideBot on this iPhone. Tools read and drive the app: status, the apps installed on the phone, the container, ROM profiles, installs, launches, background mode and tabs.",
             ]
-            return isNotification ? nil : result(id: id, result)
+            return isNotification ? nil : result(id: id, handshake)
         case "notifications/initialized", "notifications/cancelled":
             return nil
         case "ping":

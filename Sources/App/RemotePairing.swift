@@ -400,7 +400,7 @@ struct RemoteDeviceChip: View {
 /// the imported certificate and hand the result to the installer. Without that .ipa the app says so instead of
 /// pretending the signature was renewed.
 enum SelfRefresh {
-    static func run() async -> String? {
+    @MainActor static func run() async -> String? {
         guard CertificateStore.shared.isConfigured else {
             return GuestLibraryError.noCertificate.errorDescription
         }

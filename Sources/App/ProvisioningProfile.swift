@@ -20,7 +20,7 @@ struct ProvisioningProfile {
     /// Searches the app bundle (and then the shared documents folder) for a profile.
     static func embedded(in bundle: Bundle = .main) -> ProvisioningProfile? {
         if let url = bundle.url(forResource: "embedded", withExtension: "mobileprovision"),
-           let profile = parse(Data(contentsOf: url)) {
+           let data = try? Data(contentsOf: url), let profile = parse(data) {
             return profile
         }
         for candidate in candidateFiles() {
