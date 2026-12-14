@@ -412,7 +412,8 @@ struct SettingsTab: View {
             ForEach(model.pairingFiles, id: \.self) { name in
                 Label(name, systemImage: "doc.text")
                     .font(.caption.monospaced())
-            }            if !model.pairingFiles.isEmpty {
+            }
+            if !model.pairingFiles.isEmpty {
                 Button {
                     exportPairing()
                 } label: {
