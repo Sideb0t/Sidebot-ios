@@ -11,8 +11,8 @@ settings:
     CODE_SIGN_IDENTITY: "-"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     ENABLE_BITCODE: NO
-    MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "2.0"
+    CURRENT_PROJECT_VERSION: "2"
     DEAD_CODE_STRIPPING: YES
     # LiveContainer relied on Xcode header maps across its folders; spell the folders out instead.
     LC_ROOT: $(PROJECT_DIR)/vendor/LiveContainer

@@ -71,6 +71,8 @@ final class AIStore: ObservableObject {
 
     private var tasks: [String: URLSessionDownloadTask] = [:]
     private var delegates: [String: ModelDownloader] = [:]
+    // The session has to outlive the call: a released URLSession cancels the tasks it owns.
+    private var sessions: [String: URLSession] = [:]
 
     private init() {
         selectedModel = installedModels.first?.id
@@ -153,11 +155,14 @@ final class AIStore: ObservableObject {
                 }
                 self.tasks.removeValue(forKey: model.id)
                 self.delegates.removeValue(forKey: model.id)
+                self.sessions[model.id]?.finishTasksAndInvalidate()
+                self.sessions.removeValue(forKey: model.id)
             }
         }
         let session = URLSession(configuration: .default, delegate: downloader, delegateQueue: nil)
         let task = session.downloadTask(with: url)
         delegates[model.id] = downloader
+        sessions[model.id] = session
         tasks[model.id] = task
         task.resume()
     }

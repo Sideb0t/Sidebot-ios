@@ -153,7 +153,15 @@ final class RomStore: ObservableObject {
         for app in GuestLibrary.shared.installedApps() {
             var uuid = map[app.bundleID]
             if uuid == nil {
-                uuid = UUID().uuidString
+                // An app that already has a data folder keeps it: the folder is adopted into this ROM unless
+                // another profile already claims it, so switching ROMs never hides existing app data.
+                let existing = app.dataUUID
+                let claimed = profiles.contains { other in
+                    other.id != profile.id && appsMap(for: other).values.contains(existing)
+                }
+                let existsOnDisk = !existing.isEmpty
+                    && fm.fileExists(atPath: RuntimePaths.data.appendingPathComponent(existing).path)
+                uuid = (!existing.isEmpty && !claimed && existsOnDisk) ? existing : UUID().uuidString
                 map[app.bundleID] = uuid
             }
             if let uuid {

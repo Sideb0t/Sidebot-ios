@@ -96,7 +96,7 @@ final class SideBotModel: ObservableObject {
         // LocalDev without a VPN is on from launch: mDNS browsing plus the device's own addresses.
         LocalNetworkDiscovery.shared.startBrowsing()
         DeviceAppsStore.shared.reload()
-        _ = RomStore.shared.current
+        RomStore.shared.activate(RomStore.shared.current)
         SideBotScheduler.shared.restore()
         // Views read `model.keeper.mode`; pass the keeper's changes through so they refresh.
         keeperCancellable = keeper.objectWillChange.sink { [weak self] _ in
