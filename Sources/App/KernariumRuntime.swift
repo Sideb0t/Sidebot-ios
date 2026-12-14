@@ -93,7 +93,7 @@ final class KernariumRuntime: ObservableObject {
         }
     }
 
-    private @MainActor func setBooted(_ value: Bool) { booted = value }
+    @MainActor private func setBooted(_ value: Bool) { booted = value }
 
     /// The backend is the app's own: it comes up with the app so the first tab is served over HTTP (the page's
     /// absolute icon and config paths need a root) and stays up while the app runs.
@@ -109,7 +109,7 @@ final class KernariumRuntime: ObservableObject {
         }
     }
 
-    private @MainActor func createRootFS() {
+    @MainActor private func createRootFS() {
         let fm = FileManager.default
         try? fm.createDirectory(at: root, withIntermediateDirectories: true)
         let structure = ["bin", "etc", "home", "root", "tmp", "var", "var/log", "usr", "usr/bin", "usr/lib", "opt", "data"]
@@ -162,7 +162,7 @@ final class KernariumRuntime: ObservableObject {
 
     // MARK: Commands
 
-    private @MainActor func execute(_ raw: String) async {
+    @MainActor private func execute(_ raw: String) async {
         // Very small command line: words and one level of quoting.
         let words = raw.split(separator: " ", omittingEmptySubsequences: true).map { String($0) }
         guard let verb = words.first?.lowercased() else { return }
