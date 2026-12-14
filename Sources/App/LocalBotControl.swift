@@ -171,7 +171,7 @@ struct DeviceAppsView: View {
 /// The tweaks a `.deb` left in `Documents/Tweaks`, with the loader's state.
 struct TweaksView: View {
     @State private var showImporter = false
-    @State private var installed: [(folder: String, package: String, dylibs: [String], loader: Bool)] = []
+    @State private var installed: [TweaksInstaller.Installed] = []
     @State private var message: String?
 
     var body: some View {
@@ -181,7 +181,7 @@ struct TweaksView: View {
             } label: {
                 Label(L10n.t("Імпорт .deb", "Import a .deb"), systemImage: "shippingbox.and.arrow.backward")
             }
-            ForEach(installed, id: \.package) { tweak in
+            ForEach(installed) { tweak in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tweak.package).font(.system(size: 13, weight: .medium))
                     Text("\(tweak.folder) · \(tweak.dylibs.count) .dylib")

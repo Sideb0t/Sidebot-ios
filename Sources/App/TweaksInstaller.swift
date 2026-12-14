@@ -93,11 +93,21 @@ enum TweaksInstaller {
         return destination
     }
 
+    /// One tweak folder as the Settings list shows it.
+    struct Installed: Identifiable, Hashable {
+        var folder: String
+        var package: String
+        var dylibs: [String]
+        var loader: Bool
+
+        var id: String { "\(folder)|\(package)" }
+    }
+
     /// Lists installed tweak folders, per app and shared.
-    static func installed() -> [(folder: String, package: String, dylibs: [String], loader: Bool)] {
+    static func installed() -> [Installed] {
         let fm = FileManager.default
         let roots = (try? fm.contentsOfDirectory(at: tweaksRoot, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
-        var result: [(String, String, [String], Bool)] = []
+        var result: [Installed] = []
         for root in roots where (try? root.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
             let packages = (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
             for package in packages {
@@ -106,10 +116,13 @@ enum TweaksInstaller {
                     .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
                 let dylibs = (manifest["dylibs"] as? [String]) ?? []
                 let loader = (manifest["loader"] as? Bool) ?? loaderAvailable
-                result.append((root.lastPathComponent, package.lastPathComponent, dylibs, loader))
+                result.append(Installed(folder: root.lastPathComponent,
+                                        package: package.lastPathComponent,
+                                        dylibs: dylibs,
+                                        loader: loader))
             }
         }
-        return result.sorted { $0.1.localizedCaseInsensitiveCompare($1.1) == .orderedAscending }
+        return result.sorted { $0.package.localizedCaseInsensitiveCompare($1.package) == .orderedAscending }
     }
 
     // MARK: .deb

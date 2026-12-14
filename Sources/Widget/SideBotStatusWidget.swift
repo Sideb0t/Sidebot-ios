@@ -46,7 +46,16 @@ struct SideBotStatusView: View {
     @Environment(\.widgetFamily) private var family
     let entry: SideBotStatusEntry
 
-    private var days: Int { entry.snapshot.certificateDays }
+    private var days: Int {
+        // Without an App Group the snapshot has no numbers; the profile inside the bundle still does.
+        if entry.snapshot.certificateDays >= 0 { return entry.snapshot.certificateDays }
+        return ProfileExpiry.current()?.days ?? -1
+    }
+    private var clockText: String? {
+        if let clock = entry.snapshot.clock { return clock }
+        guard entry.snapshot.certificateDays < 0, let profile = ProfileExpiry.current() else { return nil }
+        return profile.text
+    }
     private var daysText: String {
         if days < 0 { return "—" }
         if days == 0 { return L10n.t("0д", "0d") }
@@ -78,7 +87,7 @@ struct SideBotStatusView: View {
                     Text(daysText)
                         .font(.system(size: 14, weight: .bold, design: .rounded))
                         .minimumScaleFactor(0.6)
-                    if let clock = entry.snapshot.clock {
+                    if let clock = clockText {
                         Text(clock)
                             .font(.system(size: 8, weight: .medium, design: .rounded))
                             .minimumScaleFactor(0.6)

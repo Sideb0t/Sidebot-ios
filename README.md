@@ -1,61 +1,78 @@
-# SideBot iOS
+# SideBot iOS 2.0
 
-A native SideBot host for iPhone: the SideBot web UI in a `WKWebView`, and a built-in
+A native SideBot host for iPhone: the SideBot web UI in a `WKWebView`, a built-in
 [LiveContainer](https://github.com/LiveContainer/LiveContainer) runtime (`LiveProcess` extension) so imported `.ipa`
-files are signed with your certificate and run **inside this app** — no separate `LiveContainer.app`.
+files are signed with your certificate and run **inside this app**, and the rest of what the Telegram bot used to do,
+moved into the app itself — no Minis, no sidehost, no Python.
 
 Built by GitHub Actions (`.github/workflows/build-ipa.yml`) into an unsigned `SideBot.ipa` that SideStore or
 AltStore Classic re-signs on install.
 
-## What it does
+## The five tabs
 
-The bottom bar is five native tabs:
-
-1. **SideBot** — the project's own `sidebot.html` on the whole screen (`Resources/WebUI`, unmodified, with its
-   icons), served by the app's own backend on `http://127.0.0.1:8080` so its absolute icon and config paths
-   resolve. No address bar, no back/forward buttons, no second tab bar. Falls back to the bundled file.
-2. **Контейнер** — import an `.ipa`, sign it with your `.p12` (ZSign, in-process), launch it in the
-   `LiveProcess` extension (`com.apple.ar.viewer`) with a **Запуск + JIT** button, import `.apk`, or remove an
-   app; guest data containers are kept. Its toolbar opens the App Store page, the Android/APK module and settings.
+1. **SideBot** — the project's own `sidebot.html`, served by the app's backend on `http://127.0.0.1:8080` so its
+   absolute icon and config paths resolve, with the bundle as the fallback. A second tap opens **Side by Side**
+   (`sidebyside.html`), which can also drive another iPhone picked from the device sheet.
+2. **Контейнер** — rebuilt 1:1 on LiveContainer's own app list (`LCAppListView` / `LCAppBanner`): tinted banner rows
+   taken from each icon's colour, badge row (IPA/APK, JIT, running, notices), the ROM profile the app's data lives
+   in, a `Запустити` pill, the same context menu (containers, copy the data path, run, add to the Home Screen,
+   settings, uninstall), hidden apps behind Face ID, and the header's `+`, search, sort, view switch
+   (banners ↔ grid) and ROM switch. `.ipa` and `.apk` live in the same list.
 3. **App Store** — `appstore.html`: search, download and the version history, against the same local backend.
-4. **Автоклікер** — `agent.html`: the AI agent and the tap scenarios.
-5. **Linux** — Kernarium: a console over a real rootfs in `Documents/Kernarium`, the memory and background
-   state, and a one-tap local backend. A second tap on the active tab flips it to **Andarium** (Android: the
-   WebView capability probe, the host address for the LineageOS images and the APK module) and back; the tab
-   takes the name and icon of what is on screen. The same rule applies to the first tab: a second tap on **SideBot**
-   opens **Side by Side** (`sidebyside.html`) and back.
+4. **Автоклікер** — `agent.html`: the AI agent, the Пульт (with the other-iPhone picker) and the scenarios. Its
+   `AI-Агент / Пульт / Сценарії` switcher stays at the top of the page; there is no second bottom bar.
+5. **Linux** — Kernarium with three panes, all at the top: **Термінал** (the console, the one-tap local server
+   control, Shell/AI switch in the input bar), **AI** (engine state, the `.gguf` model manager, chat) and **Файли**
+   (a real file browser: documents, container, ROM data, tweaks, `/root`, search, preview/edit text, JSON and
+   plists, images, create/rename/delete, import, export, unpack `.zip`/`.deb`). A second tap flips the tab to
+   **Andarium**.
 
-There is **one panel at the bottom at a time**. The global bar shows the five tabs while you choose one; picking a
-tab folds it away so the section is alone at the bottom (sidebot.html's own Новини / Джерела / Огляд / Мої додатки /
-Налаштування), and the small handle in the same place brings the global bar back. The gear in the header opens the
-native settings from anywhere.
+## One bottom panel
 
-Linux engines, in order of what is actually linked: **SwiptermKit** (64-bit ARM64 VMM, GPL-3.0) is vendored by
-`scripts/fetch-swipterm.sh` and linked when the download succeeds — the console reports whether a root image is
-installed. **iSH-ARM64** (`scripts/fetch-ish.sh`, `ISH_BUILD=1`) builds a real aarch64 kernel that needs no JIT;
-until then the console is a user-mode shell over the app's own file system and says so. The Alpine rootfs is packed
-by `scripts/fetch-alpine-rootfs.sh`.
+There is exactly one bottom panel in the app, and it belongs to the shell, not to any tab. A long press on it (or on
+its bubble) opens **Закріпити / Відкріпити**, **Згорнути в бульбашку** and **Редагувати вкладки**; the bubble is
+draggable and expands on a tap; the tab editor reorders tabs, hides them and sets what a second tap on each one does
+(SideBot ↔ Side by Side, Контейнер ↔ ROM-профілі, Linux ↔ Andarium). The state is saved in `UserDefaults`.
 
-The gear in the header opens the native settings from every tab — background, notifications, `.p12`, LocalDev.
+## What v2 adds
 
-- **Local backend** — `LocalBotServer`, a native HTTP server on `127.0.0.1:8080`: the pages above, the
-  `/miniapp-api` endpoints they call (`state`, `status`, `action`, `botlog`), `/appicon/<bundle>.png`, and
-  cross-origin isolation headers for a WebAssembly guest. No Minis, no sidehost, no network needed.
-- **Kernarium** — user-mode Linux environment: real files, `ls/cat/cp/mv/df/free/ps` over them, the app's real
-  memory numbers, and an honest package matrix (`curl` and `git` run natively; `python3`, `ffmpeg`, `rclone`
-  need a guest kernel with JIT). The mainline 6.18 kernel is the target, not a claim: `status` says so.
-- **LocalDev without a VPN** — `NSBonjourServices` (`_apple-mobdev2._tcp`, `_remotepairing._tcp`,
-  `_remotepairing-pairable-host._tcp`, `_http._tcp`) plus an `NWBrowser` screen and the device's own addresses;
-  the loopback backend is probed directly.
-- **Keep-alive (all three background modes declared)** — `UIBackgroundModes: audio, location, fetch`: silent
-  looping audio, background location, `fetch`; switches in Settings.
-- **Notifications** — `UNUserNotificationCenter` registration at launch; local notifications for a guest that
-  started, the keep-alive mode and the local backend.
-- **Live Activity / Dynamic Island** and **widgets** — certificate days, running guest, keep-alive mode.
-- **Shortcuts (App Intents)** — refresh all apps, launch a guest (optional JIT), set keep-alive, check the
-  certificate, install an `.ipa` from a URL, import a `.p12`.
-- **URL scheme `sidebot://`** — see below.
-- **JS bridge** — `window.webkit.messageHandlers.sidebot` from the page, `window.sidebotReceive(state)` back.
+- **Autostart without the race** — `LocalBotServer` is started in `SideBotApp.init` and in `SideBotModel.init`, and
+  the web tab waits for the listener's `.ready` state (with one restart and a short retry) before it loads
+  `127.0.0.1:8080`, so the `file://` fallback from the live test is gone. `LocalNetworkDiscovery` browses mDNS from
+  launch and the loopback address is tried first, before any VPN.
+- **One-tap local server** — the same `LocalBotControl` in Settings and at the top of the Linux tab: status
+  (`127.0.0.1:8080 · Працює`), start/restart, copy the address, and the MCP toggle.
+- **Local MCP server** — Streamable HTTP JSON-RPC on `http://127.0.0.1:8787/mcp` (`initialize`, `tools/list`,
+  `tools/call`): status, the phone's app list, the container, ROM profiles and switching, install, launch, re-sign,
+  keep-alive, tab switching, the local restart and the log.
+- **«Мої додатки» is the phone's list** — `DeviceAppsStore` feeds `sidebot.html` from InstallationProxy when a
+  pairing client is linked, otherwise from the sideloader's `Documents/DeviceApps/apps.json` cache. The container's
+  guests are never mixed in; they appear only in the Контейнер tab and as a `containerApps` count.
+- **ROM profiles** — named data-container sets with their own keychain namespace number, identity, proxy and
+  location; switching writes each app's `LCDataUUID` and its `LCContainerInfo.plist`. Shared `.ipa` cache, snapshots,
+  export/import of a whole profile.
+- **Per-app settings** — JIT and helper flags, file-picker/notification/background fixes, data folder, snapshot and
+  restore, `.deb` tweak import, iPhone model, iOS version (reaching the runtime as `spoofSDKVersion`), proxy,
+  location on a map, hide, Face ID lock, and the `.ipa` inspector (size, dylibs from the Mach-O load commands,
+  extensions, entitlements from the profile, cutting `.appex`).
+- **Tweaks** — a real `.deb` reader: `ar` container, control file, `data.tar` (gzip through zlib), tar walk, files
+  written under `Documents/Tweaks/<bundle>/<package>`, dylibs copied to the shared tweak folder. Injection needs
+  `TweakLoader.dylib`, and the app says whether it is there instead of implying a tweak is live.
+- **Self-refresh** — signs `Documents/SideBot.ipa` with the imported certificate and hands the refreshed `.ipa` to
+  the installer; without that file it says so, because re-signing the running bundle would invalidate the process.
+- **Offline AI** — the Linux tab's AI pane: Apple FoundationModels when the SDK and iOS 26 are there, a `.gguf`
+  manager (SmolLM2, Qwen 2.5, Llama 3.2, Gemma, own file) with progress and cancel, and an honest engine line when
+  neither engine is linked.
+- **Game browser** — a full-screen `WKWebView` with no chrome, Game Mode already on in the plist, and a hand-over to
+  Reynard when it is installed.
+- **Multitasking** — a guest in a draggable, resizable floating window with its own Back button, a quick switcher on
+  a two-finger double tap, and the Web Clip profile that puts a working guest icon on the Home Screen.
+- **Settings** — one language switch for UK/RU/EN/DE, the 7-day reminder (read from `embedded.mobileprovision`, so it
+  also works in the widget without an App Group), import/export of `.p12`, pairing, `.mobileprovision`,
+  `.mobileconfig` and a settings backup, one-tap **Копіювати лог**, the Bonjour service types (`_utm_server`,
+  `_ssh`, `_sftp-ssh`, `_rfb` on top of the device ones), tailcat relay/exit/allow with a QR handshake, and the
+  deep-link catalog.
+- **No emoji icons** — every new icon is an SF Symbol or a drawn vector path.
 
 ## URL scheme
 
@@ -66,54 +83,12 @@ The gear in the header opens the native settings from every tab — background, 
 | `sidebot://refresh-all` | re-sign every installed app |
 | `sidebot://keep-alive?mode=audio\|location\|off` | switch the keep-alive mode |
 | `sidebot://import-cert?url=<p12>&password=<pass>` | import a certificate |
-| `sidebot://open?tab=sidebot\|container\|settings` | open a tab |
-
-`onOpenURL` also accepts `file://` handoffs ("Open in SideBot") for `.ipa`, `.p12` and `.mobiledevicepairing`
-(`CFBundleDocumentTypes` + `LSSupportsOpeningDocumentsInPlace`).
-
-## JS bridge
-
-```js
-window.sidebot.keepAlive('audio');      // 'off' | 'audio' | 'location' | 'both'
-window.sidebot.launch('com.example.app', true);
-window.sidebot.install('https://example.com/App.ipa');
-window.sidebot.refreshAll();
-window.sidebot.openTab('container');
-window.sidebot.onState(function (state) { console.log(state); }); // or window 'sidebot-state' event
-```
-
-## Android / APK (Husk translation layer)
-
-`TranslationLayer/` is [Leviidev/Husk](https://github.com/Leviidev/Husk)'s `src/translation-layer/` at the
-commit this was copied from (GPL-2.0-or-later, `TranslationLayer/Husk-LICENSE.txt`): the APK scanner, the ELF/Dex
-readers, the JIT-memory loader, the bionic shim, the blitter and the NativeActivity host. It is compiled into the
-app as a static library and reached through `husk-tl.h`:
-
-- `husk_tl_scan` — the report the **Android / APK** tab shows for an imported `.apk` (ABIs, Dex, every arm64
-  library's page layout, relocations and imports).
-- `husk_tl_attempt_start` / `_frames` / `_log` / `_frame_acquire` — the experimental in-process run, shown
-  full-screen with the guest's frames and touches forwarded by `husk_tl_send_touch`.
-
-Husk's own documentation states the layer is experimental and that most apps do not open yet; the tab reports what
-the scan found and shows the attempt's log rather than claiming a run succeeded.
-
-## SideBotAgent.dylib
-
-`AgentDylib/` builds a standalone `arm64` iOS dylib with no CydiaSubstrate: a constructor starts an HTTP server on
-`127.0.0.1:8788` and puts a draggable, semi-transparent “AI” pill over the app.
-
-| Endpoint | Purpose |
-|---|---|
-| `GET /` · `GET /health` | status / liveness |
-| `GET /screenshot?format=png\|jpg&scale=1` | key-window snapshot (`UIGraphicsImageRenderer`) |
-| `POST /tap {"x":…,"y":…}` | single tap (window points, or 0…1 fractions) |
-| `POST /swipe {"x1":…,"y1":…,"x2":…,"y2":…,"duration":…}` | drag |
-| `POST /button {"visible":false}` | hide/show the pill |
-
-Touch synthesis uses UIKit's private `UITouch`/`UIEvent` plumbing (`_addTouch:forDelayedDelivery:` +
-`-[UIApplication sendEvent:]`), the same in-process route TouchSynth-style tweaks use; every step is guarded and a
-failure comes back as `{"ok":false,"error":…}` instead of pretending. It needs a device test, as with any private-API
-input path.
+| `sidebot://open?tab=sidebot\|container\|appstore\|autoclicker\|linux\|settings` | open a tab |
+| `sidebot://local-restart` | start or restart the local server |
+| `sidebot://rom?id=<profile>` | switch the container's ROM |
+| `sidebot://tailcat?relay=…&exit=…&allow=…&on=1` | hand over the P2P settings (QR) |
+| `sidebot://mcp?on=1` | turn the MCP server on or off |
+| `sidebot://games?url=<address>` | open the game browser |
 
 ## Build
 
@@ -123,29 +98,29 @@ xcodegen generate
 xcodebuild -project SideBot.xcodeproj -scheme SideBot -configuration Release -sdk iphoneos \
   -destination generic/platform=iOS -archivePath build/SideBot.xcarchive archive CODE_SIGNING_ALLOWED=NO
 scripts/package-ipa.sh build/SideBot.xcarchive SideBot.ipa
-xcodebuild -project SideBot.xcodeproj -target SideBotAgent -configuration Release -sdk iphoneos \
-  -derivedDataPath build/AgentDerived build CODE_SIGNING_ALLOWED=NO
-cp build/AgentDerived/Build/Products/Release-iphoneos/SideBotAgent.dylib .
 ```
 
-## Runtime
+`scripts/ci-workflow-fix.md` records the one workflow change that waits on a `workflows` permission (the agent
+dylib step's `xcodebuild` flags); until it is applied the job ends red at that step, while `package-ipa.sh` has
+already carried the finished IPA into `build-log.txt` as base64.
 
-`vendor/LiveContainer` is LiveContainer at `f7965ef` (litehook `a7e9f59`), trimmed the same way as
-[blackpaw-studio/appwright](https://github.com/blackpaw-studio/appwright) — see
-`vendor/LiveContainer/PATCHES.md`. The appwright-only hooks baked into the vendored `LCBootstrap.m` (crash capture,
-screenshots, agent diagnostics, guest notifications) are inert stubs in `Stubs/`.
+## Known limits, stated rather than implied
 
-## Known limits
-
-- Guest apps must be signed with the **same certificate** SideBot itself is installed with, otherwise the guest
-  images cannot be loaded into the extension process.
-- The `JIT` flag marks the guest (`LCAppInfo.isJITNeeded`) and launches it; attaching a real JIT/debugger is still
-  a separate step (StikDebug & co.), as with any sideloaded JIT enabler.
-- Widget numbers need an App Group (`group.com.sidebot.ios`), which a free Apple ID cannot provision; without it the
-  widget shows `—` and still opens SideBot. The Live Activity carries the live numbers without any entitlement.
-- The pairing file is stored (`Documents/Pairing`) but not consumed: SideStore's XPC/iDevice support is not vendored.
+- Guest apps must be signed with the **same certificate** SideBot itself is installed with.
+- A real JIT attach is still a separate step (StikDebug & co.); the `JIT` flag marks and launches the guest.
+- Widget numbers need an App Group a free Apple ID cannot provision; the widget then reads the profile from the bundle.
+- `InstallationProxy` (the phone's real app list) needs a pairing client (`StikPairFFI`/`idevice`); this build
+  reports it as unavailable and uses the sideloader's cache.
+- `tailcat-swift` is not linked: its settings, route and QR are here, the tunnel is not.
+- The iPhone-model, proxy and location switches are recorded for the runtime and shown; their hooks are not part of
+  the vendored LiveContainer (the iOS version does reach `spoofSDKVersion`).
+- Tweak injection needs `TweakLoader.dylib`; `.deb` extraction is complete either way.
+- PiP needs an `AVPlayerLayer`; a UIKit guest window cannot use it.
+- The Dalvik/JNI bridge from `yui0/lunaria` is not integrated; `.apk` runs through the vendored Husk translation
+  layer and reports its honest status.
 
 ## Licence
 
-`vendor/LiveContainer` is AGPL-3.0-only (see `vendor/LiveContainer/LICENSES`); the rest of this repository is
-provided as-is for personal sideloading. LiveContainer and appwright are the work of their authors.
+`vendor/LiveContainer` is AGPL-3.0-only (see `vendor/LiveContainer/LICENSES`); `TranslationLayer/` is
+GPL-2.0-or-later (`TranslationLayer/Husk-LICENSE.txt`); the rest of this repository is provided as-is for personal
+sideloading. LiveContainer, Husk and Reynard are the work of their authors.
