@@ -26,6 +26,7 @@ enum SideBotDeepLink: Equatable {
     case rom(String?)
     case localRestart
     case mcp(Bool)
+    case games(URL?)
 
     static func parse(_ url: URL) -> SideBotDeepLink? {
         guard url.scheme?.lowercased() == "sidebot" else { return nil }
@@ -70,6 +71,8 @@ enum SideBotDeepLink: Equatable {
             return .localRestart
         case "mcp":
             return .mcp(flag("on") || value("on") == nil)
+        case "games", "browser":
+            return .games(value("url").flatMap { URL(string: $0) })
         default:
             return nil
         }
@@ -95,5 +98,6 @@ enum DeepLinkCatalog {
         Entry(scheme: "sidebot://rom?id=<профіль>", purpose: L10n.t("Перемкнути ROM-профіль контейнера", "Switch the container's ROM profile")),
         Entry(scheme: "sidebot://tailcat?relay=<host>&exit=<node>&allow=<key1,key2>&on=1", purpose: L10n.t("Передати налаштування P2P-транспорту (QR)", "Hand over the P2P transport's settings (QR)")),
         Entry(scheme: "sidebot://mcp?on=1", purpose: L10n.t("Увімкнути або вимкнути локальний MCP-сервер", "Turn the local MCP server on or off")),
+        Entry(scheme: "sidebot://games?url=<адреса>", purpose: L10n.t("Відкрити повноекранний ігровий браузер", "Open the full-screen game browser")),
     ]
 }

@@ -522,6 +522,12 @@ struct ContainerTab: View {
                                                   : L10n.t("Запустити", "Launch"),
                   systemImage: "play.fill")
         }
+        Button {
+            MultitaskStore.shared.open(app, jit: isJIT(app))
+            Task { await model.launch(app, jit: isJIT(app), present: false) }
+        } label: {
+            Label(L10n.t("Відкрити у вікні", "Open in a window"), systemImage: "rectangle.on.rectangle")
+        }
         Menu {
             Button {
                 CopyHome.shortcut(app)
@@ -534,9 +540,8 @@ struct ContainerTab: View {
                 Label(L10n.t("Зберегти іконку", "Save the icon"), systemImage: "square.and.arrow.down")
             }
             Button {
-                if let icon = app.icon, let data = icon.pngData() {
-                    DeviceAppsStore.shared.saveIcon(data, for: app.bundleID)
-                    message = L10n.t("Іконку збережено для Моїх додатків", "The icon is saved for My apps")
+                if WebClip.install(for: app) == nil {
+                    message = L10n.t("Не вдалося зібрати Web Clip", "Could not build the Web Clip")
                 }
             } label: {
                 Label(L10n.t("Додати на домашній екран", "Add to the Home Screen"), systemImage: "plus.app")

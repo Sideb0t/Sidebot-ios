@@ -14,6 +14,12 @@ enum PickerKind: String, Identifiable {
     var id: String { rawValue }
 }
 
+/// A request to open the full-screen game browser at a page.
+struct GameBrowserRequest: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
 /// UI state plus the actions the tabs, the deep links and Shortcuts all share.
 @MainActor
 final class SideBotModel: ObservableObject {
@@ -61,6 +67,8 @@ final class SideBotModel: ObservableObject {
     @Published var sheet: SideBotSheet?
     /// Password typed for the .p12 before its picker opened.
     @Published var pendingPassword: String?
+    /// «Ігри в браузері»: the full-screen game browser, when it was asked for.
+    @Published var gameBrowser: GameBrowserRequest?
 
     let keeper = BackgroundKeeper.shared
     /// The live web view, so panels and Shortcuts can act on the page that is on screen.
@@ -340,7 +348,7 @@ final class SideBotModel: ObservableObject {
 
     // MARK: Launch
 
-    func launch(_ app: GuestApp, jit: Bool) async {
+    func launch(_ app: GuestApp, jit: Bool, present: Bool = true) async {
         guard CertificateStore.shared.isConfigured else {
             errorMessage = GuestLibraryError.noCertificate.errorDescription
             return
@@ -359,7 +367,7 @@ final class SideBotModel: ObservableObject {
         launchedWithJIT = jit
         GuestRuntimeState.shared.markRunning(bundle: app.bundleID, name: app.displayName)
         GuestNoticeStore.shared.clear(bundle: app.bundleID)
-        launchedApp = app
+        if present { launchedApp = app }
     }
 
     func launch(argument: String, jit: Bool) async -> String? {
@@ -537,6 +545,8 @@ final class SideBotModel: ObservableObject {
             KernariumRuntime.shared.restartLocal()
         case .mcp(let on):
             MCPServer.shared.enabled = on
+        case .games(let url):
+            gameBrowser = GameBrowserRequest(url: url ?? GameBrowserTarget.defaultURL)
         }
     }
 

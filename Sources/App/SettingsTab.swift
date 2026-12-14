@@ -21,6 +21,7 @@ struct SettingsTab: View {
     @ObservedObject private var roms = RomStore.shared
     @ObservedObject private var kernarium = KernariumRuntime.shared
     @ObservedObject private var mcp = MCPServer.shared
+    @AppStorage("sidebot.floating.backButton") private var floatingBackButton = true
 
     var body: some View {
         NavigationStack {
@@ -31,6 +32,9 @@ struct SettingsTab: View {
                 reminderSection
                 keepAliveSection
                 deviceApps
+                multitaskSection
+                gamesSection
+                tailcatSection
                 filesSection
                 TweaksView()
                 romSection
@@ -298,6 +302,97 @@ struct SettingsTab: View {
         } footer: {
             Text(L10n.t("Аудіо: тихий зациклений трек. Локація: безперервні оновлення. Обидва режими входять у UIBackgroundModes.",
                         "Audio: a silent looping track. Location: continuous updates. Both are declared in UIBackgroundModes."))
+        }
+    }
+
+    // MARK: Multitasking, games, P2P
+
+    private var multitaskSection: some View {
+        Section {
+            Toggle(isOn: $floatingBackButton) {
+                Label(L10n.t("Плаваюча кнопка Back у гостьовому вікні", "The floating Back button in a guest window"),
+                      systemImage: "chevron.backward.circle")
+            }
+            Text(L10n.t("Подвійний тап двома пальцями будь-де відкриває швидке перемикання між гостьовими додатками. Вікно можна перетягувати та міняти його розмір.",
+                        "A double tap with two fingers anywhere opens the quick switcher. The guest window can be dragged and resized."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(L10n.t("Картинка-в-картинці (PiP) потребує AVPlayerLayer: гостьове вікно малює UIKit, тому PiP тут не вдається — це чесно, а не приховано.",
+                        "Picture in Picture needs an AVPlayerLayer; a guest window draws with UIKit, so PiP cannot apply here — stated rather than hidden."))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        } header: {
+            Text(L10n.t("Мультизадачність", "Multitasking"))
+        }
+    }
+
+    private var gamesSection: some View {
+        Section {
+            TextField("https://www.crazygames.com", text: Binding(
+                get: { UserDefaults.standard.string(forKey: "sidebot.gameBrowser.url") ?? "" },
+                set: { UserDefaults.standard.set($0, forKey: "sidebot.gameBrowser.url") }))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .font(.footnote.monospaced())
+            Button {
+                model.gameBrowser = GameBrowserRequest(url: GameBrowserTarget.defaultURL)
+                dismiss()
+            } label: {
+                Label(L10n.t("Відкрити ігровий браузер", "Open the game browser"), systemImage: "gamecontroller")
+            }
+        } header: {
+            Text(L10n.t("Ігри в браузері", "Games in the browser"))
+        } footer: {
+            Text(L10n.t("Повноекранний браузер без адресного рядка й панелей; в Info.plist уже вимкнені зайві жести та ввімкнений Game Mode. Перехід у Reynard — у меню браузера.",
+                        "A full-screen browser with no address bar or panels; the plist already enables Game Mode. The hand-over to Reynard sits in the browser's menu."))
+        }
+    }
+
+    private var tailcatSection: some View {
+        Section {
+            HStack {
+                Image(systemName: "point.3.connected.trianglepath.dotted")
+                    .foregroundStyle(Theme.accent)
+                Text(RemotePairingStore.shared.tailcatStatus)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            TextField("DERP relay", text: Binding(
+                get: { RemotePairingStore.shared.tailcat.relay },
+                set: { value in
+                    var config = RemotePairingStore.shared.tailcat
+                    config.relay = value
+                    RemotePairingStore.shared.tailcat = config
+                }))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .font(.footnote.monospaced())
+            TextField(L10n.t("Exit node (проксі ROM)", "Exit node (a ROM's proxy)"), text: Binding(
+                get: { RemotePairingStore.shared.tailcat.exitNode },
+                set: { value in
+                    var config = RemotePairingStore.shared.tailcat
+                    config.exitNode = value
+                    RemotePairingStore.shared.tailcat = config
+                }))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .font(.footnote.monospaced())
+            Button {
+                let config = RemotePairingStore.shared.tailcat
+                UIPasteboard.general.string = config.shareURL
+                if let qr = QRCode.image(for: config.shareURL) {
+                    SideBotShare.present(items: [qr, config.shareURL])
+                }
+            } label: {
+                Label(L10n.t("Поділитися QR-рукостисканням", "Share the QR handshake"), systemImage: "qrcode")
+            }
+        } header: {
+            Text(L10n.t("P2P · tailcat", "P2P · tailcat"))
+        } footer: {
+            Text(L10n.t("Маршрут sidebot://tailcat?relay=…&exit=…&allow=…&on=1 зберігається і відкривається з QR. Сам P2P-рушій — окремий пакет; коли його підключено, тунель піднімається без VPN-профілю та акаунта.",
+                        "The sidebot://tailcat?relay=…&exit=…&allow=…&on=1 route is stored and read from the QR. The P2P engine itself is a separate package; once linked, the tunnel comes up with no VPN profile and no account."))
         }
     }
 

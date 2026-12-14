@@ -59,29 +59,22 @@ struct KernariumScreen: View {
     @State private var showPackages = false
     @State private var showKernelNote = false
     @ObservedObject private var chrome = TabChrome.shared
+    @ObservedObject private var paneStore = LinuxPaneStore.shared
     @FocusState private var inputFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
             AppHeader()
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        titleRow
-                        metrics
-                        actions
-                        console
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, chrome.globalBarVisible ? 90 : 40)
-                }
-                .onChange(of: kernarium.lines.count) { _, _ in
-                    if let last = kernarium.lines.last {
-                        withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(last.id, anchor: .bottom) }
-                    }
-                }
+            paneSwitcher
+            switch paneStore.pane {
+            case .terminal:
+                terminalBody
+                inputBar
+            case .ai:
+                AIView()
+            case .files:
+                FileManagerView()
             }
-            inputBar
         }
         .background(Theme.background.ignoresSafeArea())
         .sheet(isPresented: $showPackages) {
@@ -93,6 +86,52 @@ struct KernariumScreen: View {
         } message: {
             Text(L10n.t("Ціль — mainline 6.18 LTS (UML) + Alpine. Гостьове ядро потребує JIT (com.apple.security.cs.allow-jit) і ptrace/fork, яких немає в непідписаній збірці SideStore. Тому тут працює user-mode середовище над реальною файловою системою застосунку: ті самі шляхи, справжні RAM/диск, локальний бекенд.",
                         "The target is mainline 6.18 LTS (UML) + Alpine. A guest kernel needs JIT (com.apple.security.cs.allow-jit) and ptrace/fork, which an unsigned SideStore build does not have. What runs here is a user-mode environment over the app's real file system: the same paths, real memory and disk, the local backend."))
+        }
+    }
+
+    /// Terminal / AI / Files stay at the top of the tab; the bottom of the screen belongs to the one shared panel.
+    private var paneSwitcher: some View {
+        HStack(spacing: 4) {
+            ForEach(LinuxPane.allCases) { pane in
+                Button {
+                    paneStore.pane = pane
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: pane.symbol).font(.system(size: 11, weight: .semibold))
+                        Text(pane.title).font(.system(size: 11.5, weight: .semibold))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .background(RoundedRectangle(cornerRadius: 10)
+                        .fill(paneStore.pane == pane ? Theme.accent.opacity(0.18) : Color.white.opacity(0.04)))
+                    .overlay(RoundedRectangle(cornerRadius: 10)
+                        .stroke(paneStore.pane == pane ? Theme.accent.opacity(0.45) : Color.clear))
+                    .foregroundStyle(paneStore.pane == pane ? Theme.accent : Color.white.opacity(0.6))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.bottom, 8)
+    }
+
+    private var terminalBody: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    titleRow
+                    metrics
+                    actions
+                    console
+                }
+                .padding(.horizontal, 14)
+                .padding(.bottom, chrome.globalBarVisible ? 90 : 40)
+            }
+            .onChange(of: kernarium.lines.count) { _, _ in
+                if let last = kernarium.lines.last {
+                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(last.id, anchor: .bottom) }
+                }
+            }
         }
     }
 
@@ -150,33 +189,10 @@ struct KernariumScreen: View {
 
     private var actions: some View {
         VStack(spacing: 8) {
-            Button {
-                Task {
-                    if kernarium.botRunning { await kernarium.stopBot() } else { await kernarium.startBot() }
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: kernarium.botRunning ? "stop.circle.fill" : "bolt.circle.fill")
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(kernarium.botRunning
-                             ? L10n.t("Локальний бот працює · 127.0.0.1:\(kernarium.botPort)", "Local bot running · 127.0.0.1:\(kernarium.botPort)")
-                             : L10n.t("Підняти локальний бот у 1 тап", "Bring the local bot up in 1 tap"))
-                            .font(.subheadline.weight(.semibold))
-                        Text(kernarium.botRunning
-                             ? L10n.t("Перша вкладка віддається з бандла, без Minis", "The first tab is served from the bundle, no Minis")
-                             : L10n.t("Бекенд SideBot + API на 127.0.0.1:8080", "SideBot backend + API on 127.0.0.1:8080"))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                }
+            LocalBotControl()
                 .padding(12)
-                .frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Theme.accent.opacity(kernarium.botRunning ? 0.18 : 0.12)))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.accent.opacity(0.45)))
-                .foregroundStyle(Theme.accent)
-            }
-            .buttonStyle(.plain)
+                .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke))
 
             HStack(spacing: 8) {
                 smallAction(model.keeper.isEnabled ? "moon.zzz.fill" : "moon.zzz",
@@ -184,6 +200,9 @@ struct KernariumScreen: View {
                     if model.keeper.isEnabled { model.setKeepAlive(.off) } else { model.setKeepAlive(.both) }
                 }
                 smallAction("shippingbox", L10n.t("Пакети", "Packages")) { showPackages = true }
+                smallAction("brain", "AI") {
+                    paneStore.pane = .ai
+                }
                 smallAction("square.stack.3d.up", "Andarium") {
                     LinuxSurfaceStore.shared.surface = .andarium
                 }
@@ -235,11 +254,44 @@ struct KernariumScreen: View {
 
     private var inputBar: some View {
         VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                ForEach([false, true], id: \.self) { isAI in
+                    Button {
+                        paneStore.inputIsAI = isAI
+                    } label: {
+                        Text(isAI ? "AI" : "Shell")
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(paneStore.inputIsAI == isAI ? Theme.accent.opacity(0.2) : Theme.card))
+                            .overlay(Capsule().stroke(paneStore.inputIsAI == isAI ? Theme.accent.opacity(0.5) : Theme.stroke))
+                            .foregroundStyle(paneStore.inputIsAI == isAI ? Theme.accent : .white.opacity(0.6))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+                Button {
+                    paneStore.pane = .ai
+                } label: {
+                    Label(L10n.t("Моделі", "Models"), systemImage: "brain")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 14)
+
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    ForEach(["help", "status", "free", "ls", "apk", "bot start"], id: \.self) { chip in
+                    ForEach(paneStore.inputIsAI
+                            ? ["status", "Які моделі є?", "Що вміє SideBot?"]
+                            : ["help", "status", "free", "ls", "apk", "bot start"], id: \.self) { chip in
                         Button {
-                            Task { await kernarium.submit(chip) }
+                            if paneStore.inputIsAI {
+                                Task { await AIStore.shared.ask(chip); paneStore.pane = .ai }
+                            } else {
+                                Task { await kernarium.submit(chip) }
+                            }
                         } label: {
                             Text(chip)
                                 .font(.system(size: 11, design: .monospaced))
@@ -256,24 +308,21 @@ struct KernariumScreen: View {
             }
 
             HStack(spacing: 8) {
-                Text(kernarium.prompt)
+                Text(paneStore.inputIsAI ? "AI" : kernarium.prompt)
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(Theme.accent)
                     .lineLimit(1)
                     .layoutPriority(1)
-                TextField(L10n.t("команда", "command"), text: $kernarium.input)
+                TextField(paneStore.inputIsAI ? L10n.t("запитання", "question") : L10n.t("команда", "command"),
+                          text: $kernarium.input)
                     .font(.system(size: 12, design: .monospaced))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.send)
                     .focused($inputFocused)
-                    .onSubmit {
-                        let value = kernarium.input
-                        Task { await kernarium.submit(value) }
-                    }
+                    .onSubmit { submit() }
                 Button {
-                    let value = kernarium.input
-                    Task { await kernarium.submit(value) }
+                    submit()
                 } label: {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.title2)
@@ -290,6 +339,18 @@ struct KernariumScreen: View {
         }
         .padding(.top, 6)
         .background(Theme.background)
+    }
+
+    /// The input goes to the shell or to the local model, whichever the toggle says.
+    private func submit() {
+        let value = kernarium.input
+        kernarium.input = ""
+        if paneStore.inputIsAI {
+            Task { await AIStore.shared.ask(value) }
+            paneStore.pane = .ai
+        } else {
+            Task { await kernarium.submit(value) }
+        }
     }
 }
 

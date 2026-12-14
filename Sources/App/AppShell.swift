@@ -227,6 +227,7 @@ struct SideBotRootView: View {
     @ObservedObject private var chrome = TabChrome.shared
     @ObservedObject private var home = HomeSurfaceStore.shared
     @ObservedObject private var container = ContainerState.shared
+    @ObservedObject private var multitask = MultitaskStore.shared
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -255,7 +256,19 @@ struct SideBotRootView: View {
             }
 
             BottomPanel(selected: $model.selectedTab)
+
+            // Multitasking layer: a guest in a floating window, its Back button, and the quick switcher.
+            if let guest = multitask.floating {
+                FloatingGuestWindow(guest: guest)
+                    .ignoresSafeArea(.keyboard)
+                FloatingBackButton()
+            }
+            if multitask.showSwitcher {
+                GuestSwitcher()
+                    .environmentObject(model)
+            }
         }
+        .modifier(QuickSwitcherGesture())
         .sheet(item: $model.sheet) { sheet in
             sheetView(sheet)
                 .environmentObject(model)
@@ -285,6 +298,9 @@ struct SideBotRootView: View {
         }
         .fullScreenCover(item: $android.attempt) { entry in
             AndroidAttemptView(entry: entry)
+        }
+        .fullScreenCover(item: $model.gameBrowser) { request in
+            GameBrowser(startURL: request.url)
         }
         .alert(L10n.t("Помилка", "Error"),
                isPresented: Binding(get: { model.errorMessage != nil },
