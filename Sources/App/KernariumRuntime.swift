@@ -75,6 +75,22 @@ final class KernariumRuntime: ObservableObject {
                       "Running inside the app sandbox. The guest kernel (UML 6.18) needs JIT — see `status`."), .dim)
         append(L10n.t("Введіть `help`, щоб побачити команди, або `bot start`, щоб підняти бекенд на 127.0.0.1:\(LocalBotServer.defaultPort).",
                       "Type `help` for commands, or `bot start` to bring the backend up on 127.0.0.1:\(LocalBotServer.defaultPort)."), .dim)
+        // The real kernel, when the iSH libraries are part of this build: aarch64 Alpine in this process.
+        if ISHBridge.isLinked {
+            if ISHBridge.shared.boot() {
+                append("iSH-ARM64: Alpine завантажено — справжній Linux у цьому процесі", .ok)
+            } else {
+                append("iSH-ARM64: \(ISHBridge.shared.lastError ?? "не завантажився")", .err)
+            }
+        } else {
+            append("iSH-ARM64: не зібраний у цій збірці (scripts/fetch-ish.sh) — працює user-mode шел", .dim)
+        }
+        if SwiptermBridge.isLinked {
+            let rootState = SwiptermBridge.shared.rootInstalled ? " — root-образ є" : " — root-образ ще не встановлено"
+            append("SwiptermKit: 64-бітний ARM64 VMM підключений\(rootState)", .ok)
+        } else {
+            append("SwiptermKit: не підключений у цій збірці", .dim)
+        }
     }
 
     private func setBooted(_ value: Bool) { booted = value }
@@ -152,6 +168,14 @@ final class KernariumRuntime: ObservableObject {
         guard let verb = words.first?.lowercased() else { return }
         let args = Array(words.dropFirst())
 
+        // With the real kernel up, everything that is not a native SideBot command runs inside the guest.
+        let nativeOnly: Set<String> = ["help", "?", "clear", "status", "bot", "net", "apk", "docker", "poweroff", "exit"]
+        if ISHBridge.shared.booted, !nativeOnly.contains(verb),
+           let output = await ISHBridge.shared.run(raw) {
+            append(output.isEmpty ? "(без виводу)" : output, .out)
+            return
+        }
+
         switch verb {
         case "help", "?":
             append("""
@@ -176,7 +200,12 @@ final class KernariumRuntime: ObservableObject {
 
         case "status":
             refreshMemory()
-            append("ядро:        \(Self.kernelTitle) — ціль; гостьове ядро не завантажене (потрібен JIT: com.apple.security.cs.allow-jit)", .dim)
+            if ISHBridge.shared.booted {
+                append("ядро:        iSH-ARM64, aarch64 Alpine у цьому процесі — справжній Linux", .ok)
+                append("rootfs:      \(ISHBridge.shared.rootPath.path)", .out)
+            } else {
+                append("ядро:        \(Self.kernelTitle) — ціль; гостьове ядро не завантажене (iSH у цій збірці: \(ISHBridge.isLinked ? "є" : "немає"))", .dim)
+            }
             append("userland:    Alpine-подібний rootfs, aarch64, \(root.path)", .out)
             append("RAM:         доступно \(availableMegabytes) MB з \(totalMegabytes) MB фізичних", .ok)
             append("фон:         \(backgroundLabel) (\(BackgroundKeeper.shared.mode.title))", .out)

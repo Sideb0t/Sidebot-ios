@@ -1,0 +1,139 @@
+import Foundation
+import ObjectiveC
+import ZIPFoundation
+
+/// The bridge to iSH-ARM64 when it is linked into the app.
+///
+/// iSH is a Linux kernel and interpreter that runs an aarch64 Alpine guest inside the app process — a real Linux
+/// (fork, exec, pipes, sockets, `apk`) that an unsigned SideStore build can host, because it emulates the guest
+/// instead of needing JIT or ptrace. `scripts/fetch-ish.sh` builds `libish.a`, `libish_emu.a` and `libfakefs.a`;
+/// once they are linked, the `ISHKernel` class exists and this bridge finds it.
+///
+/// Everything here is looked up at runtime, so this file compiles whether or not iSH is part of the build: with no
+/// `ISHKernel` class the Linux tab keeps its user-mode environment and says so.
+@MainActor
+final class ISHBridge {
+    static let shared = ISHBridge()
+
+    private var kernel: NSObject?
+    private(set) var booted = false
+    private(set) var lastError: String?
+
+    private func implementation(of selector: Selector, on object: NSObject) -> IMP? {
+        guard let method = class_getInstanceMethod(type(of: object), selector) else { return nil }
+        return method_getImplementation(method)
+    }
+
+    private typealias SharedFn = @convention(c) (AnyObject, Selector) -> AnyObject
+    private typealias BootFn = @convention(c) (AnyObject, Selector, NSString) -> Int32
+    private typealias ExecWaitFn = @convention(c) (AnyObject, Selector, NSString, Double,
+                                                   @convention(block) (NSString?, NSError?) -> Void) -> Void
+    private typealias InputFn = @convention(c) (AnyObject, Selector, NSString) -> Void
+    private typealias SizeFn = @convention(c) (AnyObject, Selector, Int32, Int32) -> Void
+
+    private init() {}
+
+    /// Whether the iSH kernel class is in this binary (i.e. the libraries were built and linked).
+    static var isLinked: Bool { NSClassFromString("ISHKernel") != nil }
+
+    /// Where the Alpine rootfs lives once it has been unpacked.
+    var rootPath: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("alpine-rootfs", isDirectory: true)
+    }
+
+    var rootInstalled: Bool {
+        FileManager.default.fileExists(atPath: rootPath.appendingPathComponent("bin/sh").path)
+    }
+
+    /// Unpacks `alpine-rootfs.zip` from the bundle on first use.
+    @discardableResult
+    func installRootfsIfNeeded() -> Bool {
+        if rootInstalled { return true }
+        guard let zip = Bundle.main.url(forResource: "alpine-rootfs", withExtension: "zip") else {
+            lastError = L10n.t("alpine-rootfs.zip немає в бандлі", "alpine-rootfs.zip is not in the bundle")
+            return false
+        }
+        guard let archive = try? Archive(url: zip, accessMode: .read) else {
+            lastError = L10n.t("не вдалося відкрити архів rootfs", "could not open the rootfs archive")
+            return false
+        }
+        try? FileManager.default.createDirectory(at: rootPath, withIntermediateDirectories: true)
+        for entry in archive {
+            let destination = rootPath.appendingPathComponent(entry.path)
+            switch entry.type {
+            case .directory:
+                try? FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+            case .file:
+                try? FileManager.default.createDirectory(at: destination.deletingLastPathComponent(),
+                                                         withIntermediateDirectories: true)
+                _ = try? archive.extract(entry, to: destination)
+            default:
+                continue
+            }
+        }
+        if !rootInstalled {
+            lastError = L10n.t("rootfs розпаковано неповністю", "the rootfs did not unpack fully")
+        }
+        return rootInstalled
+    }
+
+    /// Boots the kernel against the unpacked rootfs.
+    @discardableResult
+    func boot() -> Bool {
+        guard !booted else { return true }
+        guard Self.isLinked, let cls = NSClassFromString("ISHKernel") else {
+            lastError = L10n.t("iSH не зібраний у цій збірці", "iSH is not built into this build")
+            return false
+        }
+        guard installRootfsIfNeeded() else { return false }
+
+        let sharedSelector = NSSelectorFromString("shared")
+        guard let sharedMethod = class_getClassMethod(cls, sharedSelector) else { return false }
+        let sharedIMP = method_getImplementation(sharedMethod)
+        let instance = unsafeBitCast(sharedIMP, to: SharedFn.self)(cls as AnyObject, sharedSelector)
+        guard let kernel = instance as? NSObject else { return false }
+        self.kernel = kernel
+
+        let bootSelector = NSSelectorFromString("bootWithRootPath:")
+        guard let bootIMP = implementation(of: bootSelector, on: kernel) else { return false }
+        let result = unsafeBitCast(bootIMP, to: BootFn.self)(kernel, bootSelector, rootPath.path as NSString)
+        booted = result == 0
+        if !booted { lastError = "bootWithRootPath → \(result)" }
+        return booted
+    }
+
+    func setTerminalSize(columns: Int32 = 120, rows: Int32 = 40) {
+        guard let kernel else { return }
+        let selector = NSSelectorFromString("setTerminalSize:rows:")
+        guard let imp = implementation(of: selector, on: kernel) else { return }
+        unsafeBitCast(imp, to: SizeFn.self)(kernel, selector, columns, rows)
+    }
+
+    func send(_ input: String) {
+        guard let kernel else { return }
+        let selector = NSSelectorFromString("sendInputString:")
+        guard let imp = implementation(of: selector, on: kernel) else { return }
+        unsafeBitCast(imp, to: InputFn.self)(kernel, selector, input as NSString)
+    }
+
+    /// Runs one command in the guest and returns its output. `nil` when iSH is not booted.
+    func run(_ command: String, timeout: TimeInterval = 120) async -> String? {
+        guard booted, let kernel else { return nil }
+        let selector = NSSelectorFromString("executeCommandAndWait:timeout:completion:")
+        guard let imp = implementation(of: selector, on: kernel) else { return nil }
+        let function = unsafeBitCast(imp, to: ExecWaitFn.self)
+        return await withCheckedContinuation { continuation in
+            let block: @convention(block) (NSString?, NSError?) -> Void = { output, error in
+                if let output, !output.isEmpty {
+                    continuation.resume(returning: output)
+                } else if let error {
+                    continuation.resume(returning: error.localizedDescription)
+                } else {
+                    continuation.resume(returning: "")
+                }
+            }
+            function(kernel, selector, command as NSString, timeout, block)
+        }
+    }
+}
