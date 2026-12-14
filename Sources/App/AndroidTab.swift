@@ -114,6 +114,7 @@ struct AndroidTab: View {
     @ObservedObject private var store = AndroidStore.shared
     @State private var showImporter = false
     @State private var pendingDelete: AndroidStore.Entry?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
@@ -156,6 +157,11 @@ struct AndroidTab: View {
                 }
             }
             .navigationTitle(L10n.t("Android / APK", "Android / APK"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.t("Закрити", "Close")) { dismiss() }
+                }
+            }
             .fileImporter(isPresented: $showImporter,
                           allowedContentTypes: [UTType(filenameExtension: "apk") ?? .data, .data]) { result in
                 if case .success(let url) = result {

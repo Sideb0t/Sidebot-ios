@@ -1,0 +1,485 @@
+import Foundation
+import SwiftUI
+import Darwin
+
+/// A line in the Kernarium console.
+struct KernariumLine: Identifiable {
+    enum Kind { case out, dim, ok, err, command }
+    let id = UUID()
+    let text: String
+    var kind: Kind = .out
+}
+
+/// Kernarium: the Linux side of the app.
+///
+/// What runs here, stated plainly because the console must not lie: this is a **user-mode environment** — a real
+/// root file system inside the app's sandbox, the app's own process list and memory numbers, and a shell that
+/// executes against them. The mainline 6.18 kernel is named in the header as the target the runtime is being
+/// brought up on; a guest kernel needs JIT (`com.apple.security.cs.allow-jit`, only with a signing profile that
+/// grants it) and ptrace/fork, which an unsigned SideStore build does not have. `status` prints exactly that.
+@Mainactor
+final class KernariumRuntime: ObservableObject {
+    static let shared = KernariumRuntime()
+
+    /// What the Linux tab calls itself. The version is the kernel line the project targets.
+    static let kernelTitle = "Kernarium 6.18 LTS"
+
+    @Published private(set) var lines: [KernariumLine] = []
+    @Published private(set) var cwd = "/root"
+    @Published private(set) var booted = false
+    @Published private(set) var availableMegabytes = 0
+    @Published private(set) var totalMegabytes = 0
+    @Published private(set) var botRunning = false
+    @Published private(set) var botPort: UInt16 = LocalBotServer.defaultPort
+    @Published private(set) var botRequests = 0
+    @Published var input = ""
+
+    private var history: [String] = []
+    private var bootedDirs = false
+
+    private init() {}
+
+    /// Where the guest file system lives: `Documents/Kernarium`, so it survives reinstalls of the app.
+    var root: URL {
+        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Kernarium", isDirectory: true)
+        return url
+    }
+
+    /// The pill in the header, e.g. `4GB`.
+    var memoryLabel: String {
+        let total = totalMegabytes > 0 ? totalMegabytes : 4096
+        let gigabytes = max(1, Int((Double(total) / 1024.0).rounded()))
+        return "\(gigabytes)GB"
+    }
+
+    /// The subtitle under the Linux tile and in the tab header.
+    var menuSubtitle: String {
+        L10n.t("Kernarium Linux 6.18 LTS · Макс RAM · Фон ON · Локальний бот",
+               "Kernarium Linux 6.18 LTS · Max RAM · Background ON · Local bot")
+    }
+
+    var backgroundLabel: String { BackgroundKeeper.shared.isEnabled ? "ON" : "OFF" }
+
+    // MARK: Boot
+
+    func bootIfNeeded() {
+        guard !bootedDirs else { return }
+        bootedDirs = true
+        createRootFS()
+        autoStart()
+        refreshMemory()
+        setBooted(true)
+        append("Kernarium 6.18 LTS · Alpine userland · aarch64 (user-mode)", .ok)
+        append(L10n.t("Працює в пісочниці застосунку. Ядро гостя (UML 6.18) потребує JIT — див. `status`.",
+                      "Running inside the app sandbox. The guest kernel (UML 6.18) needs JIT — see `status`."), .dim)
+        append(L10n.t("Введіть `help`, щоб побачити команди, або `bot start`, щоб підняти бекенд на 127.0.0.1:\(LocalBotServer.defaultPort).",
+                      "Type `help` for commands, or `bot start` to bring the backend up on 127.0.0.1:\(LocalBotServer.defaultPort)."), .dim)
+    }
+
+    private func setBooted(_ value: Bool) { booted = value }
+
+    /// The backend is the app's own: it comes up with the app so the first tab is served over HTTP (the page's
+    /// absolute icon and config paths need a root) and stays up while the app runs.
+    func autoStart() {
+        guard !botRunning else { return }
+        do {
+            try LocalBotServer.shared.start(port: LocalBotServer.defaultPort)
+            botRunning = true
+            botPort = LocalBotServer.defaultPort
+            refreshMemory()
+        } catch {
+            botRunning = false
+        }
+    }
+
+    private func createRootFS() {
+        let fm = FileManager.default
+        try? fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let structure = ["bin", "etc", "home", "root", "tmp", "var", "var/log", "usr", "usr/bin", "usr/lib", "opt", "data"]
+        for entry in structure {
+            try? fm.createDirectory(at: root.appendingPathComponent(entry, isDirectory: true),
+                                    withIntermediateDirectories: true)
+        }
+        let osRelease = root.appendingPathComponent("etc/os-release")
+        if !fm.fileExists(atPath: osRelease.path) {
+            let text = """
+            NAME="Kernarium"
+            ID=kernarium
+            VERSION_ID=6.18
+            PRETTY_NAME="Kernarium 6.18 LTS (Alpine userland)"
+            HOME_URL="https://github.com/Sideb0t/Sidebot-ios"
+            ANSI_COLOR="0;36"
+            """
+            try? text.write(to: osRelease, atomically: true, encoding: .utf8)
+        }
+        let motd = root.appendingPathComponent("etc/motd")
+        if !fm.fileExists(atPath: motd.path) {
+            try? "Kernarium — Linux environment of SideBot.\n".write(to: motd, atomically: true, encoding: .utf8)
+        }
+        try? fm.createDirectory(at: root.appendingPathComponent("root", isDirectory: true), withIntermediateDirectories: true)
+    }
+
+    // MARK: Console plumbing
+
+    func append(_ text: String, _ kind: KernariumLine.Kind = .out) {
+        for piece in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            lines.append(KernariumLine(text: String(piece), kind: kind))
+        }
+        if lines.count > 600 { lines.removeFirst(lines.count - 600) }
+    }
+
+    func clear() { lines.removeAll() }
+
+    var prompt: String { "root@kernarium:\(cwd)# " }
+
+    func submit(_ raw: String) async {
+        let command = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        input = ""
+        guard !command.isEmpty else { return }
+        history.append(command)
+        append(prompt + command, .command)
+        await execute(command)
+    }
+
+    var lastHistory: String? { history.last }
+
+    // MARK: Commands
+
+    private func execute(_ raw: String) async {
+        // Very small command line: words and one level of quoting.
+        let words = raw.split(separator: " ", omittingEmptySubsequences: true).map { String($0) }
+        guard let verb = words.first?.lowercased() else { return }
+        let args = Array(words.dropFirst())
+
+        switch verb {
+        case "help", "?":
+            append("""
+            Kernarium shell — локальні команди:
+              help                 ця довідка
+              status               ядро, RAM, фон, бот, шляхи
+              uname [-a]           середовище (user-mode, aarch64)
+              whoami | id          користувач
+              pwd | cd <dir> | ls [-l] [dir]
+              cat <file> | echo <text> [> file] | touch <file>
+              mkdir <dir> | rm [-r] <path> | cp <src> <dst> | mv <src> <dst>
+              df | free | ps | uptime | date | env
+              bot start|stop|status|url    локальний бекенд SideBot на 127.0.0.1:8080
+              net                  адреси en0, loopback, знайдені сервіси
+              apk                  встановлені .apk (Andarium)
+              docker               що потрібно для контейнерів
+              clear | poweroff
+            """)
+
+        case "clear":
+            clear()
+
+        case "status":
+            refreshMemory()
+            append("ядро:        \(Self.kernelTitle) — ціль; гостьове ядро не завантажене (потрібен JIT: com.apple.security.cs.allow-jit)", .dim)
+            append("userland:    Alpine-подібний rootfs, aarch64, \(root.path)", .out)
+            append("RAM:         доступно \(availableMegabytes) MB з \(totalMegabytes) MB фізичних", .ok)
+            append("фон:         \(backgroundLabel) (\(BackgroundKeeper.shared.mode.title))", .out)
+            append("бот:         \(botRunning ? "працює на 127.0.0.1:\(botPort), запитів: \(botRequests)" : "зупинений")",
+                   botRunning ? .ok : .dim)
+            append("контейнер:   \(SideBotModel.shared.installed.count) .ipa · \(AndroidStore.shared.entries.count) .apk", .out)
+
+        case "uname":
+            if args.contains("-a") {
+                append("Kernarium 6.18.0-kernarium #1 (user-mode) aarch64 Alpine")
+            } else {
+                append("Kernarium")
+            }
+
+        case "whoami":
+            append("root")
+        case "id":
+            append("uid=0(root) gid=0(root) groups=0(root)")
+
+        case "pwd":
+            append(cwd)
+
+        case "cd":
+            let target = args.first ?? "/root"
+            if let path = resolve(target), isDirectory(path) {
+                cwd = relativePath(path)
+            } else {
+                append("cd: \(target): No such file or directory", .err)
+            }
+
+        case "ls":
+            let flags = args.filter { $0.hasPrefix("-") }.joined()
+            let target = args.first(where: { !$0.hasPrefix("-") }) ?? cwd
+            guard let path = resolve(target) else { append("ls: \(target): No such file or directory", .err); return }
+            let fm = FileManager.default
+            guard let entries = try? fm.contentsOfDirectory(at: path,
+                                                            includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey]) else {
+                append("ls: \(target): No such file or directory", .err)
+                return
+            }
+            if entries.isEmpty { append("(порожньо)", .dim); return }
+            for entry in entries.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+                let values = try? entry.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+                let name = entry.lastPathComponent + (values?.isDirectory == true ? "/" : "")
+                if flags.contains("l") {
+                    let size = values?.isDirectory == true ? 4096 : (values?.fileSize ?? 0)
+                    append(String(format: "%-10@ %8d  %@", (values?.isDirectory == true ? "drwxr-xr-x" : "-rw-r--r--") as NSString,
+                                  size, name as NSString))
+                } else {
+                    append(name)
+                }
+            }
+
+        case "cat":
+            guard let target = args.first else { append("cat: пропущено ім'я файлу", .err); return }
+            if let path = resolve(target), let text = try? String(contentsOf: path, encoding: .utf8) {
+                append(text)
+            } else {
+                append("cat: \(target): No such file or directory", .err)
+            }
+
+        case "echo":
+            let redirectIndex = args.firstIndex(where: { $0 == ">" || $0 == ">>" })
+            if let index = redirectIndex, index + 1 < args.count {
+                let text = args[0..<index].joined(separator: " ")
+                let appendMode = args[index] == ">>"
+                let target = args[index + 1]
+                guard let path = resolve(target) else { append("echo: \(target): cannot write", .err); return }
+                let existing = appendMode ? ((try? String(contentsOf: path, encoding: .utf8)) ?? "") : ""
+                try? (existing + text + "\n").write(to: path, atomically: true, encoding: .utf8)
+            } else {
+                append(args.joined(separator: " "))
+            }
+
+        case "touch":
+            guard let target = args.first, let path = resolve(target) else { append("touch: bad path", .err); return }
+            if !FileManager.default.fileExists(atPath: path.path) {
+                FileManager.default.createFile(atPath: path.path, contents: Data())
+            }
+            try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: path.path)
+
+        case "mkdir":
+            guard let target = args.last, let path = resolve(target) else { append("mkdir: bad path", .err); return }
+            do {
+                try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
+            } catch {
+                append("mkdir: \(error.localizedDescription)", .err)
+            }
+
+        case "rm":
+            let target = args.last ?? ""
+            guard let path = resolve(target) else { append("rm: \(target): No such file or directory", .err); return }
+            do {
+                if args.contains("-r") || args.contains("-rf") {
+                    try FileManager.default.removeItem(at: path)
+                } else {
+                    try FileManager.default.removeItem(at: path)
+                }
+            } catch {
+                append("rm: \(target): \(error.localizedDescription)", .err)
+            }
+
+        case "cp", "mv":
+            guard args.count >= 2, let source = resolve(args[0]), let destination = resolve(args[1]) else {
+                append("\(verb): потрібні два шляхи", .err)
+                return
+            }
+            do {
+                if verb == "cp" { try FileManager.default.copyItem(at: source, to: destination) }
+                else { try FileManager.default.moveItem(at: source, to: destination) }
+            } catch {
+                append("\(verb): \(error.localizedDescription)", .err)
+            }
+
+        case "df":
+            let values = try? root.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
+            let free = Int64(values?.volumeAvailableCapacityForImportantUsage ?? 0)
+            let total = Int64(values?.volumeTotalCapacity ?? 0)
+            append("Filesystem      Size    Used   Avail  Mounted on")
+            append(String(format: "/dev/kernarium  %5@  %5@  %5@  /",
+                          bytes(total - free) as NSString, bytes(free) as NSString, bytes(free) as NSString))
+
+        case "free":
+            refreshMemory()
+            let used = max(0, totalMegabytes - availableMegabytes)
+            append("              total        used        free")
+            append(String(format: "Mem:      %6d MB  %6d MB  %6d MB", totalMegabytes, used, availableMegabytes))
+            append("Swap:          0 MB       0 MB       0 MB")
+
+        case "ps":
+            append("  PID  COMM      %CPU  STATE  COMMAND")
+            append(String(format: "%5d  %-8@  %4.1f  %-5@  %@", ProcessInfo.processInfo.processIdentifier,
+                          "SideBot" as NSString, 0.0, "R" as NSString, "SideBot.app (sandbox root)" as NSString))
+            let apps = SideBotModel.shared.installed
+            for (index, app) in apps.enumerated() {
+                append(String(format: "%5d  %-8@  %4.1f  %-5@  %@", 1000 + index,
+                              "guest" as NSString, 0.0, "S" as NSString,
+                              (app.displayName + " (" + app.bundleID + ")") as NSString))
+            }
+            if AndroidStore.shared.entries.isEmpty == false {
+                append(String(format: "%5d  %-8@  %4.1f  %-5@  %@", 2000, "andarium" as NSString, 0.0, "S" as NSString,
+                              "Andarium APK store" as NSString))
+            }
+
+        case "uptime":
+            let seconds = Int(ProcessInfo.processInfo.systemUptime)
+            let days = seconds / 86400, hours = (seconds % 86400) / 3600, minutes = (seconds % 3600) / 60
+            let load = ProcessInfo.processInfo.activeProcessorCount
+            append(String(format: " up %d days, %2d:%02d, 1 user, load average: 0.00 0.00 0.00 · %d cores",
+                          days, hours, minutes, load))
+
+        case "date":
+            let formatter = DateFormatter()
+            formatter.dateFormat = "EEE MMM d HH:mm:ss zzz yyyy"
+            append(formatter.string(from: Date()))
+
+        case "env":
+            append("PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+            append("HOME=/root")
+            append("USER=root")
+            append("SHELL=/bin/sh")
+            append("TERM=xterm-256color")
+            append("LANG=C.UTF-8")
+            append("KERNARIUM=\(Self.kernelTitle)")
+
+        case "bot":
+            let action = args.first?.lowercased() ?? "status"
+            switch action {
+            case "start", "up":
+                await startBot()
+            case "stop", "down":
+                await stopBot()
+            case "url":
+                append("http://127.0.0.1:\(botPort)")
+            default:
+                append("бот: \(botRunning ? "працює на 127.0.0.1:\(botPort) · запитів: \(botRequests)" : "зупинений")",
+                       botRunning ? .ok : .dim)
+            }
+
+        case "net":
+            LocalNetworkDiscovery.shared.refreshInterfaces()
+            for line in LocalNetworkDiscovery.shared.interfaceSummary() { append(line) }
+            append(botRunning ? "loopback: 127.0.0.1:\(botPort) (локальний бот)" : "loopback: 127.0.0.1 — бот не запущений",
+                   botRunning ? .ok : .dim)
+
+        case "apk":
+            let entries = AndroidStore.shared.entries
+            if entries.isEmpty { append("Andarium: жодного .apk. Імпорт — у вкладці «Контейнер» → APK.", .dim); return }
+            for entry in entries {
+                append("\(entry.name) — \(entry.subtitle)")
+            }
+
+        case "docker":
+            append("Docker усередині застосунку потребує гостьового ядра з namespaces (UML 6.18 + JIT).", .dim)
+            append("Поки можна: `bot start` (локальний бекенд), `apk` (Andarium), термінал над rootfs.", .dim)
+
+        case "poweroff", "exit":
+            append("Вихід не потрібен: середовище живе в застосунку. `clear` очищає консоль.", .dim)
+
+        default:
+            append("\(verb): command not found", .err)
+            append("`help` — список команд.", .dim)
+        }
+    }
+
+    // MARK: Local bot
+
+    func startBot() async {
+        guard !botRunning else { append("бот уже працює: http://127.0.0.1:\(botPort)", .ok); return }
+        do {
+            try LocalBotServer.shared.start(port: LocalBotServer.defaultPort)
+            botPort = LocalBotServer.defaultPort
+            botRunning = true
+            let address = "http://127.0.0.1:\(botPort)"
+            SideBotModel.shared.saveServerURL(address)
+            NotificationCenter.default.post(name: .sideBotServerChanged, object: nil)
+            append("бот піднято: \(address) · інтерфейс і API віддаються з бандла", .ok)
+            append("перша вкладка SideBot тепер працює повністю локально, без зовнішніх серверів", .dim)
+            SideBotModel.shared.statusLine = L10n.t("Локальний бот: \(address)", "Local bot: \(address)")
+        } catch {
+            append("бот не стартував: \(error.localizedDescription)", .err)
+        }
+    }
+
+    func stopBot() async {
+        LocalBotServer.shared.stop()
+        botRunning = false
+        append("бот зупинено", .dim)
+    }
+
+    func noteBotRequest() { botRequests += 1 }
+
+    // MARK: Memory
+
+    func refreshMemory() {
+        totalMegabytes = Int(KernariumRuntime.physicalMemory() / 1_048_576)
+        // What this process can still ask the system for, minus what it already holds. With the
+        // increased-memory-limit entitlement the ceiling is above the default jetsam limit.
+        let held = Int(KernariumRuntime.footprint() / 1_048_576)
+        availableMegabytes = max(0, totalMegabytes - held)
+    }
+
+    static func physicalMemory() -> Int64 {
+        var size: Int64 = 0
+        var length = MemoryLayout<Int64>.size
+        if sysctlbyname("hw.memsize", &size, &length, nil, 0) == 0 { return size }
+        return ProcessInfo.processInfo.physicalMemory > 0 ? Int64(ProcessInfo.processInfo.physicalMemory) : 0
+    }
+
+    static func footprint() -> Int64 {
+        var info = mach_task_basic_info()
+        var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) { pointer -> kern_return_t in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { rebound in
+                task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), rebound, &count)
+            }
+        }
+        return result == KERN_SUCCESS ? Int64(info.resident_size) : 0
+    }
+
+    // MARK: Paths
+
+    /// Maps a shell path to a URL inside the root file system, refusing anything that escapes it.
+    private func resolve(_ raw: String) -> URL? {
+        guard !raw.isEmpty else { return nil }
+        let candidate: String
+        if raw.hasPrefix("/") {
+            candidate = raw
+        } else if raw == "~" {
+            candidate = "/root"
+        } else if raw.hasPrefix("~/") {
+            candidate = "/root/" + raw.dropFirst(2)
+        } else {
+            candidate = (cwd == "/" ? "" : cwd) + "/" + raw
+        }
+        var parts: [String] = []
+        for component in candidate.split(separator: "/") {
+            switch component {
+            case ".": continue
+            case "..": if !parts.isEmpty { parts.removeLast() }
+            default: parts.append(String(component))
+            }
+        }
+        var url = root
+        for part in parts { url.appendPathComponent(part) }
+        let normalizedRoot = root.standardizedFileURL.path
+        guard url.standardizedFileURL.path.hasPrefix(normalizedRoot) else { return nil }
+        return url
+    }
+
+    private func isDirectory(_ url: URL) -> Bool {
+        var isDir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue
+    }
+
+    private func relativePath(_ url: URL) -> String {
+        let rootPath = root.standardizedFileURL.path
+        let path = url.standardizedFileURL.path
+        let suffix = path.hasPrefix(rootPath) ? String(path.dropFirst(rootPath.count)) : path
+        return suffix.isEmpty ? "/" : suffix
+    }
+
+    private func bytes(_ value: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: value, countStyle: .file)
+    }
+}

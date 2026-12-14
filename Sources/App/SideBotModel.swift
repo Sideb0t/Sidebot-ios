@@ -55,12 +55,16 @@ final class SideBotModel: ObservableObject {
     @Published var vpnDetail = ""
     /// The Linux / Docker viewer address (Games → Linux / Docker).
     @Published var idroidURL: String
-    /// A file picker the web UI asked for; RootView presents it.
+    /// A file picker the web UI asked for; the root view presents it.
     @Published var picker: PickerKind?
+    /// A panel over the four tabs (settings, Android, LocalDev, the server address).
+    @Published var sheet: SideBotSheet?
     /// Password typed for the .p12 before its picker opened.
     @Published var pendingPassword: String?
 
     let keeper = BackgroundKeeper.shared
+    /// The live web view, so panels and Shortcuts can act on the page that is on screen.
+    weak var webController: WebController?
     private let library = GuestLibrary.shared
     private var keeperCancellable: AnyCancellable?
 
@@ -71,6 +75,8 @@ final class SideBotModel: ObservableObject {
         serverURL = UserDefaults.standard.string(forKey: Self.serverKey) ?? "http://127.0.0.1:8080"
         idroidURL = UserDefaults.standard.string(forKey: Self.idroidKey) ?? ""
         SideBotLCRuntime.prepareHost(withURLScheme: "sidebot")
+        BackgroundServices.register()
+        KernariumRuntime.shared.autoStart()
         RuntimePaths.prepareDirectories()
         CertificateStore.shared.load()
         autoPickupIncomingFiles()
@@ -82,6 +88,10 @@ final class SideBotModel: ObservableObject {
         }
         Task { self.certificate = await CertificateStore.shared.validate() }
         updateLiveActivity()
+    }
+
+    func attach(web controller: WebController) {
+        webController = controller
     }
 
     // MARK: Incoming files (HouseArrest / sideloader)
@@ -351,6 +361,9 @@ final class SideBotModel: ObservableObject {
     func guestStarted(pid: Int32) {
         if let app = launchedApp {
             guestStatus = .running(app.displayName, pid)
+            BackgroundServices.notify(title: L10n.t("Контейнер", "Container"),
+                                      body: L10n.t("\(app.displayName) запущено (pid \(pid))",
+                                                   "\(app.displayName) is running (pid \(pid))"))
         }
         updateLiveActivity()
     }
@@ -395,6 +408,8 @@ final class SideBotModel: ObservableObject {
 
     func setKeepAlive(_ mode: KeepAliveMode) {
         keeper.setMode(mode)
+        BackgroundServices.notify(title: L10n.t("Фон", "Background"),
+                                  body: L10n.t("Режим утримання: \(mode.title)", "Keep-alive mode: \(mode.title)"))
         statusLine = L10n.t("Утримання фону: \(mode.title)", "Background keep-alive: \(mode.title)")
         updateLiveActivity()
     }
@@ -430,10 +445,10 @@ final class SideBotModel: ObservableObject {
                 if let error = await self.install(fileURL: source) { self.errorMessage = error }
             }
         } else if name.hasSuffix(".p12") || name.hasSuffix(".pfx") {
-            selectedTab = .settings
+            sheet = .settings
             pendingP12URL = source
         } else {
-            selectedTab = .settings
+            sheet = .settings
             pendingPairingName = importPairing(fileURL: source)
         }
     }
@@ -484,12 +499,24 @@ final class SideBotModel: ObservableObject {
         case .keepAlive(let mode):
             setKeepAlive(mode)
         case .importCertificate(let remote, let password):
-            selectedTab = .settings
+            sheet = .settings
             if let error = await importCertificate(remoteURL: remote, password: password) {
                 errorMessage = error
             }
         case .open(let tab):
+            open(tab: tab)
+        }
+    }
+
+    /// Deep links and the web bridge ask for a tab by name; the panels of the older layout open as panels.
+    func open(tab: SideBotTab) {
+        switch tab {
+        case .sidebot, .container, .appStore, .autoclicker, .linux:
             selectedTab = tab
+        case .android:
+            sheet = .android
+        case .settings:
+            sheet = .settings
         }
     }
 }

@@ -112,6 +112,17 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate {
         bridge.model = model
         bridge.web = self
         guard webView.url == nil else { return }
+        // The real sidebot.html is served by the app's own backend, so its absolute icon and config paths
+        // resolve. Falling back to the bundled file keeps the tab alive if the server did not start.
+        KernariumRuntime.shared.autoStart()
+        if KernariumRuntime.shared.botRunning,
+           let local = URL(string: "http://127.0.0.1:\(LocalBotServer.defaultPort)/sidebot.html") {
+            model.serverMode = "local"
+            showingServer = true
+            showingOffline = false
+            webView.load(URLRequest(url: local))
+            return
+        }
         if OfflineWebUI.indexURL != nil {
             loadOffline()
         } else {
@@ -198,138 +209,49 @@ struct WebViewContainer: UIViewRepresentable {
 struct WebTab: View {
     @EnvironmentObject private var model: SideBotModel
     @StateObject private var controller = WebController()
-    @State private var address = ""
-    @State private var showServerSheet = false
-
-    private var addressPlaceholder: String { model.serverURL }
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            AppHeader()
             ZStack(alignment: .top) {
-                Theme.background.ignoresSafeArea()
-                VStack(spacing: 0) {
-                    HStack {
-                        LoopbackVPNButton()
-                        if controller.showingOffline {
-                            Text(L10n.t("Автономний режим", "Offline mode"))
-                                .font(.caption2.weight(.semibold))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(Capsule().fill(Theme.accent.opacity(0.14)))
-                                .foregroundStyle(Theme.accent)
-                        }
-                        Spacer()
-                        if model.keeper.isEnabled {
-                            Text(model.keeper.mode.shortTitle)
-                                .font(.caption2.monospaced())
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(Capsule().fill(Color.white.opacity(0.08)))
-                                .foregroundStyle(.secondary)
-                        }
+                WebViewContainer(controller: controller)
+                if controller.isLoading {
+                    ProgressView(value: controller.progress)
+                        .progressViewStyle(.linear)
+                        .tint(Theme.accent)
+                }
+                if controller.showingOffline {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(Theme.accent)
+                            .frame(width: 6, height: 6)
+                        Text(model.serverMode == "local"
+                             ? L10n.t("Локальний бот · 127.0.0.1:8080", "Local bot · 127.0.0.1:8080")
+                             : L10n.t("Автономний інтерфейс", "Embedded interface"))
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
                     }
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Theme.background.opacity(0.85)))
+                    .overlay(Capsule().stroke(Theme.stroke))
+                    .foregroundStyle(Theme.accent)
                     .padding(.top, 6)
-                    addressBar
-                    ZStack(alignment: .top) {
-                        WebViewContainer(controller: controller)
-                        if controller.isLoading {
-                            ProgressView(value: controller.progress)
-                                .progressViewStyle(.linear)
-                                .tint(Theme.accent)
-                        }
-                    }
+                    .allowsHitTesting(false)
                 }
             }
-            .navigationTitle(controller.showingOffline ? "SideBot" : (controller.title.isEmpty ? "SideBot" : controller.title))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        controller.goBack()
-                    } label: {
-                        Image(systemName: "chevron.backward")
-                    }
-                    .disabled(!controller.canGoBack)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 14) {
-                        Button {
-                            controller.goForward()
-                        } label: {
-                            Image(systemName: "chevron.forward")
-                        }
-                        .disabled(!controller.canGoForward)
-                        Button {
-                            controller.reload()
-                        } label: {
-                            Image(systemName: controller.isLoading ? "xmark" : "arrow.clockwise")
-                        }
-                        Button {
-                            showServerSheet = true
-                        } label: {
-                            Image(systemName: "server.rack")
-                        }
-                    }
-                }
-            }
-            .sheet(isPresented: $showServerSheet) {
-                ServerSheet()
-                    .environmentObject(model)
-                    .presentationDetents([.medium])
-            }
-            .onAppear {
-                address = model.serverURL
-                controller.start(model: model)
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .sideBotServerChanged)) { _ in
-                address = model.serverURL
-                controller.connect(to: model.serverURL, model: model)
-            }
-            .onChange(of: model.certificateDays) { _, _ in controller.pushState() }
-            .onChange(of: model.keeper.mode) { _, _ in controller.pushState() }
-            .onChange(of: model.serverURL) { _, newValue in
-                address = newValue
-            }
+            .padding(.bottom, 74)
         }
-    }
-
-    private var addressBar: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: controller.showingOffline ? "lock.shield.fill" : "lock.shield")
-                    .font(.caption)
-                    .foregroundStyle(Theme.accent)
-                TextField(addressPlaceholder, text: $address)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.URL)
-                    .font(.footnote.monospaced())
-                    .submitLabel(.go)
-                    .onSubmit { open(address) }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.stroke))
-
-            Button {
-                open(address)
-            } label: {
-                Image(systemName: "arrow.right.circle.fill")
-                    .font(.title2)
-                    .foregroundStyle(Theme.accent)
-            }
+        .ignoresSafeArea(.keyboard)
+        .background(Theme.background.ignoresSafeArea())
+        .onAppear {
+            model.attach(web: controller)
+            controller.start(model: model)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Theme.background)
-    }
-
-    private func open(_ value: String) {
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        controller.connect(to: trimmed, model: model)
+        .onReceive(NotificationCenter.default.publisher(for: .sideBotServerChanged)) { _ in
+            controller.connect(to: model.serverURL, model: model)
+        }
+        .onChange(of: model.certificateDays) { _, _ in controller.pushState() }
+        .onChange(of: model.keeper.mode) { _, _ in controller.pushState() }
     }
 }
 

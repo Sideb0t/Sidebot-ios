@@ -3,8 +3,15 @@ import Foundation
 enum SideBotTab: String {
     case sidebot
     case container
+    case appStore
+    case autoclicker
+    case linux
+    // Kept so links written for the older layout still resolve: they open a panel over the tabs.
     case android
     case settings
+
+    /// The four tabs of the bottom bar, in order.
+    static let bar: [SideBotTab] = [.sidebot, .container, .appStore, .autoclicker, .linux]
 }
 
 /// `sidebot://` commands. Every route is also reachable from Shortcuts (see SideBotIntents.swift).
@@ -66,6 +73,6 @@ enum DeepLinkCatalog {
         Entry(scheme: "sidebot://refresh-all", purpose: L10n.t("Перепідписати всі встановлені додатки", "Re-sign every installed app")),
         Entry(scheme: "sidebot://keep-alive?mode=audio|location|off", purpose: L10n.t("Перемкнути режим утримання фону", "Switch the background keep-alive mode")),
         Entry(scheme: "sidebot://import-cert?url=<p12>&password=<pass>", purpose: L10n.t("Імпортувати сертифікат .p12", "Import a .p12 certificate")),
-        Entry(scheme: "sidebot://open?tab=sidebot|container|settings", purpose: L10n.t("Відкрити потрібну вкладку", "Open a tab")),
+        Entry(scheme: "sidebot://open?tab=sidebot|container|appstore|autoclicker|linux|settings", purpose: L10n.t("Відкрити потрібну вкладку", "Open a tab")),
     ]
 }

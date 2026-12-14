@@ -46,14 +46,33 @@ targets:
       - path: Resources/silence.wav
         buildPhase: resources
       - path: Resources/Assets.xcassets
-      # The embedded offline interface (first tab when no server answers). Copy the files to the bundle root.
-      - path: Resources/WebUI/index.html
+      # The real SideBot interface, served by the in-app backend on 127.0.0.1:8080 and copied to the
+      # bundle root so it also works without the server. These are the project's own files, unmodified.
+      - path: Resources/WebUI/sidebot.html
         buildPhase: resources
-      - path: Resources/WebUI/app.css
+      - path: Resources/WebUI/agent.html
         buildPhase: resources
-      - path: Resources/WebUI/app.js
+      - path: Resources/WebUI/appstore.html
         buildPhase: resources
-      - path: Resources/WebUI/games.js
+      - path: Resources/WebUI/sidebot-icon.png
+        buildPhase: resources
+      - path: Resources/WebUI/sidestore-icon.png
+        buildPhase: resources
+      - path: Resources/WebUI/altstore-icon.png
+        buildPhase: resources
+      - path: Resources/WebUI/livecontainer-icon.png
+        buildPhase: resources
+      - path: Resources/WebUI/appwright-icon.png
+        buildPhase: resources
+      - path: Resources/WebUI/madeira-icon.png
+        buildPhase: resources
+      - path: Resources/WebUI/husk-icon.png
+        buildPhase: resources
+      - path: Resources/WebUI/lcu-icon.png
+        buildPhase: resources
+      - path: Resources/WebUI/swipterm-icon.png
+        buildPhase: resources
+      - path: Resources/WebUI/flekdeck-icon.png
         buildPhase: resources
     dependencies:
       - package: ZIPFoundation

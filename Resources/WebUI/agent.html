@@ -1,0 +1,1668 @@
+<!doctype html>
+<html lang="uk" data-theme="sidebot">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#06080d">
+<title>AI-Агент · SideBot</title>
+<style>
+  :root{
+    --acc:#2ea6f7; --acc-2:#54c1ff; --ok:#35d39a; --warn:#f5b544; --err:#ff7b7b;
+    --bg:#06080d; --bg-2:#0b1119; --card:#101722; --card-2:#131b27;
+    --text:#eef4ff; --muted:#93a1b4; --dim:#6b7889;
+    --line:rgba(255,255,255,.09); --line-2:rgba(255,255,255,.15);
+    --fill:rgba(255,255,255,.05); --fill-2:rgba(255,255,255,.09);
+    --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;min-height:100%;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,"Noto Sans",Helvetica,Arial,sans-serif;font-size:15px}
+  body{
+    background:
+      radial-gradient(680px 340px at 88% -6%, rgba(46,166,247,.16), transparent 66%),
+      radial-gradient(520px 300px at 4% 2%, rgba(53,211,154,.07), transparent 62%),
+      linear-gradient(180deg,#06080d 0%,#080d14 46%,#06080d 100%);
+    background-attachment:fixed;-webkit-text-size-adjust:none;
+  }
+  .app{max-width:520px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom))}
+  h1,h2,h3{margin:0}
+  button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+  input,select,textarea{font-family:inherit;font-size:15px;color:var(--text)}
+  svg{display:block}
+  .ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .ic.fill{fill:currentColor;stroke:none}
+
+  /* ---------- header ---------- */
+  .hd{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .hd h1{font-size:17px;letter-spacing:.01em;font-weight:800;text-transform:uppercase;flex:1;min-width:0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .iconBtn{width:36px;height:36px;border-radius:11px;border:1px solid var(--line);background:var(--fill);
+    display:flex;align-items:center;justify-content:center;color:#dbe6f5;flex:0 0 36px}
+  .iconBtn:active{background:var(--fill-2)}
+  .statusPill{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 11px;border-radius:999px;
+    border:1px solid var(--line);background:var(--fill);font-size:11.5px;font-weight:700;color:#dfe9f7;
+    max-width:148px;flex:0 1 auto;min-width:0}
+  .statusPill .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .statusPill .st{color:var(--muted);font-weight:600}
+  .statusPill .dot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex:0 0 7px}
+  .statusPill.on .dot{background:var(--ok);box-shadow:0 0 9px rgba(53,211,154,.85)}
+  .statusPill.off .dot{background:var(--err)}
+
+  /* ---------- segmented tabs ---------- */
+  .seg{display:flex;gap:4px;padding:4px;border-radius:999px;border:1px solid var(--line);
+    background:rgba(255,255,255,.045);margin-bottom:16px}
+  .seg button{flex:1;padding:9px 4px;border-radius:999px;font-size:13px;font-weight:700;color:var(--muted);
+    transition:color .16s,background .16s}
+  .seg button.on{color:#fff;background:linear-gradient(180deg,rgba(46,166,247,.95),rgba(30,142,226,.9));
+    box-shadow:0 6px 16px rgba(30,142,226,.35)}
+  .view{display:none}
+  .view.on{display:block}
+
+  /* ---------- screen card ---------- */
+  .shotCard{display:grid;grid-template-columns:1fr 100px;gap:10px;align-items:center;
+    border:1px solid var(--line);border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015));
+    padding:10px;margin-bottom:14px}
+  .phoneFrame{position:relative;border-radius:26px;border:1px solid rgba(255,255,255,.18);
+    background:#04070c;padding:5px;height:248px;aspect-ratio:1179/2556;margin:0 auto;
+    display:flex;align-items:center;justify-content:center;overflow:hidden;
+    box-shadow:0 14px 34px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.05)}
+  .phoneFrame .notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:52px;height:11px;
+    border-radius:999px;background:#0a0d13;border:1px solid rgba(255,255,255,.12);z-index:2}
+  .screen{position:relative;width:100%;height:100%;border-radius:21px;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;touch-action:none}
+  .screen img{max-width:100%;max-height:100%;display:none;object-fit:contain;user-select:none;-webkit-user-drag:none}
+  .screen img.on{display:block}
+  .shotEmpty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
+    padding:16px;font-size:11.5px;color:var(--dim);line-height:1.35}
+  .screen.has img + .shotEmpty{display:none}
+  .pin{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;
+    background:rgba(46,166,247,.3);border:2px solid #8fd4ff;display:none;pointer-events:none}
+  .pin.on{display:block}
+  .shotBtns{display:flex;flex-direction:column;gap:8px}
+  .sideBtn{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 6px;
+    border-radius:14px;border:1px solid var(--line);background:var(--fill);font-size:13px;font-weight:700;color:#e6eefb}
+  .sideBtn .ic{width:16px;height:16px;color:var(--acc-2)}
+  .sideBtn:active{background:var(--fill-2)}
+  .sideBtn.stop .ic{color:#ff9d9d;fill:#ff9d9d;stroke:none}
+
+  /* ---------- goal ---------- */
+  .card{border:1px solid var(--line);border-radius:20px;background:var(--card);
+    padding:14px;margin-bottom:14px}
+  .lbl{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin:0 0 8px 2px}
+  textarea,input[type=text],input[type=password],input[type=number]{width:100%;background:rgba(0,0,0,.28);
+    border:1px solid var(--line);border-radius:13px;padding:11px 12px;outline:none;resize:none;line-height:1.4}
+  textarea:focus,input:focus{border-color:rgba(46,166,247,.6);box-shadow:0 0 0 3px rgba(46,166,247,.12)}
+  textarea::placeholder,input::placeholder{color:#5c6a7c}
+
+  /* ---------- model row ---------- */
+  .rowCard{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:18px;
+    background:var(--card);padding:10px 12px;margin-bottom:14px}
+  .modelWrap{position:relative;flex:1;min-width:0}
+  .modelBtn{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border-radius:12px;
+    border:1px solid rgba(46,166,247,.45);background:rgba(46,166,247,.12);font-size:13px;font-weight:700;
+    color:#eaf5ff;min-width:0}
+  .modelBtn .ic{color:var(--acc-2);flex:0 0 16px}
+  .modelBtn .nm{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .modelBtn .cv{flex:0 0 14px;width:14px;height:14px;color:#8fd4ff}
+  .menu{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:40;display:none;
+    border:1px solid var(--line-2);border-radius:14px;background:rgba(16,22,32,.99);
+    box-shadow:0 18px 40px rgba(0,0,0,.55);overflow:hidden}
+  .menu.on{display:block}
+  .menu button{display:flex;align-items:center;gap:9px;width:100%;padding:11px 12px;font-size:13px;
+    font-weight:600;color:#dde8f7;text-align:left;border-bottom:1px solid rgba(255,255,255,.05)}
+  .menu button:last-child{border-bottom:0}
+  .menu button.on{color:#fff;background:rgba(46,166,247,.16)}
+  .menu button .sub{margin-left:auto;font-size:10.5px;color:var(--dim);font-weight:600}
+  .switch{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#d6e2f2;
+    flex:0 0 auto;white-space:nowrap}
+  .switch input{position:absolute;opacity:0;width:0;height:0}
+  .switch i{width:44px;height:26px;border-radius:999px;background:rgba(255,255,255,.17);position:relative;
+    transition:.16s;display:block}
+  .switch i:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;
+    background:#fff;transition:.16s;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+  .switch input:checked + i{background:linear-gradient(180deg,#4cb8ff,#1e8fe2)}
+  .switch input:checked + i:after{transform:translateX(18px)}
+
+  /* ---------- run ---------- */
+  .runBtn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:16px;
+    border-radius:16px;font-size:16px;font-weight:800;color:#fff;
+    background:linear-gradient(180deg,#4db8ff,#1b8ce0);box-shadow:0 10px 26px rgba(27,140,224,.35)}
+  .runBtn:active{transform:scale(.992)}
+  .runBtn[disabled]{opacity:.55}
+  .runBtn .ic{width:18px;height:18px;fill:#fff;stroke:none}
+  .hint{font-size:11.5px;line-height:1.45;color:var(--dim);margin:10px 4px 0}
+  .hint.on{display:block}
+  .hint.warn{color:#ffcf8a}
+
+  /* ---------- last step bar ---------- */
+  .lastBar{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:8px 12px calc(10px + env(safe-area-inset-bottom));
+    display:flex;justify-content:center;pointer-events:none}
+  .lastIn{width:100%;max-width:490px;pointer-events:auto;border:1px solid var(--line-2);border-radius:18px;
+    background:linear-gradient(180deg,rgba(22,29,41,.97),rgba(15,20,29,.97));
+    backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 14px 34px rgba(0,0,0,.5);
+    overflow:hidden}
+  .logToggle{display:flex;align-items:center;gap:8px;width:100%;padding:13px 15px;text-align:left}
+  .logToggle .k{font-size:12.5px;color:var(--muted);flex:0 0 auto;font-weight:600}
+  .logToggle .v{flex:1;min-width:0;font-size:13px;font-weight:600;color:#e7eefb;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .logToggle .cv{width:16px;height:16px;color:#8fa0b6;transition:transform .18s;flex:0 0 16px}
+  .lastIn.open .logToggle .cv{transform:rotate(180deg)}
+  .logPanel{display:none;border-top:1px solid var(--line);padding:10px 12px 12px}
+  .lastIn.open .logPanel{display:block}
+  .logTools{display:flex;gap:8px;justify-content:flex-end;margin-bottom:8px}
+  .miniBtn{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:9px;
+    border:1px solid var(--line);background:var(--fill);font-size:11.5px;font-weight:700;color:#cfdcee}
+  .miniBtn .ic{width:13px;height:13px}
+  #logBox{margin:0;max-height:38vh;overflow:auto;font-family:var(--mono);font-size:11px;line-height:1.55;
+    color:#c6d4e6;white-space:pre-wrap;word-break:break-word}
+  #logBox .t{color:#5f6f83}
+  #logBox .ok{color:#9ff0cf}
+  #logBox .err{color:#ffc2c2}
+  #logBox .mcp{color:#bcd0ff}
+
+  /* ---------- remote (Пульт) ---------- */
+  .rpScreen{position:relative;border:1px solid var(--line);border-radius:20px;background:#04070c;
+    min-height:300px;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;margin-bottom:12px}
+  .rpScreen img{max-width:100%;max-height:56vh;display:none;object-fit:contain;user-select:none;-webkit-user-drag:none}
+  .rpScreen img.on{display:block}
+  .rpBar{display:flex;gap:7px}
+  .rpBtn{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:14px;
+    border:1px solid var(--line);background:var(--fill);font-size:10px;font-weight:700;color:var(--muted)}
+  .rpBtn .ic{width:19px;height:19px;fill:none;stroke:currentColor}
+  .rpBtn:active{background:var(--fill-2);color:#eaf2ff}
+
+  /* ---------- scenarios ---------- */
+  .scenItem{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:14px;
+    padding:10px 11px;margin-bottom:8px;background:rgba(255,255,255,.025)}
+  .scenItem .nm{flex:1;min-width:0;font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .scenItem .meta{font-size:11px;color:var(--dim);font-family:var(--mono);flex:0 0 auto}
+  .scenItem .ic{width:16px;height:16px}
+  .scenItem button{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;background:var(--fill);color:#9fb4d1;flex:0 0 32px}
+  .scenItem button.play{color:#7fe0ac;border-color:rgba(53,211,154,.35);background:rgba(53,211,154,.1)}
+  .scenItem button.del{color:#ff9a9a;border-color:rgba(255,123,123,.3);background:rgba(255,123,123,.08)}
+  .row2{display:flex;gap:8px;margin-top:10px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:11px 14px;border-radius:13px;
+    border:1px solid var(--line);background:var(--fill);font-size:13px;font-weight:700;color:#e3ecf9}
+  .btn.primary{background:linear-gradient(180deg,rgba(46,166,247,.95),rgba(28,138,222,.9));
+    border-color:rgba(46,166,247,.6);color:#fff}
+  .btn.ghost{background:var(--fill)}
+  .btn .ic{width:15px;height:15px}
+  .btn.sm{padding:8px 11px;font-size:12px;border-radius:11px}
+
+  /* ---------- sheet (settings, devices) ---------- */
+  .sheet{position:fixed;inset:0;z-index:80;display:none;background:rgba(4,6,10,.62);
+    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+  .sheet.on{display:block}
+  .sheetIn{position:absolute;inset:0;display:flex;flex-direction:column;background:#0a1018;
+    max-width:520px;margin:0 auto}
+  .sheetHd{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;
+    border-bottom:1px solid var(--line)}
+  .sheetHd h2{font-size:16px;font-weight:800;flex:1}
+  .sheetBody{flex:1;overflow:auto;padding:14px 16px calc(24px + env(safe-area-inset-bottom))}
+  .sec{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:14px;margin-bottom:12px}
+  .sec h3{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#e8f1fc;margin-bottom:12px}
+  .sec h3 .ic{width:16px;height:16px;color:var(--acc-2)}
+  .sec .lbl{margin-top:10px}
+  .sec .lbl:first-of-type{margin-top:0}
+  .state{font-size:11.5px;font-weight:700;color:var(--muted);margin-top:9px}
+  .state.ok{color:#8fe9bd}
+  .state.warn{color:#ffcf8a}
+  .endpoint{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.3);border:1px solid var(--line);
+    border-radius:12px;padding:9px 11px;margin-bottom:8px}
+  .endpoint input{flex:1;background:none;border:0;padding:0;font-family:var(--mono);font-size:12px;color:#cfe0f5;outline:none}
+  .toolList{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 4px}
+  .toolRow{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--line);
+    background:var(--fill);border-radius:10px;padding:7px 9px;font-size:11.5px}
+  .toolRow .mono{color:#cfe0f5;font-family:var(--mono);font-size:11px}
+  .mcpItem{border:1px solid var(--line);border-radius:13px;padding:10px;margin-bottom:8px;background:rgba(255,255,255,.025)}
+  .mcpItem .top{display:flex;align-items:center;gap:8px}
+  .mcpItem .nm{font-weight:800;font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mcpItem .url{font-family:var(--mono);font-size:11px;color:var(--dim);word-break:break-all;margin-top:3px}
+  .badge{font-size:10.5px;font-weight:800;padding:3px 7px;border-radius:999px;border:1px solid var(--line);
+    background:rgba(255,255,255,.06);color:var(--muted);white-space:nowrap}
+  .badge.ok{color:#bff5df;border-color:rgba(53,211,154,.45);background:rgba(53,211,154,.14)}
+  .badge.err{color:#ffd0d0;border-color:rgba(255,123,123,.45);background:rgba(255,123,123,.14)}
+  .addForm{display:none;border-top:1px dashed var(--line);margin-top:10px;padding-top:10px}
+  .addForm.on{display:block}
+  .addForm input{margin-bottom:7px}
+  details.guide{border:1px solid rgba(84,193,255,.26);border-radius:14px;background:rgba(84,193,255,.06);padding:12px;margin-top:10px}
+  details.guide>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;
+    font-size:12.5px;font-weight:800;color:#cfe8ff}
+  details.guide>summary::-webkit-details-marker{display:none}
+  details.guide>summary .ic{color:#7cc7ff}
+  .gStep{display:flex;gap:9px;margin-top:11px;font-size:12.5px;color:#c8d6e8;line-height:1.5}
+  .gStep .gn{flex:0 0 20px;width:20px;height:20px;border-radius:50%;background:rgba(84,193,255,.16);
+    border:1px solid rgba(84,193,255,.4);color:#8ed0ff;font-size:11px;font-weight:800;
+    display:flex;align-items:center;justify-content:center}
+  .gStep .gt{flex:1;min-width:0}
+  .gCode{position:relative;margin-top:7px;padding:9px 10px;border-radius:10px;background:rgba(0,0,0,.4);
+    border:1px solid rgba(255,255,255,.1);font:11.5px/1.45 var(--mono);color:#d7e6f7;
+    white-space:pre-wrap;word-break:break-all}
+  .gCode .cp{position:absolute;top:6px;right:6px;padding:4px 7px;font-size:10.5px;font-weight:700;
+    border-radius:8px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);color:#dbe9ff}
+  .tgtRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;
+    border-top:1px solid rgba(255,255,255,.07);font-size:13px}
+  .tgtRow:first-child{border-top:0}
+  .tgtForm{display:none;margin-top:10px}
+  .tgtForm.on{display:block}
+  .tgtForm input,.tgtForm select{width:100%;margin-bottom:7px;padding:10px;border-radius:11px;
+    border:1px solid var(--line);background:rgba(0,0,0,.28)}
+  .tgtForm select{appearance:none;-webkit-appearance:none}
+
+  .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);
+    background:rgba(20,26,36,.97);border:1px solid var(--line-2);color:#eaf2ff;padding:10px 15px;border-radius:12px;
+    font-size:12.5px;z-index:120;opacity:0;pointer-events:none;transition:.18s;max-width:88vw;text-align:center}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.err{border-color:rgba(255,123,123,.6);color:#ffd9d9}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="hd">
+    <button class="iconBtn" id="backBtn" aria-label="SideBot">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <h1 id="pageTitle">SIDEBOT АГЕНТ</h1>
+    <button class="statusPill" id="statusPill" title="">
+      <span class="dot"></span><span class="nm" id="statusName">iPhone</span><span class="st" id="statusState">· —</span>
+    </button>
+    <button class="iconBtn" id="setBtn">
+      <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
+    </button>
+  </header>
+
+  <div class="seg" id="seg">
+    <button class="on" data-tab="agent" data-i18n="tabAgent">AI-Агент</button>
+    <button data-tab="remote" data-i18n="tabRemote">Пульт</button>
+    <button data-tab="scen" data-i18n="tabScen">Сценарії</button>
+  </div>
+
+  <!-- ============ AI-Агент ============ -->
+  <section class="view on" id="v-agent">
+    <div class="shotCard">
+      <div class="phoneFrame">
+        <span class="notch"></span>
+        <div class="screen" id="screenBox">
+          <img id="screenImg" alt="">
+          <div class="shotEmpty" id="shotEmpty" data-i18n="shotEmpty">Натисни «Оновити», щоб побачити екран iPhone</div>
+          <span class="pin" id="lastPin"></span>
+        </div>
+      </div>
+      <div class="shotBtns">
+        <button class="sideBtn" id="refreshBtn">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+          <span data-i18n="refresh">Оновити</span>
+        </button>
+        <button class="sideBtn stop" id="stopBtn">
+          <svg class="ic fill" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>
+          <span data-i18n="stop">Стоп</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <label class="lbl" for="goalInp" data-i18n="goalLabel">Ціль агента</label>
+      <textarea id="goalInp" rows="3" data-i18n-ph="goalPh" placeholder="Що зробити на iPhone? Наприклад: відкрий Налаштування і перевір оновлення"></textarea>
+    </div>
+
+    <div class="rowCard">
+      <div class="modelWrap">
+        <button class="modelBtn" id="modelBtn" aria-haspopup="listbox">
+          <svg class="ic" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>
+          <span class="nm" id="modelName">Gemini 2.5 Flash</span>
+          <svg class="ic cv" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="menu" id="modelMenu" role="listbox"></div>
+      </div>
+      <label class="switch"><span data-i18n="record">Запис дій</span><input type="checkbox" id="recSw"><i></i></label>
+    </div>
+
+    <button class="runBtn" id="runBtn">
+      <span data-i18n="run">Запустити агента</span>
+      <svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <div class="hint hidden" id="modelHint"></div>
+  </section>
+
+  <!-- ============ Пульт ============ -->
+  <section class="view" id="v-remote">
+    <div class="rpScreen" id="rpScreen">
+      <img id="rpImg" alt="">
+      <div class="shotEmpty" id="rpEmpty" data-i18n="remoteEmpty">Натисни «Оновити», щоб побачити екран</div>
+      <span class="pin" id="rpPin"></span>
+    </div>
+    <div class="hint" id="remoteHint" data-i18n="remoteHint" style="margin:0 4px 12px"></div>
+    <div class="rpBar">
+      <button class="rpBtn" data-rp="refresh"><svg class="ic" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span data-i18n="refresh">Оновити</span></button>
+      <button class="rpBtn" data-rp="home"><svg class="ic" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/></svg><span data-i18n="home">Додому</span></button>
+      <button class="rpBtn" data-rp="lock"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span data-i18n="lock">Блокувати</span></button>
+      <button class="rpBtn" data-rp="voldown"><svg class="ic" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><span data-i18n="voldown">Гучність −</span></button>
+      <button class="rpBtn" data-rp="volup"><svg class="ic" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 18V6"/></svg><span data-i18n="volup">Гучність +</span></button>
+      <button class="rpBtn" data-rp="type"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span data-i18n="type">Текст</span></button>
+    </div>
+  </section>
+
+  <!-- ============ Сценарії ============ -->
+  <section class="view" id="v-scen">
+    <div class="card">
+      <h3 class="lbl" style="font-size:13px;color:#e8f1fc" data-i18n="scenNew">Новий сценарій</h3>
+      <input id="scenName" type="text" data-i18n-ph="scenNamePh" placeholder="Назва (напр. Ранок)" autocomplete="off">
+      <textarea id="scenBody" rows="4" style="margin-top:7px" spellcheck="false"
+        placeholder="tap 50 50&#10;tap 20 82&#10;wait 800"></textarea>
+      <div class="row2">
+        <button class="btn primary sm" id="scenSaveBtn" data-i18n="save">Зберегти</button>
+        <button class="btn ghost sm" id="scenRunBtn" data-i18n="scenPlay">Запустити</button>
+      </div>
+      <div class="hint" data-i18n="scenHint">Формат як у tapd: tap X Y, drag x1 y1 x2 y2, wait мс, button home.</div>
+    </div>
+    <div class="card">
+      <h3 class="lbl" style="font-size:13px;color:#e8f1fc" data-i18n="scenListTitle">Збережені</h3>
+      <div id="scenList"></div>
+    </div>
+  </section>
+</div>
+
+<!-- last step / log -->
+<div class="lastBar">
+  <div class="lastIn" id="lastIn">
+    <button class="logToggle" id="logToggle" aria-expanded="false">
+      <span class="k" data-i18n="lastStep">Останній крок:</span>
+      <span class="v" id="lastStepText" data-i18n="ready">Готовий до запуску</span>
+      <svg class="ic cv" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div class="logPanel">
+      <div class="logTools">
+        <button class="miniBtn" id="logCopyBtn"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg><span data-i18n="logCopy">Копіювати</span></button>
+        <button class="miniBtn" id="logClearBtn"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg><span data-i18n="logClear">Очистити</span></button>
+      </div>
+      <pre id="logBox"></pre>
+    </div>
+  </div>
+</div>
+
+<!-- settings -->
+<div class="sheet" id="setSheet">
+  <div class="sheetIn">
+    <div class="sheetHd">
+      <h2 data-i18n="setTitle">Налаштування</h2>
+      <button class="iconBtn" id="setClose">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="sheetBody">
+
+      <div class="sec">
+        <h3><svg class="ic" viewBox="0 0 24 24"><circle cx="8" cy="12" r="3.5"/><path d="M11.5 12H21"/><path d="M17 12v3"/><path d="M20 12v2.5"/></svg><span data-i18n="setApi">API-ключ</span></h3>
+        <label class="lbl" for="keyInp" data-i18n="keyLbl">Ключ Gemini / OpenAI / OpenRouter / DeepSeek</label>
+        <input id="keyInp" type="password" data-i18n-ph="keyPh" placeholder="AIza… / sk-…" autocomplete="off">
+        <div class="row2">
+          <button class="btn ghost sm" id="saveKeyBtn" data-i18n="save">Зберегти</button>
+          <button class="btn ghost sm" id="clearKeyBtn" data-i18n="delete">Видалити</button>
+        </div>
+        <div class="state" id="keyState" data-i18n="keyEmpty">ключ не збережено</div>
+        <div class="hint" data-i18n="keyHint">Ключ зберігається лише на цьому iPhone. Для локальної моделі він не потрібен.</div>
+      </div>
+
+      <div class="sec">
+        <h3><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span data-i18n="setLocal">Локальні моделі</span></h3>
+        <label class="lbl" for="baseUrlInp" data-i18n="baseUrl">Base URL (OpenAI-сумісний)</label>
+        <input id="baseUrlInp" type="text" spellcheck="false" autocomplete="off" placeholder="http://127.0.0.1:11434/v1">
+        <label class="lbl" for="localModelInp" data-i18n="localModel">Назва моделі</label>
+        <input id="localModelInp" type="text" spellcheck="false" autocomplete="off" placeholder="qwen2.5-vl">
+        <div class="row2">
+          <button class="btn ghost sm" id="saveLocalBtn" data-i18n="save">Зберегти</button>
+        </div>
+        <div class="hint" data-i18n="localHint">Ollama, LM Studio або будь-який OpenAI-сумісний сервер. Vision працює, якщо модель його підтримує.</div>
+      </div>
+
+      <div class="sec">
+        <h3><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span data-i18n="setMcp">MCP-сервер</span></h3>
+        <div class="endpoint">
+          <input id="localEndpoint" value="http://127.0.0.1:8787/mcp" spellcheck="false">
+          <span class="badge" id="localBadge">tapd</span>
+        </div>
+        <div class="row2" style="margin-top:0">
+          <button class="btn ghost sm" id="testLocalBtn" data-i18n="test">Перевірити</button>
+          <button class="btn ghost sm" id="startLocalBtn" data-i18n="start">Запустити MCP</button>
+          <button class="btn ghost sm" id="copyCmdBtn" data-i18n="copy">Копіювати</button>
+        </div>
+        <div class="lbl" style="margin-top:12px" data-i18n="mcpTools">Тулзи сервера</div>
+        <div class="toolList" id="toolList"></div>
+        <div class="hint"><span data-i18n="mcpCmd">Команда для Minis:</span> <span class="mono" id="runCmd" style="font-family:var(--mono);font-size:11px;color:#cfe0f5;word-break:break-all">tapd mcp --listen 127.0.0.1:8787</span></div>
+
+        <div class="lbl" style="margin-top:14px" data-i18n="mcpExt">Зовнішні MCP-сервери</div>
+        <div id="mcpList"></div>
+        <button class="btn ghost sm" id="addMcpBtn" style="margin-top:6px" data-i18n="addServer">Додати сервер</button>
+        <div class="addForm" id="addForm">
+          <input id="newMcpName" type="text" data-i18n-ph="namePh" placeholder="Назва (напр. notes)" autocomplete="off">
+          <input id="newMcpUrl" type="text" data-i18n-ph="urlPh" placeholder="https://mcp.example.com/mcp" autocomplete="off" spellcheck="false">
+          <input id="newMcpToken" type="password" data-i18n-ph="tokenPh" placeholder="Bearer-токен (необов’язково)" autocomplete="off">
+          <div class="row2" style="margin-top:0">
+            <button class="btn primary sm" id="saveMcpBtn" data-i18n="save">Зберегти</button>
+            <button class="btn ghost sm" id="cancelMcpBtn" data-i18n="cancel">Скасувати</button>
+          </div>
+        </div>
+
+        <details class="guide" id="mcpGuide">
+          <summary>
+            <svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 5.5-3.4 9.7-8 11-4.6-1.3-8-5.5-8-11V6l8-4z"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+            <span data-i18n="mcpGuide">Інструкція підключення</span>
+          </summary>
+          <div class="gStep">
+            <span class="gn">1</span>
+            <span class="gt">
+              <span data-i18n="gStep1">Запусти сервер — або натисни «Перевірити» вище:</span>
+              <div class="gCode" id="gRun">./tapd mcp --listen 127.0.0.1:8787</div>
+            </span>
+          </div>
+          <div class="gStep">
+            <span class="gn">2</span>
+            <span class="gt">
+              <span data-i18n="gStep2">Локальні MCP-клієнти на цьому iPhone (без тунелю):</span>
+              <div class="gCode" id="gUrl">http://127.0.0.1:8787/mcp</div>
+            </span>
+          </div>
+          <div class="gStep">
+            <span class="gn">3</span>
+            <span class="gt">
+              <span data-i18n="gStep3">Зовнішні клієнти (ПК / хмара): прокинець порт через Tailscale або тунель і додай токен.</span>
+              <div class="gCode" id="gToken">./tapd mcp --listen 0.0.0.0:8787 --token СЕКРЕТ</div>
+            </span>
+          </div>
+        </details>
+      </div>
+
+      <div class="sec">
+        <h3><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg><span data-i18n="setAgent">Агент</span></h3>
+        <label class="lbl" for="stepsInp" data-i18n="stepsLbl">Кроків за запуск</label>
+        <input id="stepsInp" type="number" min="1" max="120" value="20" inputmode="numeric">
+        <label class="switch" style="margin-top:12px"><span data-i18n="confirmLbl">Підтверджувати кожен крок</span><input type="checkbox" id="confirmSw"><i></i></label>
+      </div>
+
+      <div class="sec">
+        <h3><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg><span data-i18n="setDevices">Пристрої</span></h3>
+        <div class="hint" style="margin:0 0 8px" data-i18n="devicesHint">Цей iPhone, iPhone у Wi-Fi або віддалений tapd.</div>
+        <div id="tgtList2"></div>
+        <button class="btn ghost sm" id="openTgtBtn" style="margin-top:6px" data-i18n="addDevice">+ Додати пристрій</button>
+      </div>
+
+      <div class="sec">
+        <h3><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg><span data-i18n="setAbout">Про сторінку</span></h3>
+        <div class="hint" id="aboutText" style="margin:0">SideBot 1.0 minis #68 · AI-Агент</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- devices sheet -->
+<div class="sheet" id="tgtSheet">
+  <div class="sheetIn">
+    <div class="sheetHd">
+      <h2 data-i18n="targets">Пристрої</h2>
+      <button class="iconBtn" id="tgtClose">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="sheetBody">
+      <div id="tgtList"></div>
+      <button class="btn ghost sm" id="tgtFAdd" data-i18n="addDevice">+ Додати пристрій</button>
+      <div class="tgtForm" id="tgtForm">
+        <input id="tgtFName" type="text" data-i18n-ph="tgtNamePh" placeholder="Назва" autocomplete="off">
+        <select id="tgtFMode">
+          <option value="wifi" data-i18n="tgtModeWifi">Wi-Fi pairing (IP + .plist)</option>
+          <option value="remote" data-i18n="tgtModeRemote">Віддалений tapd (URL + токен)</option>
+        </select>
+        <input id="tgtFIp" type="text" data-i18n-ph="tgtIpPh" placeholder="IP у Wi-Fi, напр. 192.168.68.57" inputmode="decimal" autocapitalize="off" spellcheck="false">
+        <input id="tgtFPair" type="text" data-i18n-ph="tgtPairPh" placeholder="Шлях до .plist пари" autocapitalize="off" spellcheck="false">
+        <input id="tgtFUrl" type="text" data-i18n-ph="tgtUrlPh" placeholder="http://host:8787/mcp" autocapitalize="off" spellcheck="false">
+        <input id="tgtFToken" type="password" data-i18n-ph="tgtTokenPh" placeholder="Bearer-токен" autocomplete="off">
+        <div class="row2" style="margin-top:0">
+          <button class="btn primary" id="tgtFSave" style="flex:1" data-i18n="save">Зберегти</button>
+          <button class="btn ghost" id="tgtFCancel" data-i18n="cancel">Скасувати</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ------------------------------ i18n ------------------------------ */
+  var TXT = {
+    uk:{
+      title:"SIDEBOT АГЕНТ", tabAgent:"AI-Агент", tabRemote:"Пульт", tabScen:"Сценарії",
+      online:"Online", offline:"Offline", pillLocal:"iPhone", shotEmpty:"Натисни «Оновити», щоб побачити екран iPhone",
+      refresh:"Оновити", stop:"Стоп", goalLabel:"Ціль агента",
+      goalPh:"Що зробити на iPhone? Наприклад: відкрий Налаштування і перевір оновлення",
+      record:"Запис дій", run:"Запустити агента", running:"Агент працює…", lastStep:"Останній крок:", ready:"Готовий до запуску",
+      logCopy:"Копіювати", logClear:"Очистити", logEmpty:"лог порожній", copied:"Скопійовано",
+      remoteEmpty:"Натисни «Оновити», щоб побачити екран",
+      remoteHint:"Торкнись екрана, щоб тапнути. Проведи пальцем — свайп. Утримуй — довге натискання.",
+      home:"Додому", lock:"Блокувати", volup:"Гучність +", voldown:"Гучність −", type:"Текст",
+      typePh:"Текст для набору в активне поле:", failed:"Не вдалося",
+      scenNew:"Новий сценарій", scenNamePh:"Назва (напр. Ранок)", scenPlay:"Запустити",
+      scenHint:"Формат як у tapd: tap X Y, drag x1 y1 x2 y2, wait мс, button home.",
+      scenListTitle:"Збережені", scenEmpty:"Ще немає збережених сценаріїв",
+      scenNeedName:"Назви сценарій", scenNeedSteps:"Потрібен хоча б один крок (tap / drag / type / button / wait)",
+      scenSaved:"Сценарій збережено: %s", scenDone:"сценарій виконано", scenFail:"сценарій завершився з помилкою",
+      scenSteps:"%s кроків", scenPlayed:"Відтворюю без AI…", recSaved:"Сценарій збережено: %s", recEmpty:"Ще немає записаних дій",
+      save:"Зберегти", cancel:"Скасувати", delete:"Видалити", use:"Обрати", addDevice:"+ Додати пристрій",
+      setTitle:"Налаштування", setApi:"API-ключ", keyLbl:"Ключ Gemini / OpenAI / OpenRouter / DeepSeek",
+      keyPh:"AIza… / sk-…", keyEmpty:"ключ не збережено", keySaved:"ключ збережено", keyDeleted:"ключ видалено",
+      keyHint:"Ключ зберігається лише на цьому iPhone. Для локальної моделі він не потрібен.",
+      setLocal:"Локальні моделі", baseUrl:"Base URL (OpenAI-сумісний)", localModel:"Назва моделі",
+      localHint:"Ollama, LM Studio або будь-який OpenAI-сумісний сервер. Vision працює, якщо модель його підтримує.",
+      setMcp:"MCP-сервер", test:"Перевірити", start:"Запустити MCP", copy:"Копіювати", mcpTools:"Тулзи сервера",
+      mcpCmd:"Команда для Minis:", mcpExt:"Зовнішні MCP-сервери", addServer:"Додати сервер",
+      namePh:"Назва (напр. notes)", urlPh:"https://mcp.example.com/mcp", tokenPh:"Bearer-токен (необов’язково)",
+      mcpGuide:"Інструкція підключення", gStep1:"Запусти сервер — або натисни «Перевірити» вище:",
+      gStep2:"Локальні MCP-клієнти на цьому iPhone (без тунелю):",
+      gStep3:"Зовнішні клієнти (ПК / хмара): прокинець порт через Tailscale або тунель і додай токен.",
+      setAgent:"Агент", stepsLbl:"Кроків за запуск", confirmLbl:"Підтверджувати кожен крок",
+      setDevices:"Пристрої", devicesHint:"Цей iPhone, iPhone у Wi-Fi або віддалений tapd.", setAbout:"Про сторінку",
+      targets:"Пристрої", myPhone:"Мій iPhone", thisPhone:"Цей iPhone", wifi:"Wi-Fi", remoteT:"Віддалений tapd",
+      tgtNamePh:"Назва", tgtModeWifi:"Wi-Fi pairing (IP + .plist)", tgtModeRemote:"Віддалений tapd (URL + токен)",
+      tgtIpPh:"IP у Wi-Fi, напр. 192.168.68.57", tgtPairPh:"Шлях до .plist пари", tgtUrlPh:"http://host:8787/mcp",
+      tgtTokenPh:"Bearer-токен", tgtSaved:"Пристрій збережено", tgtNeed:"Заповни IP (Wi-Fi) або URL + токен",
+      noKey:"Спочатку вкажи API-ключ", needGoal:"Спершу напиши ціль",
+      modelLocal:"Ollama / Custom URL", modelHintLocal:"Локальна модель: ключ не потрібен.",
+      modelHintDeep:"DeepSeek API поки не бачить екран — агент діятиме навмання. Краще Gemini, Claude або GPT.",
+      modelHintClaude:"Claude працює через OpenRouter: ключ має починатися з sk-or-.",
+      runStarted:"Агент запущений", runFailed:"Не вдалося запустити", agentDone:"агент завершив роботу",
+      stopped:"Агент зупинений", stoppedNone:"Активного запуску немає",
+      mcpUp:"Локальний MCP працює", mcpOff:"локальний MCP не відповідає", mcpStarting:"локальний MCP не слухає — запускаю в боті",
+      apiSaved:"API-налаштування збережено", cfgSaved:"Збережено", manualTap:"ручний tap", manualSwipe:"ручний свайп",
+      homeTap:"ручний button home", typeTap:"ручний type", shotFail:"Скріншот не вдався", noLink:"Немає зв’язку з tapd",
+      stepN:"Крок %s / %s", controlOn:"Ручне керування", recordOn:"Запис дій увімкнено", recordOff:"Запис дій вимкнено",
+      savedToScen:"Збережено в Сценарії", devicesTitle:"Пристрої"
+    },
+    ru:{
+      title:"SIDEBOT АГЕНТ", tabAgent:"AI-Агент", tabRemote:"Пульт", tabScen:"Сценарии",
+      online:"Online", offline:"Offline", pillLocal:"iPhone", shotEmpty:"Нажми «Обновить», чтобы увидеть экран iPhone",
+      refresh:"Обновить", stop:"Стоп", goalLabel:"Цель агента",
+      goalPh:"Что сделать на iPhone? Например: открой Настройки и проверь обновление",
+      record:"Запись действий", run:"Запустить агента", running:"Агент работает…", lastStep:"Последний шаг:", ready:"Готов к запуску",
+      logCopy:"Копировать", logClear:"Очистить", logEmpty:"лог пуст", copied:"Скопировано",
+      remoteEmpty:"Нажми «Обновить», чтобы увидеть экран",
+      remoteHint:"Коснись экрана, чтобы тапнуть. Проведи пальцем — свайп. Удерживай — долгое нажатие.",
+      home:"Домой", lock:"Блокировать", volup:"Громкость +", voldown:"Громкость −", type:"Текст",
+      typePh:"Текст для ввода в активное поле:", failed:"Не удалось",
+      scenNew:"Новый сценарий", scenNamePh:"Название (напр. Утро)", scenPlay:"Запустить",
+      scenHint:"Формат как в tapd: tap X Y, drag x1 y1 x2 y2, wait мс, button home.",
+      scenListTitle:"Сохранённые", scenEmpty:"Пока нет сохранённых сценариев",
+      scenNeedName:"Назови сценарий", scenNeedSteps:"Нужен хотя бы один шаг (tap / drag / type / button / wait)",
+      scenSaved:"Сценарий сохранён: %s", scenDone:"сценарий выполнен", scenFail:"сценарий завершился с ошибкой",
+      scenSteps:"%s шагов", scenPlayed:"Воспроизвожу без AI…", recSaved:"Сценарий сохранён: %s", recEmpty:"Пока нет записанных действий",
+      save:"Сохранить", cancel:"Отмена", delete:"Удалить", use:"Выбрать", addDevice:"+ Добавить устройство",
+      setTitle:"Настройки", setApi:"API-ключ", keyLbl:"Ключ Gemini / OpenAI / OpenRouter / DeepSeek",
+      keyPh:"AIza… / sk-…", keyEmpty:"ключ не сохранён", keySaved:"ключ сохранён", keyDeleted:"ключ удалён",
+      keyHint:"Ключ хранится только на этом iPhone. Для локальной модели он не нужен.",
+      setLocal:"Локальные модели", baseUrl:"Base URL (OpenAI-совместимый)", localModel:"Имя модели",
+      localHint:"Ollama, LM Studio или любой OpenAI-совместимый сервер. Vision работает, если модель его поддерживает.",
+      setMcp:"MCP-сервер", test:"Проверить", start:"Запустить MCP", copy:"Копировать", mcpTools:"Тулзы сервера",
+      mcpCmd:"Команда для Minis:", mcpExt:"Внешние MCP-серверы", addServer:"Добавить сервер",
+      namePh:"Название (напр. notes)", urlPh:"https://mcp.example.com/mcp", tokenPh:"Bearer-токен (необязательно)",
+      mcpGuide:"Инструкция подключения", gStep1:"Запусти сервер — или нажми «Проверить» выше:",
+      gStep2:"Локальные MCP-клиенты на этом iPhone (без туннеля):",
+      gStep3:"Внешние клиенты (ПК / облако): прокинь порт через Tailscale или туннель и добавь токен.",
+      setAgent:"Агент", stepsLbl:"Шагов за запуск", confirmLbl:"Подтверждать каждый шаг",
+      setDevices:"Устройства", devicesHint:"Этот iPhone, iPhone в Wi-Fi или удалённый tapd.", setAbout:"О странице",
+      targets:"Устройства", myPhone:"Мой iPhone", thisPhone:"Этот iPhone", wifi:"Wi-Fi", remoteT:"Удалённый tapd",
+      tgtNamePh:"Название", tgtModeWifi:"Wi-Fi pairing (IP + .plist)", tgtModeRemote:"Удалённый tapd (URL + токен)",
+      tgtIpPh:"IP в Wi-Fi, напр. 192.168.68.57", tgtPairPh:"Путь к .plist пары", tgtUrlPh:"http://host:8787/mcp",
+      tgtTokenPh:"Bearer-токен", tgtSaved:"Устройство сохранено", tgtNeed:"Заполни IP (Wi-Fi) или URL + токен",
+      noKey:"Сначала укажи API-ключ", needGoal:"Сначала напиши цель",
+      modelLocal:"Ollama / Custom URL", modelHintLocal:"Локальная модель: ключ не нужен.",
+      modelHintDeep:"DeepSeek API пока не видит экран — агент будет действовать вслепую. Лучше Gemini, Claude или GPT.",
+      modelHintClaude:"Claude работает через OpenRouter: ключ должен начинаться с sk-or-.",
+      runStarted:"Агент запущен", runFailed:"Не удалось запустить", agentDone:"агент завершил работу",
+      stopped:"Агент остановлен", stoppedNone:"Активного запуска нет",
+      mcpUp:"Локальный MCP работает", mcpOff:"локальный MCP не отвечает", mcpStarting:"локальный MCP не слушает — запускаю в боте",
+      apiSaved:"API-настройки сохранены", cfgSaved:"Сохранено", manualTap:"ручной tap", manualSwipe:"ручной свайп",
+      homeTap:"ручной button home", typeTap:"ручной type", shotFail:"Скриншот не удался", noLink:"Нет связи с tapd",
+      stepN:"Шаг %s / %s", controlOn:"Ручное управление", recordOn:"Запись действий включена", recordOff:"Запись действий выключена",
+      savedToScen:"Сохранено в Сценарии", devicesTitle:"Устройства"
+    },
+    en:{
+      title:"SIDEBOT AGENT", tabAgent:"AI Agent", tabRemote:"Remote", tabScen:"Scenarios",
+      online:"Online", offline:"Offline", pillLocal:"iPhone", shotEmpty:"Tap Refresh to see the iPhone screen",
+      refresh:"Refresh", stop:"Stop", goalLabel:"Agent goal",
+      goalPh:"What should happen on the iPhone? For example: open Settings and check for an update",
+      record:"Record steps", run:"Run the agent", running:"Agent running…", lastStep:"Last step:", ready:"Ready to run",
+      logCopy:"Copy", logClear:"Clear", logEmpty:"log is empty", copied:"Copied",
+      remoteEmpty:"Tap Refresh to see the screen",
+      remoteHint:"Tap the screen to tap. Drag a finger to swipe. Hold for a long press.",
+      home:"Home", lock:"Lock", volup:"Volume +", voldown:"Volume −", type:"Type",
+      typePh:"Text to type into the focused field:", failed:"Failed",
+      scenNew:"New scenario", scenNamePh:"Name (e.g. Morning)", scenPlay:"Run",
+      scenHint:"Same format as tapd: tap X Y, drag x1 y1 x2 y2, wait ms, button home.",
+      scenListTitle:"Saved", scenEmpty:"No saved scenarios yet",
+      scenNeedName:"Give the scenario a name", scenNeedSteps:"At least one step is needed (tap / drag / type / button / wait)",
+      scenSaved:"Scenario saved: %s", scenDone:"scenario finished", scenFail:"scenario failed",
+      scenSteps:"%s steps", scenPlayed:"Replaying without AI…", recSaved:"Scenario saved: %s", recEmpty:"No recorded steps yet",
+      save:"Save", cancel:"Cancel", delete:"Delete", use:"Use", addDevice:"+ Add device",
+      setTitle:"Settings", setApi:"API key", keyLbl:"Gemini / OpenAI / OpenRouter / DeepSeek key",
+      keyPh:"AIza… / sk-…", keyEmpty:"no key saved", keySaved:"key saved", keyDeleted:"key deleted",
+      keyHint:"The key stays on this iPhone only. A local model needs no key.",
+      setLocal:"Local models", baseUrl:"Base URL (OpenAI-compatible)", localModel:"Model name",
+      localHint:"Ollama, LM Studio or any OpenAI-compatible server. Vision works when the model supports it.",
+      setMcp:"MCP server", test:"Check", start:"Start MCP", copy:"Copy", mcpTools:"Server tools",
+      mcpCmd:"Command for Minis:", mcpExt:"External MCP servers", addServer:"Add server",
+      namePh:"Name (e.g. notes)", urlPh:"https://mcp.example.com/mcp", tokenPh:"Bearer token (optional)",
+      mcpGuide:"How to connect", gStep1:"Start the server — or tap Check above:",
+      gStep2:"Local MCP clients on this iPhone (no tunnel):",
+      gStep3:"External clients (PC / cloud): expose the port over Tailscale or a tunnel and add a token.",
+      setAgent:"Agent", stepsLbl:"Steps per run", confirmLbl:"Confirm every step",
+      setDevices:"Devices", devicesHint:"This iPhone, an iPhone on Wi-Fi, or a remote tapd.", setAbout:"About",
+      targets:"Devices", myPhone:"My iPhone", thisPhone:"This iPhone", wifi:"Wi-Fi", remoteT:"Remote tapd",
+      tgtNamePh:"Name", tgtModeWifi:"Wi-Fi pairing (IP + .plist)", tgtModeRemote:"Remote tapd (URL + token)",
+      tgtIpPh:"Wi-Fi IP, e.g. 192.168.68.57", tgtPairPh:"Path to the pairing .plist", tgtUrlPh:"http://host:8787/mcp",
+      tgtTokenPh:"Bearer token", tgtSaved:"Device saved", tgtNeed:"Fill the IP (Wi-Fi) or URL + token",
+      noKey:"Enter the API key first", needGoal:"Write the goal first",
+      modelLocal:"Ollama / Custom URL", modelHintLocal:"Local model: no key needed.",
+      modelHintDeep:"The DeepSeek API cannot see the screen yet, so the agent acts blind. Prefer Gemini, Claude or GPT.",
+      modelHintClaude:"Claude runs through OpenRouter: the key must start with sk-or-.",
+      runStarted:"Agent started", runFailed:"Could not start", agentDone:"agent finished",
+      stopped:"Agent stopped", stoppedNone:"Nothing is running",
+      mcpUp:"Local MCP is up", mcpOff:"local MCP is not answering", mcpStarting:"local MCP is not listening — starting it in the bot",
+      apiSaved:"API settings saved", cfgSaved:"Saved", manualTap:"manual tap", manualSwipe:"manual swipe",
+      homeTap:"manual button home", typeTap:"manual type", shotFail:"Screenshot failed", noLink:"No link to tapd",
+      stepN:"Step %s / %s", controlOn:"Manual control", recordOn:"Step recording on", recordOff:"Step recording off",
+      savedToScen:"Saved to Scenarios", devicesTitle:"Devices"
+    },
+    de:{
+      title:"SIDEBOT AGENT", tabAgent:"KI-Agent", tabRemote:"Fernbedienung", tabScen:"Szenarien",
+      online:"Online", offline:"Offline", pillLocal:"iPhone", shotEmpty:"Aktualisieren antippen, um den iPhone-Bildschirm zu sehen",
+      refresh:"Aktualisieren", stop:"Stopp", goalLabel:"Ziel des Agenten",
+      goalPh:"Was soll auf dem iPhone passieren? Zum Beispiel: Einstellungen öffnen und nach Updates suchen",
+      record:"Schritte aufzeichnen", run:"Agenten starten", running:"Agent läuft…", lastStep:"Letzter Schritt:", ready:"Bereit zum Start",
+      logCopy:"Kopieren", logClear:"Leeren", logEmpty:"Log ist leer", copied:"Kopiert",
+      remoteEmpty:"Aktualisieren antippen, um den Bildschirm zu sehen",
+      remoteHint:"Bildschirm antippen zum Tippen. Finger ziehen = Wischen. Halten = langer Druck.",
+      home:"Home", lock:"Sperren", volup:"Lauter", voldown:"Leiser", type:"Text",
+      typePh:"Text für das aktive Feld:", failed:"Fehlgeschlagen",
+      scenNew:"Neues Szenario", scenNamePh:"Name (z. B. Morgen)", scenPlay:"Starten",
+      scenHint:"Format wie bei tapd: tap X Y, drag x1 y1 x2 y2, wait ms, button home.",
+      scenListTitle:"Gespeichert", scenEmpty:"Noch keine Szenarien gespeichert",
+      scenNeedName:"Gib dem Szenario einen Namen", scenNeedSteps:"Mindestens ein Schritt nötig (tap / drag / type / button / wait)",
+      scenSaved:"Szenario gespeichert: %s", scenDone:"Szenario ausgeführt", scenFail:"Szenario fehlgeschlagen",
+      scenSteps:"%s Schritte", scenPlayed:"Wiedergabe ohne KI…", recSaved:"Szenario gespeichert: %s", recEmpty:"Noch keine aufgezeichneten Schritte",
+      save:"Speichern", cancel:"Abbrechen", delete:"Löschen", use:"Wählen", addDevice:"+ Gerät hinzufügen",
+      setTitle:"Einstellungen", setApi:"API-Schlüssel", keyLbl:"Schlüssel für Gemini / OpenAI / OpenRouter / DeepSeek",
+      keyPh:"AIza… / sk-…", keyEmpty:"kein Schlüssel gespeichert", keySaved:"Schlüssel gespeichert", keyDeleted:"Schlüssel gelöscht",
+      keyHint:"Der Schlüssel bleibt nur auf diesem iPhone. Ein lokales Modell braucht keinen.",
+      setLocal:"Lokale Modelle", baseUrl:"Base-URL (OpenAI-kompatibel)", localModel:"Modellname",
+      localHint:"Ollama, LM Studio oder ein beliebiger OpenAI-kompatibler Server. Vision funktioniert, wenn das Modell es kann.",
+      setMcp:"MCP-Server", test:"Prüfen", start:"MCP starten", copy:"Kopieren", mcpTools:"Server-Tools",
+      mcpCmd:"Befehl für Minis:", mcpExt:"Externe MCP-Server", addServer:"Server hinzufügen",
+      namePh:"Name (z. B. notes)", urlPh:"https://mcp.example.com/mcp", tokenPh:"Bearer-Token (optional)",
+      mcpGuide:"Verbindungsanleitung", gStep1:"Server starten — oder oben auf Prüfen tippen:",
+      gStep2:"Lokale MCP-Clients auf diesem iPhone (ohne Tunnel):",
+      gStep3:"Externe Clients (PC / Cloud): Port über Tailscale oder Tunnel öffnen und ein Token setzen.",
+      setAgent:"Agent", stepsLbl:"Schritte pro Lauf", confirmLbl:"Jeden Schritt bestätigen",
+      setDevices:"Geräte", devicesHint:"Dieses iPhone, ein iPhone im WLAN oder ein entferntes tapd.", setAbout:"Über diese Seite",
+      targets:"Geräte", myPhone:"Mein iPhone", thisPhone:"Dieses iPhone", wifi:"WLAN", remoteT:"Entferntes tapd",
+      tgtNamePh:"Name", tgtModeWifi:"WLAN-Pairing (IP + .plist)", tgtModeRemote:"Entferntes tapd (URL + Token)",
+      tgtIpPh:"WLAN-IP, z. B. 192.168.68.57", tgtPairPh:"Pfad zur Pairing-.plist", tgtUrlPh:"http://host:8787/mcp",
+      tgtTokenPh:"Bearer-Token", tgtSaved:"Gerät gespeichert", tgtNeed:"IP (WLAN) oder URL + Token ausfüllen",
+      noKey:"Zuerst den API-Schlüssel eintragen", needGoal:"Zuerst das Ziel schreiben",
+      modelLocal:"Ollama / Custom URL", modelHintLocal:"Lokales Modell: kein Schlüssel nötig.",
+      modelHintDeep:"Die DeepSeek-API sieht den Bildschirm noch nicht — der Agent handelt blind. Besser Gemini, Claude oder GPT.",
+      modelHintClaude:"Claude läuft über OpenRouter: der Schlüssel beginnt mit sk-or-.",
+      runStarted:"Agent gestartet", runFailed:"Start fehlgeschlagen", agentDone:"Agent beendet",
+      stopped:"Agent gestoppt", stoppedNone:"Es läuft nichts",
+      mcpUp:"Lokaler MCP läuft", mcpOff:"lokaler MCP antwortet nicht", mcpStarting:"lokaler MCP hört nicht zu — starte ihn im Bot",
+      apiSaved:"API-Einstellungen gespeichert", cfgSaved:"Gespeichert", manualTap:"manueller Tap", manualSwipe:"manueller Wisch",
+      homeTap:"manuell button home", typeTap:"manuell type", shotFail:"Screenshot fehlgeschlagen", noLink:"Keine Verbindung zu tapd",
+      stepN:"Schritt %s / %s", controlOn:"Manuelle Steuerung", recordOn:"Aufzeichnung an", recordOff:"Aufzeichnung aus",
+      savedToScen:"In Szenarien gespeichert", devicesTitle:"Geräte"
+    }
+  };
+  var LANG = (function(){
+    var q = '';
+    try{ q = (new URLSearchParams(location.search).get('lang') || '').slice(0,2).toLowerCase(); }catch(e){}
+    if(TXT[q]) return q;
+    try{
+      var ls = (localStorage.getItem('sidebot_lang') || '').slice(0,2).toLowerCase();
+      if(TXT[ls]) return ls;
+    }catch(e){}
+    var n = (navigator.language || 'uk').slice(0,2).toLowerCase();
+    return TXT[n] ? n : 'uk';
+  })();
+  function t(key){
+    var d = TXT[LANG] || TXT.uk;
+    var v = (d[key] != null) ? d[key] : (TXT.uk[key] != null ? TXT.uk[key] : key);
+    for(var i=1;i<arguments.length;i++){ v = String(v).replace('%s', arguments[i]); }
+    return v;
+  }
+  function applyI18n(){
+    document.documentElement.lang = LANG;
+    document.title = t('tabAgent') + ' · SideBot';
+    var nt = document.querySelectorAll('[data-i18n]');
+    for(var i=0;i<nt.length;i++){ nt[i].textContent = t(nt[i].getAttribute('data-i18n')); }
+    var ph = document.querySelectorAll('[data-i18n-ph]');
+    for(var j=0;j<ph.length;j++){ ph[j].setAttribute('placeholder', t(ph[j].getAttribute('data-i18n-ph'))); }
+    $('pageTitle').textContent = t('title');
+    $('statusState').textContent = '· —';
+    paintStatus();
+    paintModel();
+    paintModelHint();
+  }
+
+  /* ------------------------------ helpers ------------------------------ */
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function toast(msg, bad){
+    var el = $('toast');
+    el.textContent = String(msg || '');
+    el.className = 'toast on' + (bad ? ' err' : '');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function(){ el.className = 'toast' + (bad ? ' err' : ''); }, 2400);
+  }
+
+  var API_TOKEN = (function(){
+    try{ return new URLSearchParams(location.search).get('t') || window.__LOCAL_TOKEN__ || ''; }
+    catch(e){ return window.__LOCAL_TOKEN__ || ''; }
+  })();
+  function api0(action, extra, timeoutMs){
+    var body = {token: API_TOKEN, action: action};
+    if(extra){ for(var k in extra){ body[k] = extra[k]; } }
+    return new Promise(function(resolve, reject){
+      var to = setTimeout(function(){ reject(new Error('timeout')); }, timeoutMs || 60000);
+      fetch('/miniapp-api', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)})
+        .then(function(r){ clearTimeout(to); if(!r.ok){ reject(new Error('http ' + r.status)); return; } r.json().then(resolve, reject); },
+              function(e){ clearTimeout(to); reject(e); });
+    });
+  }
+  /* every tapd call carries the device picked in the header */
+  function api(action, extra, timeoutMs){
+    if(action === 'tool_tapd' || action === 'tool_tapd_ai'){
+      var e = {};
+      if(extra){ for(var k in extra){ e[k] = extra[k]; } }
+      if(!e.target){ e.target = tgtActiveId(); }
+      return api0(action, e, timeoutMs);
+    }
+    return api0(action, extra, timeoutMs);
+  }
+
+  var LS = {
+    get:function(k, def){ try{ var v = localStorage.getItem('sb_agent_'+k); return v === null ? def : JSON.parse(v); }catch(e){ return def; } },
+    set:function(k, v){ try{ localStorage.setItem('sb_agent_'+k, JSON.stringify(v)); }catch(e){} }
+  };
+
+  /* ------------------------------ log ------------------------------ */
+  var LOG = [];
+  function log(msg, kind){
+    var prev = LOG.length ? LOG[LOG.length - 1] : null;
+    if(prev && prev.m === String(msg) && prev.k === (kind || '')) return;
+    var d = new Date();
+    var hh = ('0'+d.getHours()).slice(-2), mm = ('0'+d.getMinutes()).slice(-2), ss = ('0'+d.getSeconds()).slice(-2);
+    LOG.push({t:hh+':'+mm+':'+ss, m:String(msg), k:kind||''});
+    if(LOG.length > 400){ LOG.shift(); }
+    renderLog();
+    var last = $('lastStepText');
+    if(last){
+      var line = String(msg).split('\n').filter(function(x){ return x.trim(); }).pop() || '';
+      last.textContent = line.slice(0, 120);
+      last.style.color = (kind === 'err') ? '#ffc2c2' : (kind === 'ok' ? '#9ff0cf' : '');
+    }
+  }
+  function renderLog(){
+    var box = $('logBox');
+    if(!box) return;
+    if(!LOG.length){ box.innerHTML = '<span class="t">' + esc(t('logEmpty')) + '</span>'; return; }
+    var atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+    box.innerHTML = LOG.map(function(l){
+      return '<span class="t">' + l.t + '</span> <span class="' + esc(l.k) + '">' + esc(l.m) + '</span>';
+    }).join('\n');
+    if(atBottom){ box.scrollTop = box.scrollHeight; }
+  }
+  function showAgentText(text){
+    var lines = String(text || '').split('\n');
+    for(var i=0;i<lines.length;i++){
+      if(!lines[i].trim()) continue;
+      var kind = lines[i].indexOf('\u274c') === 0 ? 'err' : (lines[i].indexOf('\u2705') === 0 ? 'ok' : '');
+      var clean = lines[i].replace(/^[\u274c\u2705]\s*/, '');
+      log(clean, kind);
+    }
+  }
+
+  /* ------------------------------ tabs ------------------------------ */
+  var TAB = 'agent';
+  function setTab(name){
+    TAB = name;
+    ['agent','remote','scen'].forEach(function(n){
+      var v = $('v-' + n); if(v) v.className = 'view' + (n === name ? ' on' : '');
+    });
+    var btns = document.querySelectorAll('.seg button');
+    for(var i=0;i<btns.length;i++){ btns[i].className = (btns[i].getAttribute('data-tab') === name) ? 'on' : ''; }
+    try{ window.scrollTo(0, 0); }catch(e){}
+    if(name === 'remote'){ refreshShot(true); }
+    if(name === 'scen'){ renderScen(); }
+    if(name === 'agent'){ refreshShot(false); }
+  }
+  document.querySelectorAll('.seg button').forEach(function(b){
+    b.addEventListener('click', function(){ setTab(b.getAttribute('data-tab')); });
+  });
+
+  /* ------------------------------ device targets ------------------------------ */
+  var TGT_KEY = 'sb_agent_targets63';
+  function tgtLoad(){
+    try{
+      var v = JSON.parse(localStorage.getItem(TGT_KEY) || 'null');
+      if(v && Array.isArray(v.items)) return v;
+    }catch(e){}
+    return {items: [], active: 'local'};
+  }
+  var TGT = tgtLoad();
+  function tgtItem(id){
+    if(id === 'local'){ return {id:'local', name:t('myPhone'), mode:'local'}; }
+    return (TGT.items || []).filter(function(x){ return x.id === id; })[0] || null;
+  }
+  function tgtActiveId(){
+    if(TGT.active === 'local') return 'local';
+    return tgtItem(TGT.active) ? TGT.active : 'local';
+  }
+  function tgtActive(){ return tgtItem(tgtActiveId()); }
+  function tgtPersist(){
+    try{ localStorage.setItem(TGT_KEY, JSON.stringify({items: TGT.items || [], active: TGT.active || 'local'})); }catch(e){}
+  }
+  function tgtLabel(x){
+    if(!x) return '';
+    if(x.mode === 'local') return x.name;
+    if(x.mode === 'wifi') return x.name + ' · ' + (x.ip || '?');
+    return x.name + ' · ' + t('remoteT');
+  }
+  function tgtAll(){
+    return [{id:'local', name:t('myPhone'), mode:'local'}].concat(TGT.items || []);
+  }
+
+  /* status pill = the device it talks to */
+  var lastOk = null;
+  function paintStatus(){
+    var pill = $('statusPill'), t0 = tgtActive();
+    var name = t0 ? (t0.mode === 'local' ? t('pillLocal') : t0.name) : t('pillLocal');
+    $('statusName').textContent = name;
+    var state = (lastOk === null) ? '· —' : '· ' + (lastOk ? t('online') : t('offline'));
+    $('statusState').textContent = state;
+    pill.className = 'statusPill' + (lastOk === null ? '' : (lastOk ? ' on' : ' off'));
+    pill.title = tgtLabel(t0);
+  }
+
+  function renderTgtList(hostId){
+    var box = $(hostId);
+    if(!box) return;
+    var act = tgtActiveId();
+    box.innerHTML = tgtAll().map(function(x){
+      return '<div class="tgtRow"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'
+        + esc(tgtLabel(x)) + ' <span style="color:var(--dim);font-size:11px">'
+        + esc(x.mode === 'local' ? 'local' : (x.mode === 'wifi' ? t('wifi') : t('remoteT'))) + '</span>'
+        + (x.id === act ? ' <span style="color:#7cc4ff;font-size:11px">●</span>' : '')
+        + '</span><span style="display:flex;gap:6px;flex-shrink:0">'
+        + '<button class="btn ghost sm" data-tuse="' + esc(x.id) + '">' + esc(t('use')) + '</button>'
+        + (x.id === 'local' ? '' : '<button class="btn ghost sm" data-tdel="' + esc(x.id) + '" style="color:#fca5a5">' + esc(t('delete')) + '</button>')
+        + '</span></div>';
+    }).join('');
+    box.querySelectorAll('[data-tuse]').forEach(function(b){
+      b.addEventListener('click', function(){
+        TGT.active = b.getAttribute('data-tuse'); tgtPersist();
+        lastOk = null; paintStatus(); renderTgtList('tgtList'); renderTgtList('tgtList2');
+        toast(tgtLabel(tgtActive()));
+        refreshShot(true);
+      });
+    });
+    box.querySelectorAll('[data-tdel]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var id = b.getAttribute('data-tdel');
+        TGT.items = (TGT.items || []).filter(function(x){ return x.id !== id; });
+        if(TGT.active === id){ TGT.active = 'local'; lastOk = null; }
+        tgtPersist(); paintStatus(); renderTgtList('tgtList'); renderTgtList('tgtList2');
+      });
+    });
+  }
+  function openTgtSheet(){
+    $('tgtSheet').classList.add('on');
+    renderTgtList('tgtList');
+    $('tgtForm').className = 'tgtForm';
+  }
+  $('tgtClose').addEventListener('click', function(){ $('tgtSheet').classList.remove('on'); });
+  $('tgtFAdd').addEventListener('click', function(){
+    var f = $('tgtForm');
+    f.className = 'tgtForm' + (f.className.indexOf('on') === -1 ? ' on' : '');
+  });
+  $('tgtFCancel').addEventListener('click', function(){ $('tgtForm').className = 'tgtForm'; });
+  $('tgtFSave').addEventListener('click', function(){
+    var name = ($('tgtFName').value || '').trim() || t('myPhone');
+    var mode = $('tgtFMode').value === 'remote' ? 'remote' : 'wifi';
+    var ip = ($('tgtFIp').value || '').trim();
+    var pf = ($('tgtFPair').value || '').trim();
+    var url = ($('tgtFUrl').value || '').trim();
+    var tok = ($('tgtFToken').value || '').trim();
+    if(mode === 'wifi' && !ip){ toast(t('tgtNeed'), true); return; }
+    if(mode === 'remote' && !/^https?:\/\//i.test(url)){ toast(t('tgtNeed'), true); return; }
+    var rec = {id: 't' + Date.now().toString(36), name: name, mode: mode, ip: ip, pairing: pf, url: url, token: tok};
+    TGT.items = (TGT.items || []).concat([rec]);
+    TGT.active = rec.id; lastOk = null;
+    tgtPersist(); paintStatus(); renderTgtList('tgtList'); renderTgtList('tgtList2');
+    $('tgtForm').className = 'tgtForm';
+    $('tgtSheet').classList.remove('on');
+    toast(t('tgtSaved'));
+    api0('tapd_target_save', {id: rec.id, name: name, mode: mode, ip: ip, pairing: pf, url: url, token: tok}, 20000)
+      .catch(function(){});
+  });
+
+  /* ------------------------------ preview + manual control ------------------------------ */
+  var live = true, shotBusy = false, lastShotAt = 0, agentRunning = false, pollTimer = null;
+
+  function setShot(img, frame, empty, url){
+    img.onload = function(){
+      img.className = 'on';
+      frame.classList.add('has');
+      empty.style.display = 'none';
+    };
+    img.onerror = function(){ img.className = ''; };
+    img.src = url;
+  }
+
+  function refreshShot(force){
+    if(shotBusy) return;
+    if(!live && !force) return;
+    var now = Date.now();
+    if(!force && now - lastShotAt < 2200) return;
+    shotBusy = true;
+    api('tool_tapd', {sub:'shot'}, 120000).then(function(r){
+      shotBusy = false;
+      if(r && r.ok && r.image){
+        lastShotAt = Date.now();
+        lastOk = true; paintStatus();
+        var u = String(r.image) + (String(r.image).indexOf('?') === -1 ? '?' : '&') + '_=' + Date.now();
+        setShot($('screenImg'), $('screenBox'), $('shotEmpty'), u);
+        if($('rpImg')) setShot($('rpImg'), $('rpScreen'), $('rpEmpty'), u);
+      } else {
+        lastOk = false; paintStatus();
+        if(force){ toast((r && r.text) || t('shotFail'), true); log((r && r.text) || t('shotFail'), 'err'); }
+      }
+    }).catch(function(e){
+      shotBusy = false;
+      lastOk = false; paintStatus();
+      if(force){ toast(t('noLink'), true); log('shot: ' + (e && e.message || e), 'err'); }
+    });
+  }
+
+  function placePin(x, y){
+    var pin = $('lastPin');
+    if(pin){ pin.style.left = x + '%'; pin.style.top = y + '%'; pin.className = 'pin on'; }
+  }
+  function placeRpPin(x, y){
+    var pin = $('rpPin');
+    if(pin){ pin.style.left = x + '%'; pin.style.top = y + '%'; pin.className = 'pin on'; }
+  }
+
+  var REC = [];
+  function recAdd(kind, obj){
+    if(!$('recSw').checked) return;
+    var it = {kind:kind};
+    for(var k in (obj||{})){ it[k] = obj[k]; }
+    REC.push(it);
+    if(REC.length > 200){ REC.shift(); }
+  }
+
+  function manualTap(x, y){
+    log(t('manualTap') + ' ' + x.toFixed(1) + '%, ' + y.toFixed(1) + '%');
+    recAdd('tap', {x:+x.toFixed(1), y:+y.toFixed(1)});
+    placePin(x, y);
+    api('tool_tapd', {sub:'tap', x:x, y:y}, 60000).then(function(r){
+      lastOk = !!(r && r.ok); paintStatus();
+      if(!(r && r.ok)){ toast((r && r.text) || t('failed'), true); }
+      setTimeout(function(){ refreshShot(true); }, 450);
+    }).catch(function(e){ toast(String(e && e.message || e), true); });
+  }
+  function manualSwipe(x1, y1, x2, y2){
+    log(t('manualSwipe') + ' ' + x1.toFixed(0) + ',' + y1.toFixed(0) + ' → ' + x2.toFixed(0) + ',' + y2.toFixed(0));
+    recAdd('drag', {x1:+x1.toFixed(1), y1:+y1.toFixed(1), x2:+x2.toFixed(1), y2:+y2.toFixed(1)});
+    api('tool_tapd', {sub:'drag', x1:x1, y1:y1, x2:x2, y2:y2, ms:420}, 60000).then(function(r){
+      if(!(r && r.ok)){ toast((r && r.text) || t('failed'), true); }
+      setTimeout(function(){ refreshShot(true); }, 450);
+    }).catch(function(e){ toast(String(e && e.message || e), true); });
+  }
+
+  function wireScreen(boxId, imgId, onTap){
+    var box = $(boxId);
+    if(!box) return;
+    var down = null, moved = false, downAt = 0;
+    function pct(ev){
+      var img = $(imgId);
+      var r = (img && img.naturalWidth ? img.getBoundingClientRect() : box.getBoundingClientRect());
+      var cx = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+      var cy = Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height));
+      return {x: +(cx * 100).toFixed(1), y: +(cy * 100).toFixed(1), px: ev.clientX, py: ev.clientY};
+    }
+    box.addEventListener('pointerdown', function(ev){
+      if(!$(imgId) || !$(imgId).naturalWidth) return;
+      ev.preventDefault();
+      down = pct(ev); moved = false; downAt = Date.now();
+    });
+    box.addEventListener('pointermove', function(ev){
+      if(!down) return;
+      if(Math.abs(ev.clientX - down.px) > 14 || Math.abs(ev.clientY - down.py) > 14){ moved = true; }
+    });
+    box.addEventListener('pointerup', function(ev){
+      if(!down) return;
+      var up = pct(ev), start = down; down = null;
+      if(moved){ manualSwipe(start.x, start.y, up.x, up.y); return; }
+      if(Date.now() - downAt > 650){
+        api('tool_tapd', {sub:'drag', x1:start.x, y1:start.y, x2:start.x, y2:start.y, ms:900}, 60000)
+          .then(function(){ setTimeout(function(){ refreshShot(true); }, 450); }).catch(function(){});
+        return;
+      }
+      if(onTap) onTap(up); else manualTap(up.x, up.y);
+    });
+    box.addEventListener('pointercancel', function(){ down = null; });
+  }
+  wireScreen('screenBox', 'screenImg', null);
+  wireScreen('rpScreen', 'rpImg', function(up){ placeRpPin(up.x, up.y); manualTap(up.x, up.y); });
+
+  $('refreshBtn').addEventListener('click', function(){ refreshShot(true); });
+  $('stopBtn').addEventListener('click', function(){ stopAgent(true); });
+
+  /* ------------------------------ models ------------------------------ */
+  var MODELS = [
+    {id:'gemini-2.5-flash', name:'Gemini 2.5 Flash', url:'', hint:'', sub:'Google'},
+    {id:'anthropic/claude-sonnet-4.5', name:'Claude Sonnet 4.5', url:'https://openrouter.ai/api/v1', hint:'claude', sub:'OpenRouter'},
+    {id:'gpt-4.1-mini', name:'GPT-4.1 mini', url:'', hint:'', sub:'OpenAI'},
+    {id:'deepseek-chat', name:'DeepSeek', url:'https://api.deepseek.com/v1', hint:'deep', sub:'DeepSeek'},
+    {id:'local', name:t('modelLocal'), url:'', hint:'local', sub:'Ollama'}
+  ];
+  var MODEL = LS.get('model2', 'gemini-2.5-flash');
+  function modelOf(id){
+    for(var i=0;i<MODELS.length;i++){ if(MODELS[i].id === id) return MODELS[i]; }
+    return MODELS[0];
+  }
+  function paintModel(){
+    var m = modelOf(MODEL);
+    $('modelName').textContent = (m.id === 'local') ? t('modelLocal') : m.name;
+    var menu = $('modelMenu');
+    menu.innerHTML = MODELS.map(function(x){
+      return '<button data-model="' + esc(x.id) + '" class="' + (x.id === MODEL ? 'on' : '') + '">'
+        + '<svg class="ic" viewBox="0 0 24 24" style="width:15px;height:15px"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>'
+        + '<span>' + esc(x.id === 'local' ? t('modelLocal') : x.name) + '</span>'
+        + '<span class="sub">' + esc(x.id === 'local' ? 'Ollama' : x.sub) + '</span></button>';
+    }).join('');
+    menu.querySelectorAll('[data-model]').forEach(function(b){
+      b.addEventListener('click', function(){
+        MODEL = b.getAttribute('data-model');
+        LS.set('model2', MODEL);
+        menu.className = 'menu';
+        paintModel(); paintModelHint();
+        if(MODEL === 'local'){ saveCfg(true); }
+      });
+    });
+  }
+  function paintModelHint(){
+    var m = modelOf(MODEL), h = $('modelHint');
+    if(m.hint === 'local'){ h.textContent = t('modelHintLocal'); h.className = 'hint on'; }
+    else if(m.hint === 'deep'){ h.textContent = t('modelHintDeep'); h.className = 'hint on warn'; }
+    else if(m.hint === 'claude'){ h.textContent = t('modelHintClaude'); h.className = 'hint on'; }
+    else { h.textContent = ''; h.className = 'hint hidden'; }
+  }
+  $('modelBtn').addEventListener('click', function(ev){
+    ev.stopPropagation();
+    var menu = $('modelMenu');
+    menu.className = 'menu' + (menu.className.indexOf('on') === -1 ? ' on' : '');
+  });
+  document.addEventListener('click', function(ev){
+    var menu = $('modelMenu');
+    if(menu && menu.className.indexOf('on') !== -1 && !$('modelBtn').contains(ev.target)){
+      menu.className = 'menu';
+    }
+  });
+
+  /* ------------------------------ agent run ------------------------------ */
+  var confirmStepMode = false;
+  var lastAgentText = '';
+  function parseProgress(text){
+    var m = String(text || '').match(/Крок\s+(\d+)/g);
+    if(m && m.length){ log(m[m.length-1], ''); }
+  }
+  function parseLastTap(text){
+    var re = /Tap \(([\d.]+)%,\s*([\d.]+)%\)/g, m, last = null;
+    while((m = re.exec(String(text || '')))) { last = {x:parseFloat(m[1]), y:parseFloat(m[2])}; }
+    return last;
+  }
+  function pollStatus(){
+    if(!agentRunning) return;
+    api('tool_tapd_ai', {sub:'status'}, 15000).then(function(s){
+      if(s && s.text && s.text !== lastAgentText){
+        lastAgentText = s.text;
+        showAgentText(s.text);
+        parseProgress(s.text);
+        var tap = parseLastTap(s.text);
+        if(tap){ placePin(tap.x, tap.y); }
+      }
+      if(s && s.running === false){
+        stopPolling(); agentRunning = false; $('runBtn').disabled = false;
+        log(t('agentDone'), 'ok');
+      }
+      refreshShot(false);
+    }).catch(function(){});
+  }
+  function startPolling(){ stopPolling(); pollTimer = setInterval(pollStatus, 2500); }
+  function stopPolling(){ if(pollTimer){ clearInterval(pollTimer); pollTimer = null; } }
+
+  function cfg(){
+    return api('tool_tapd_ai', {sub:'get_cfg'}, 15000);
+  }
+
+  function runAgent(){
+    var goal = ($('goalInp').value || '').trim();
+    if(!goal){ toast(t('needGoal'), true); $('goalInp').focus(); return; }
+    var m = modelOf(MODEL);
+    var isLocal = (m.id === 'local');
+    var key = ($('keyInp').value || '').trim();
+    var localModel = ($('localModelInp').value || '').trim() || 'qwen2.5-vl';
+    var baseUrl = ($('baseUrlInp').value || '').trim() || 'http://127.0.0.1:11434/v1';
+    var model = isLocal ? localModel : m.id;
+    var url = isLocal ? baseUrl : m.url;
+    if(!isLocal && !key && !KEY_SAVED){
+      toast(t('noKey'), true);
+      openSettings(); setTimeout(function(){ try{ $('keyInp').focus(); }catch(e){} }, 320);
+      return;
+    }
+    var steps = parseInt(($('stepsInp').value || '20'), 10); if(isNaN(steps) || steps < 1){ steps = 20; }
+    LS.set('goal', goal); LS.set('steps', steps);
+    REC = [];
+    if($('recSw').checked){ api('tool_tapd_ai', {sub:'rec_clear'}, 10000).catch(function(){}); }
+    var servers = MCP.list().map(function(x){ return {url:x.url, token:x.token, name:x.name}; });
+    if(isLocal){ saveCfg(true); }
+    if(confirmStepMode){ runStepwise(goal, key, model, steps, servers, url); return; }
+    log(t('runStarted') + ': ' + goal.slice(0, 90), 'ok');
+    if(servers.length){ log('MCP: ' + servers.map(function(s){ return s.name || s.url; }).join(', '), 'mcp'); }
+    agentRunning = true;
+    $('runBtn').disabled = true;
+    api('tool_tapd_ai', {sub:'run', goal:goal, api_key:key, model:model, steps:steps,
+      api_url:url, record:!!$('recSw').checked, mcp_servers:servers}, 25000).then(function(r){
+      log((r && r.text) || t('runStarted'), 'ok');
+      if(!(r && r.ok)){ agentRunning = false; $('runBtn').disabled = false; toast((r && r.text) || t('runFailed'), true); return; }
+      startPolling();
+      refreshShot(true);
+    }).catch(function(e){
+      agentRunning = false; $('runBtn').disabled = false;
+      log('run: ' + (e && e.message || e), 'err');
+      toast(t('runFailed'), true);
+    });
+  }
+
+  function runStepwise(goal, key, model, steps, servers, url){
+    var total = steps > 0 ? steps : 20, n = 0;
+    agentRunning = true;
+    $('runBtn').disabled = true;
+    log('step-by-step: ' + total, 'ok');
+    function stepOnce(){
+      if(!agentRunning){ $('runBtn').disabled = false; return; }
+      if(n >= total){ agentRunning = false; $('runBtn').disabled = false; log(t('agentDone'), 'ok'); return; }
+      var go = window.confirm(t('stepN', n + 1, total));
+      if(!go){ agentRunning = false; $('runBtn').disabled = false; log(t('stopped')); return; }
+      n++;
+      api('tool_tapd_ai', {sub:'step', goal:goal, api_key:key, model:model,
+        api_url:url, record:!!$('recSw').checked, mcp_servers:servers}, 120000)
+        .then(function(r){
+          var txt = (r && r.text) || '';
+          showAgentText(txt);
+          var tap = parseLastTap(txt);
+          if(tap){ placePin(tap.x, tap.y); }
+          refreshShot(true);
+          if(txt.indexOf('\u2705 AI') === 0){ agentRunning = false; $('runBtn').disabled = false; return; }
+          stepOnce();
+        })
+        .catch(function(e){ log('step: ' + (e && e.message || e), 'err'); agentRunning = false; $('runBtn').disabled = false; });
+    }
+    stepOnce();
+  }
+
+  function stopAgent(mark){
+    api('tool_tapd_ai', {sub:'stop'}, 15000).then(function(r){
+      agentRunning = false;
+      stopPolling();
+      $('runBtn').disabled = false;
+      log((r && r.text) || t('stopped'), 'err');
+      if(mark) toast(t('stopped'));
+      if(scenRunning){ api('tool_tapd', {sub:'stop'}, 15000).catch(function(){}); scenRunning = false; }
+    }).catch(function(){
+      agentRunning = false; stopPolling(); $('runBtn').disabled = false;
+    });
+  }
+  $('runBtn').addEventListener('click', runAgent);
+
+  /* ------------------------------ settings ------------------------------ */
+  var KEY_SAVED = false;
+  function openSettings(){
+    $('setSheet').classList.add('on');
+    renderTools(); renderMcp(); renderTgtList('tgtList2');
+  }
+  $('setBtn').addEventListener('click', openSettings);
+  $('setClose').addEventListener('click', function(){ $('setSheet').classList.remove('on'); });
+  $('openTgtBtn').addEventListener('click', openTgtSheet);
+
+  function paintKeyState(hasKey, isLocal){
+    var st = $('keyState');
+    if(isLocal && !hasKey){ st.textContent = t('modelHintLocal'); st.className = 'state'; return; }
+    if(hasKey){ st.textContent = t('keySaved'); st.className = 'state ok'; }
+    else { st.textContent = t('keyEmpty'); st.className = 'state warn'; }
+  }
+
+  function loadCfg(){
+    cfg().then(function(r){
+      if(r && r.ok){
+        KEY_SAVED = !!r.has_key;
+        if(r.api_url && !($('baseUrlInp').value || '').trim()){ $('baseUrlInp').value = r.api_url; }
+        if(r.model && !LS.get('model2', null)){
+          for(var i=0;i<MODELS.length;i++){ if(MODELS[i].id === r.model){ MODEL = r.model; break; } }
+        }
+        if(r.local && !LS.get('model2', null)){ MODEL = 'local'; }
+        $('recSw').checked = !!r.record;
+        paintModel(); paintModelHint();
+        paintKeyState(KEY_SAVED, r.local);
+      }
+    }).catch(function(){});
+  }
+  function saveCfg(silent){
+    var m = modelOf(MODEL);
+    var isLocal = (m.id === 'local');
+    var k = ($('keyInp').value || '').trim();
+    var model = isLocal ? (($('localModelInp').value || '').trim() || 'qwen2.5-vl') : m.id;
+    var base = isLocal ? (($('baseUrlInp').value || '').trim() || 'http://127.0.0.1:11434/v1') : '';
+    var body = {sub:'save_cfg', model:model, api_url:base, local:isLocal, record:!!$('recSw').checked};
+    if(k){ body.api_key = k; }
+    return api('tool_tapd_ai', body, 20000).then(function(r){
+      if(r && r.ok){
+        if(k){ KEY_SAVED = true; $('keyInp').value = ''; }
+        paintKeyState(KEY_SAVED, isLocal);
+        if(!silent){ toast(t('cfgSaved')); log(t('apiSaved'), 'ok'); }
+        return r;
+      }
+      if(!silent){ toast((r && r.text) || t('failed'), true); }
+      return r;
+    });
+  }
+  $('saveKeyBtn').addEventListener('click', function(){ saveCfg(false); });
+  $('clearKeyBtn').addEventListener('click', function(){
+    api('tool_tapd_ai', {sub:'save_cfg', clear_key:true}, 15000).then(function(r){
+      if(r && r.ok){ KEY_SAVED = false; paintKeyState(false, false); toast(t('keyDeleted')); }
+    });
+  });
+  $('saveLocalBtn').addEventListener('click', function(){
+    LS.set('localModel', ($('localModelInp').value || '').trim() || 'qwen2.5-vl');
+    LS.set('baseUrl', ($('baseUrlInp').value || '').trim() || 'http://127.0.0.1:11434/v1');
+    if(MODEL === 'local'){ saveCfg(false); } else { toast(t('cfgSaved')); }
+  });
+  $('recSw').addEventListener('change', function(){
+    var on = !!this.checked;
+    log(on ? t('recordOn') : t('recordOff'), 'ok');
+    api('tool_tapd_ai', {sub:'save_cfg', record:on}, 15000).catch(function(){});
+  });
+  $('confirmSw').addEventListener('change', function(){ confirmStepMode = !!this.checked; });
+  $('stepsInp').addEventListener('change', function(){
+    var v = parseInt(this.value || '20', 10);
+    if(isNaN(v) || v < 1){ v = 20; this.value = 20; }
+    LS.set('steps', v);
+  });
+
+  /* ------------------------------ MCP ------------------------------ */
+  var TOOL_IDS = ['screenshot','tap','swipe','type_text','run_scenario','status'];
+  function allowedTools(){
+    var a = LS.get('allow', null);
+    if(!a || !a.length){ return TOOL_IDS.slice(); }
+    return a;
+  }
+  function renderTools(){
+    var host = $('toolList');
+    if(!host) return;
+    var allow = allowedTools();
+    host.innerHTML = '';
+    TOOL_IDS.forEach(function(id){
+      var on = allow.indexOf(id) !== -1;
+      var row = document.createElement('div');
+      row.className = 'toolRow';
+      row.innerHTML = '<span class="mono">' + id + '</span>';
+      var sw = document.createElement('input');
+      sw.type = 'checkbox'; sw.checked = on;
+      sw.addEventListener('change', function(){
+        var cur = allowedTools();
+        if(sw.checked){ if(cur.indexOf(id) === -1){ cur.push(id); } }
+        else { cur = cur.filter(function(x){ return x !== id; }); }
+        LS.set('allow', cur);
+        renderTools(); renderRunCmd();
+      });
+      var wrap = document.createElement('label');
+      wrap.className = 'switch';
+      wrap.style.gap = '0';
+      wrap.appendChild(sw);
+      var ii = document.createElement('i');
+      ii.style.width = '34px'; ii.style.height = '20px';
+      wrap.appendChild(ii);
+      row.appendChild(wrap);
+      host.appendChild(row);
+    });
+    renderRunCmd();
+  }
+  function renderRunCmd(){
+    var allow = allowedTools();
+    var cmd = 'tapd mcp --listen 127.0.0.1:8787';
+    if(allow.length && allow.length < TOOL_IDS.length){ cmd += ' --allow-tools ' + allow.join(','); }
+    var el = $('runCmd');
+    if(el) el.textContent = cmd;
+  }
+  function copyText(txt, msg){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){ toast(msg || t('copied')); },
+        function(){ toast(String(txt).slice(0, 60)); });
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); toast(msg || t('copied')); }catch(e){ toast(String(txt).slice(0,60)); }
+      document.body.removeChild(ta);
+    }
+  }
+  $('copyCmdBtn').addEventListener('click', function(){ copyText($('runCmd').textContent || '', t('copied')); });
+
+  var MCP = {
+    list:function(){ var v = LS.get('servers', []); return Array.isArray(v) ? v : []; },
+    save:function(arr){ LS.set('servers', arr); },
+    add:function(obj){ var a = MCP.list(); a.push(obj); MCP.save(a); renderMcp(); },
+    remove:function(i){ var a = MCP.list(); a.splice(i,1); MCP.save(a); renderMcp(); }
+  };
+  function renderMcp(){
+    var host = $('mcpList');
+    if(!host) return;
+    var list = MCP.list();
+    host.innerHTML = '';
+    if(!list.length){
+      host.innerHTML = '<div class="hint" style="margin:0 0 6px">' + esc(t('addServer')) + '</div>';
+    }
+    list.forEach(function(s, i){
+      var item = document.createElement('div');
+      item.className = 'mcpItem';
+      item.innerHTML =
+        '<div class="top"><span class="nm">' + esc(s.name || 'mcp') + '</span><span class="badge" id="mcpBadge' + i + '">—</span>' +
+        '<button class="miniBtn" data-act="test" data-i="' + i + '">' + esc(t('test')) + '</button>' +
+        '<button class="miniBtn" data-act="del" data-i="' + i + '">' + esc(t('delete')) + '</button></div>' +
+        '<div class="url">' + esc(s.url) + (s.token ? ' · Bearer' : '') + '</div>';
+      host.appendChild(item);
+    });
+    var btns = host.querySelectorAll('button[data-act]');
+    for(var b=0;b<btns.length;b++){
+      btns[b].addEventListener('click', function(){
+        var act = this.getAttribute('data-act');
+        var i = parseInt(this.getAttribute('data-i'), 10);
+        if(act === 'del'){ MCP.remove(i); log('MCP: ' + t('delete'), 'mcp'); }
+        if(act === 'test'){ testServer(i); }
+      });
+    }
+  }
+  function testServer(idx){
+    var s = MCP.list()[idx];
+    if(!s) return;
+    var badge = $('mcpBadge' + idx);
+    if(badge){ badge.className = 'badge'; badge.textContent = '…'; }
+    api('tool_tapd_ai', {sub:'mcp_test', servers:[{name:s.name, url:s.url, token:s.token}]}, 60000).then(function(r){
+      var res = (r && r.servers && r.servers[0]) || null;
+      if(res && res.ok){
+        if(badge){ badge.className = 'badge ok'; badge.textContent = res.tools + ' tools'; }
+        log('MCP ' + (res.name || s.name) + ': ' + res.tools + ' — ' + (res.names || []).join(', '), 'mcp');
+      } else {
+        if(badge){ badge.className = 'badge err'; badge.textContent = t('failed'); }
+        log('MCP ' + (s.name || s.url) + ': ' + ((res && res.error) || (r && r.text) || 'error'), 'err');
+      }
+    }).catch(function(e){
+      if(badge){ badge.className = 'badge err'; badge.textContent = t('failed'); }
+      log('MCP: ' + (e && e.message || e), 'err');
+    });
+  }
+
+  function mcpLocalCheck(url, retried){
+    $('localBadge').className = 'badge';
+    $('localBadge').textContent = '…';
+    api('tool_tapd_ai', {sub:'mcp_test', servers:[url]}, 60000).then(function(r){
+      var res = (r && r.servers && r.servers[0]) || null;
+      if(res && res.ok){
+        $('localBadge').className = 'badge ok';
+        $('localBadge').textContent = res.tools + ' tools';
+        log(t('mcpUp') + ': ' + res.tools + ' — ' + (res.names || []).join(', '), 'mcp');
+        return;
+      }
+      var isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(url);
+      if(isLocal && !retried){
+        log(t('mcpStarting'), 'mcp');
+        api('tool_tapd_ai', {sub:'mcp_start', url:url}, 45000).then(function(sr){
+          if(sr && sr.ok){ if(sr.text) log(sr.text, 'ok'); mcpLocalCheck(url, true); }
+          else {
+            $('localBadge').className = 'badge err'; $('localBadge').textContent = 'offline';
+            log(t('mcpOff') + ': ' + ((sr && sr.text) || ''), 'err');
+          }
+        }).catch(function(e){
+          $('localBadge').className = 'badge err'; $('localBadge').textContent = 'offline';
+          log(t('mcpOff') + ': ' + (e && e.message || e), 'err');
+        });
+        return;
+      }
+      $('localBadge').className = 'badge err';
+      $('localBadge').textContent = 'offline';
+      log(t('mcpOff') + ': ' + ((res && res.error) || ''), 'err');
+    }).catch(function(e){
+      $('localBadge').className = 'badge err'; $('localBadge').textContent = 'offline';
+      log(t('mcpOff') + ': ' + (e && e.message || e), 'err');
+    });
+  }
+  $('testLocalBtn').addEventListener('click', function(){
+    var url = ($('localEndpoint').value || '').trim();
+    if(!url) return;
+    mcpLocalCheck(url, false);
+  });
+  $('startLocalBtn').addEventListener('click', function(){
+    var url = ($('localEndpoint').value || '').trim() || 'http://127.0.0.1:8787/mcp';
+    $('localBadge').className = 'badge'; $('localBadge').textContent = '…';
+    api('tool_tapd_ai', {sub:'mcp_start', url:url}, 45000).then(function(r){
+      if(r && r.ok){ if(r.text) log(r.text, 'ok'); mcpLocalCheck(url, true); }
+      else {
+        $('localBadge').className = 'badge err'; $('localBadge').textContent = 'offline';
+        log(t('mcpOff') + ': ' + ((r && r.text) || ''), 'err');
+      }
+    }).catch(function(e){
+      $('localBadge').className = 'badge err'; $('localBadge').textContent = 'offline';
+      log(t('mcpOff') + ': ' + (e && e.message || e), 'err');
+    });
+  });
+  $('addMcpBtn').addEventListener('click', function(){ $('addForm').classList.toggle('on'); });
+  $('cancelMcpBtn').addEventListener('click', function(){ $('addForm').classList.remove('on'); });
+  $('saveMcpBtn').addEventListener('click', function(){
+    var name = ($('newMcpName').value || '').trim();
+    var url = ($('newMcpUrl').value || '').trim();
+    var token = ($('newMcpToken').value || '').trim();
+    if(!url){ toast(t('urlPh'), true); return; }
+    if(url.indexOf('|') !== -1){ var p = url.split('|'); url = p[0].trim(); if(!token){ token = p.slice(1).join('|').trim(); } }
+    if(!/^https?:\/\//i.test(url)){ toast(t('urlPh'), true); return; }
+    MCP.add({name:name || url.replace(/^https?:\/\//,'').split('/')[0], url:url, token:token});
+    $('newMcpName').value = ''; $('newMcpUrl').value = ''; $('newMcpToken').value = '';
+    $('addForm').classList.remove('on');
+    log('MCP: ' + url, 'mcp');
+  });
+
+  /* ------------------------------ scenarios ------------------------------ */
+  var scenRunning = false;
+  function scenList(){ var v = LS.get('scen', []); return Array.isArray(v) ? v : []; }
+  function scenSaveList(a){ LS.set('scen', a); }
+  function stepText(st){
+    if(!st || !st.kind) return '';
+    if(st.kind === 'tap') return 'tap ' + st.x + ' ' + st.y;
+    if(st.kind === 'drag') return 'drag ' + st.x1 + ' ' + st.y1 + ' ' + st.x2 + ' ' + st.y2;
+    if(st.kind === 'type') return 'type ' + String(st.text || '').replace(/\n/g, ' ');
+    if(st.kind === 'button') return 'button ' + (st.button || 'home');
+    if(st.kind === 'wait') return 'wait ' + (st.ms || 400);
+    return '';
+  }
+  function renderScen(){
+    var host = $('scenList');
+    if(!host) return;
+    var list = scenList();
+    host.innerHTML = '';
+    if(!list.length){ host.innerHTML = '<div class="hint" style="margin:0">' + esc(t('scenEmpty')) + '</div>'; return; }
+    list.forEach(function(s, i){
+      var item = document.createElement('div');
+      item.className = 'scenItem';
+      item.innerHTML = '<span class="nm">' + esc(s.name) + '</span>' +
+        '<span class="meta">' + esc(t('scenSteps', (s.steps || []).length)) + '</span>' +
+        '<button class="play" data-act="run" data-i="' + i + '">' +
+          '<svg class="ic fill" viewBox="0 0 24 24"><polygon points="7 4 20 12 7 20 7 4"/></svg></button>' +
+        '<button class="del" data-act="del" data-i="' + i + '">' +
+          '<svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>';
+      host.appendChild(item);
+    });
+    var btns = host.querySelectorAll('button[data-act]');
+    for(var b=0;b<btns.length;b++){
+      btns[b].addEventListener('click', function(){
+        var act = this.getAttribute('data-act');
+        var i = parseInt(this.getAttribute('data-i'), 10);
+        if(act === 'del'){ var a = scenList(); a.splice(i,1); scenSaveList(a); renderScen(); }
+        if(act === 'run'){ runScen(scenList()[i]); }
+      });
+    }
+  }
+  function parseScenText(text){
+    var out = [];
+    String(text || '').split('\n').forEach(function(line){
+      var s = line.trim();
+      if(!s || s.charAt(0) === '#') return;
+      var p = s.split(/\s+/), a = p[0];
+      if(a === 'tap' && p.length >= 3){ out.push({kind:'tap', x:parseFloat(p[1]), y:parseFloat(p[2])}); }
+      else if(a === 'drag' && p.length >= 5){ out.push({kind:'drag', x1:parseFloat(p[1]), y1:parseFloat(p[2]), x2:parseFloat(p[3]), y2:parseFloat(p[4])}); }
+      else if(a === 'wait' && p.length >= 2){ out.push({kind:'wait', ms:parseInt(p[1], 10) || 400}); }
+      else if(a === 'button' && p.length >= 2){ out.push({kind:'button', button:p[1]}); }
+      else if(a === 'type' && p.length >= 2){ out.push({kind:'type', text:s.slice(s.indexOf(' ') + 1)}); }
+    });
+    return out;
+  }
+  $('scenSaveBtn').addEventListener('click', function(){
+    var name = ($('scenName').value || '').trim();
+    var body = $('scenBody').value || '';
+    var steps = parseScenText(body);
+    if(!name){ toast(t('scenNeedName'), true); return; }
+    if(!steps.length){ toast(t('scenNeedSteps'), true); return; }
+    var a = scenList();
+    a.push({name:name, body:body, steps:steps, at:Date.now()});
+    scenSaveList(a);
+    $('scenName').value = ''; $('scenBody').value = '';
+    renderScen();
+    toast(t('scenSaved', name));
+    log(t('scenSaved', name), 'ok');
+  });
+  $('scenRunBtn').addEventListener('click', function(){
+    var steps = parseScenText($('scenBody').value || '');
+    if(!steps.length){ toast(t('scenNeedSteps'), true); return; }
+    runScen({name:'(draft)', steps:steps});
+  });
+  function runScen(s){
+    if(!s || !s.steps || !s.steps.length) return;
+    log(t('scenPlayed') + ' «' + s.name + '» (' + s.steps.length + ')', 'ok');
+    scenRunning = true;
+    api('tool_tapd', {sub:'play', steps:s.steps}, 40000).then(function(r){
+      log((r && r.text) || t('scenPlayed'), r && r.ok ? 'ok' : 'err');
+      if(!(r && r.ok)){ scenRunning = false; toast((r && r.text) || t('failed'), true); return; }
+      var tries = 0;
+      var iv = setInterval(function(){
+        tries++;
+        api('tool_tapd', {sub:'play_status'}, 15000).then(function(st){
+          if(st && st.text){ showAgentText(st.text); }
+          if(!(st && st.running) || tries > 240){
+            clearInterval(iv); scenRunning = false;
+            log((st && st.ok_all === false) ? t('scenFail') : t('scenDone'), (st && st.ok_all === false) ? 'err' : 'ok');
+            setTimeout(function(){ refreshShot(true); }, 700);
+          }
+        }).catch(function(){ if(tries > 240){ clearInterval(iv); scenRunning = false; } });
+      }, 1500);
+    }).catch(function(e){ scenRunning = false; log('scen: ' + (e && e.message || e), 'err'); });
+  }
+
+  /* ------------------------------ Пульт buttons ------------------------------ */
+  document.querySelectorAll('[data-rp]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var k = b.getAttribute('data-rp');
+      if(k === 'refresh'){ refreshShot(true); return; }
+      if(k === 'type'){
+        var txt = window.prompt(t('typePh'), '');
+        if(txt == null) return;
+        log(t('typeTap'));
+        recAdd('type', {text:txt});
+        api('tool_tapd', {sub:'type', text:txt, enter:true}, 60000).then(function(r){
+          toast((r && r.text) || 'ok', !(r && r.ok));
+          setTimeout(function(){ refreshShot(true); }, 500);
+        }).catch(function(e){ toast(String(e && e.message || e), true); });
+        return;
+      }
+      var name = (k === 'lock') ? 'power' : (k === 'volup' ? 'volume-up' : (k === 'voldown' ? 'volume-down' : 'home'));
+      log(t('homeTap') + ' ' + name);
+      recAdd('button', {button:name});
+      api('tool_tapd', {sub:'button', name:name}, 60000).then(function(r){
+        toast((r && r.text) || name, !(r && r.ok));
+        setTimeout(function(){ refreshShot(true); }, 450);
+      }).catch(function(e){ toast(String(e && e.message || e), true); });
+    });
+  });
+
+  /* ------------------------------ log bar ------------------------------ */
+  $('logToggle').addEventListener('click', function(){
+    var box = $('lastIn');
+    var open = box.className.indexOf('open') === -1;
+    box.className = 'lastIn' + (open ? ' open' : '');
+    this.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if(open) renderLog();
+  });
+  $('logCopyBtn').addEventListener('click', function(){
+    copyText(LOG.map(function(l){ return l.t + ' ' + l.m; }).join('\n'), t('copied'));
+  });
+  $('logClearBtn').addEventListener('click', function(){ LOG.length = 0; renderLog(); $('lastStepText').textContent = t('ready'); });
+
+  /* ------------------------------ boot ------------------------------ */
+  function boot(){
+    applyI18n();
+    $('goalInp').value = LS.get('goal', '');
+    $('stepsInp').value = LS.get('steps', 20);
+    $('baseUrlInp').value = LS.get('baseUrl', 'http://127.0.0.1:11434/v1');
+    $('localModelInp').value = LS.get('localModel', 'qwen2.5-vl');
+    $('localEndpoint').value = LS.get('endpoint', 'http://127.0.0.1:8787/mcp');
+    $('localEndpoint').addEventListener('change', function(){ LS.set('endpoint', this.value.trim()); });
+    renderTools();
+    renderMcp();
+    renderScen();
+    renderTgtList('tgtList2');
+    paintStatus();
+    log(t('ready'));
+    loadCfg();
+    setTimeout(function(){ refreshShot(true); }, 250);
+    setInterval(function(){ if(TAB === 'agent' && live && !document.hidden){ refreshShot(false); } }, 5000);
+
+    $('backBtn').addEventListener('click', function(){
+      location.href = '/sidebot.html' + (API_TOKEN ? ('?t=' + encodeURIComponent(API_TOKEN)) : '');
+    });
+    $('statusPill').addEventListener('click', openTgtSheet);
+  }
+
+  api0('tapd_targets', {}, 15000).then(function(r){
+    if(r && r.ok && !(TGT.items || []).length && Array.isArray(r.items)){
+      TGT.items = r.items.filter(function(x){ return x.id !== 'local'; });
+      TGT.active = r.active || 'local';
+      tgtPersist(); paintStatus(); renderTgtList('tgtList2');
+    }
+  }).catch(function(){});
+
+  boot();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,248 @@
+import SwiftUI
+import UIKit
+
+/// Panels opened on top of the four tabs (settings, the Android/APK screen, LocalDev, the server address).
+/// The bottom bar is the four tabs themselves; nothing else competes with them.
+enum SideBotSheet: String, Identifiable {
+    case settings
+    case android
+    case localDev
+    case server
+
+    var id: String { rawValue }
+}
+
+/// The whole screen: four native tabs, the dark-glass bar the mockup draws, and a panel layer on top.
+struct SideBotRootView: View {
+    @EnvironmentObject private var model: SideBotModel
+    @ObservedObject private var android = AndroidStore.shared
+    @ObservedObject private var kernarium = KernariumRuntime.shared
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Theme.background.ignoresSafeArea()
+
+            // Every tab stays mounted: switching back must not reload the html interface or the container list.
+            ZStack {
+                WebTab()
+                    .opacity(model.selectedTab == .sidebot ? 1 : 0)
+                    .allowsHitTesting(model.selectedTab == .sidebot)
+                ContainerTab()
+                    .opacity(model.selectedTab == .container ? 1 : 0)
+                    .allowsHitTesting(model.selectedTab == .container)
+                AppStoreTab()
+                    .opacity(model.selectedTab == .appStore ? 1 : 0)
+                    .allowsHitTesting(model.selectedTab == .appStore)
+                AutoclickerTab()
+                    .opacity(model.selectedTab == .autoclicker ? 1 : 0)
+                    .allowsHitTesting(model.selectedTab == .autoclicker)
+                LinuxTab()
+                    .opacity(model.selectedTab == .linux ? 1 : 0)
+                    .allowsHitTesting(model.selectedTab == .linux)
+            }
+
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                SideBotTabBar(selected: model.selectedTab) { tab in
+                    // The fourth tab is a switch: first tap opens Linux, a tap on the active one flips it to
+                    // Andarium and back, and the tab takes the name and icon of what is on screen.
+                    if tab == .linux, model.selectedTab == .linux {
+                        LinuxSurfaceStore.shared.toggle()
+                    } else {
+                        model.selectedTab = tab
+                    }
+                }
+            }
+        }
+        .sheet(item: $model.sheet) { sheet in
+            sheetView(sheet)
+                .environmentObject(model)
+        }
+        .fileImporter(isPresented: Binding(get: { model.picker != nil },
+                                          set: { if !$0 { model.cancelPicker() } }),
+                      allowedContentTypes: allowedTypes,
+                      allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls):
+                if let url = urls.first { model.handlePickedFile(url) } else { model.cancelPicker() }
+            case .failure(let error):
+                model.cancelPicker()
+                if (error as NSError).code != NSUserCancelledError {
+                    model.errorMessage = error.localizedDescription
+                }
+            }
+        }
+        .fullScreenCover(item: $model.launchedApp) { app in
+            GuestScreen(app: app, jit: model.launchedWithJIT)
+                .environmentObject(model)
+        }
+        .fullScreenCover(item: $android.attempt) { entry in
+            AndroidAttemptView(entry: entry)
+        }
+        .alert(L10n.t("Помилка", "Error"),
+               isPresented: Binding(get: { model.errorMessage != nil },
+                                    set: { if !$0 { model.errorMessage = nil } })) {
+            Button("OK", role: .cancel) { model.errorMessage = nil }
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
+        .task {
+            kernarium.bootIfNeeded()
+        }
+    }
+
+    @ViewBuilder
+    private func sheetView(_ sheet: SideBotSheet) -> some View {
+        switch sheet {
+        case .settings:
+            SettingsTab()
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        case .android:
+            AndroidTab()
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        case .localDev:
+            LocalNetworkScreen()
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        case .server:
+            ServerSheet()
+                .presentationDetents([.medium])
+        }
+    }
+
+    private var allowedTypes: [UTType] {
+        switch model.picker {
+        case .ipa: return [UTType(filenameExtension: "ipa") ?? .data, .data]
+        case .p12: return [UTType(filenameExtension: "p12") ?? .data, .data]
+        case .pairing: return [UTType(filenameExtension: "mobiledevicepairing") ?? .data, .data]
+        case .apk: return [UTType(filenameExtension: "apk") ?? .data, .data]
+        case .none: return [.data]
+        }
+    }
+}
+
+/// The four bottom tabs, drawn like the mockup: dark glass, the active one cyan with its label under the icon
+/// and a short glowing bar beneath it.
+struct SideBotTabBar: View {
+    let selected: SideBotTab
+    let onTap: (SideBotTab) -> Void
+    @ObservedObject private var surface = LinuxSurfaceStore.shared
+
+    private struct Item {
+        let tab: SideBotTab
+        let title: String
+        let icon: VectorIcon
+    }
+
+    private var items: [Item] {
+        [Item(tab: .sidebot, title: "SideBot", icon: .bot),
+         Item(tab: .container, title: L10n.t("Контейнер", "Container"), icon: .box),
+         Item(tab: .appStore, title: "App Store", icon: .bag),
+         Item(tab: .autoclicker, title: L10n.t("Автоклікер", "Autoclicker"), icon: .cursor),
+         Item(tab: .linux, title: surface.surface.title, icon: surface.surface.icon)]
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(items, id: \.tab.rawValue) { item in
+                let active = item.tab == selected
+                Button {
+                    onTap(item.tab)
+                } label: {
+                    VStack(spacing: 4) {
+                        VectorIconView(icon: item.icon)
+                            .frame(width: 22, height: 22)
+                        Text(item.title)
+                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .frame(width: active ? 28 : 0, height: 3)
+                            .foregroundStyle(Theme.accent)
+                            .shadow(color: Theme.accent.opacity(active ? 0.85 : 0), radius: 6)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .foregroundStyle(active ? Theme.accent : Color.white.opacity(0.5))
+                    .background(
+                        RoundedRectangle(cornerRadius: 16)
+                            .fill(active ? Theme.accent.opacity(0.10) : Color.clear)
+                    )
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.top, 7)
+        .padding(.bottom, 3)
+        .background(
+            RoundedRectangle(cornerRadius: 26)
+                .fill(.ultraThinMaterial)
+                .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.white.opacity(0.08)))
+                .shadow(color: .black.opacity(0.5), radius: 18, y: -4)
+        )
+        .padding(.horizontal, 10)
+        .padding(.bottom, 4)
+    }
+}
+
+/// The strip above every tab: environment pills on the left, the wordmark on the right.
+struct AppHeader: View {
+    @EnvironmentObject private var model: SideBotModel
+    @ObservedObject private var kernarium = KernariumRuntime.shared
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Button {
+                model.selectedTab = .linux
+            } label: {
+                pill("Linux \(kernarium.memoryLabel)", tint: Theme.accent)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                if model.keeper.isEnabled { model.setKeepAlive(.off) } else { model.setKeepAlive(.both) }
+            } label: {
+                pill(L10n.t("Фон", "Back") + " \(model.keeper.isEnabled ? "ON" : "OFF")",
+                     tint: model.keeper.isEnabled ? Theme.accent : Color.white.opacity(0.5))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                model.sheet = .android
+            } label: {
+                pill("JIT", tint: Color.white.opacity(0.6))
+            }
+            .buttonStyle(.plain)
+
+            Spacer(minLength: 6)
+
+            HStack(spacing: 6) {
+                VectorIconView(icon: .logo)
+                    .frame(width: 22, height: 22)
+                    .foregroundStyle(Theme.accent)
+                Text("SIDEBOT")
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .kerning(1.2)
+                    .foregroundStyle(.white)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
+        .background(Theme.background)
+    }
+
+    private func pill(_ text: String, tint: Color) -> some View {
+        Text(text)
+            .font(.system(size: 11, weight: .semibold, design: .rounded))
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(tint.opacity(0.12)))
+            .overlay(Capsule().stroke(tint.opacity(0.3)))
+            .foregroundStyle(tint)
+    }
+}

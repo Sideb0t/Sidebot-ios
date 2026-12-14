@@ -298,7 +298,7 @@ final class SideBotWebBridge: NSObject, WKScriptMessageHandler {
 
         case "open":
             let tab = SideBotTab(rawValue: (body["tab"] as? String)?.lowercased() ?? "sidebot") ?? .sidebot
-            model.selectedTab = tab
+            model.open(tab: tab)
 
         default:
             return

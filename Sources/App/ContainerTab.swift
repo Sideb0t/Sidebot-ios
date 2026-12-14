@@ -6,6 +6,7 @@ struct ContainerTab: View {
     @State private var showImporter = false
     @State private var jitDefault = false
     @State private var pendingDelete: GuestApp?
+    @State private var showAppStore = false
 
     var body: some View {
         NavigationStack {
@@ -31,12 +32,34 @@ struct ContainerTab: View {
             }
             .navigationTitle(L10n.t("Контейнер", "Container"))
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Toggle(isOn: $jitDefault) {
-                        Text("JIT").font(.caption.monospaced())
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        model.selectedTab = .appStore
+                    } label: {
+                        Label("App Store", systemImage: "bag")
                     }
-                    .toggleStyle(.button)
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: 12) {
+                        Toggle(isOn: $jitDefault) {
+                            Text("JIT").font(.caption.monospaced())
+                        }
+                        .toggleStyle(.button)
+                        Button {
+                            model.sheet = .android
+                        } label: {
+                            Image(systemName: "cube.transparent")
+                        }
+                        Button {
+                            model.sheet = .settings
+                        } label: {
+                            Image(systemName: "slider.horizontal.3")
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $showAppStore) {
+                BundledPageScreen(page: "appstore.html", title: "App Store")
             }
             .fileImporter(isPresented: $showImporter,
                           allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data, .data],
@@ -218,6 +241,22 @@ struct GuestRow: View {
                     .padding(.vertical, 9)
                     .background(RoundedRectangle(cornerRadius: 10).fill(Theme.accent.opacity(0.16)))
                     .foregroundStyle(Theme.accent)
+                }
+                .buttonStyle(.plain)
+                .disabled(working)
+
+                Button {
+                    launch(jit: true)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "bolt.fill")
+                        Text(L10n.t("Запуск + JIT", "Launch + JIT"))
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.orange.opacity(0.16)))
+                    .foregroundStyle(.orange)
                 }
                 .buttonStyle(.plain)
                 .disabled(working)

@@ -1,0 +1,2850 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="App Store">
+<link rel="apple-touch-icon" sizes="180x180" href="/appstore-icon.png?v=1">
+<link rel="icon" type="image/png" href="/appstore-icon.png?v=1">
+<link rel="manifest" href="/manifest.json">
+<title>App Store</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:#050811; --card:rgba(17,22,36,0.82); --card2:rgba(28,36,56,0.86); --card3:rgba(42,54,82,0.9);
+    --txt:#f8fafc; --sub:#94a3b8; --sub2:#64748b; --green:#22d3ee; --red:#fb7185;
+    --blue:#38bdf8; --pill:rgba(15,23,42,0.82); --acc:#00e5ff; --acc2:#3b82f6;
+    --glass-border:rgba(56,189,248,0.22);
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ position:fixed; inset:0; width:100%; height:100%; margin:0; padding:0; overflow:hidden; overscroll-behavior:none; touch-action:pan-y; -webkit-text-size-adjust:none; text-size-adjust:none; }
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--txt);
+    background:
+      radial-gradient(900px 480px at 15% -10%, rgba(0,229,255,0.13), transparent 60%),
+      radial-gradient(700px 440px at 90% 10%, rgba(59,130,246,0.14), transparent 60%),
+      var(--bg);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{ max-width:560px; margin:0 auto; height:100dvh; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; overscroll-behavior-y:contain; padding:max(20px, calc(12px + env(safe-area-inset-top))) 16px calc(132px + env(safe-area-inset-bottom)); }
+  .hidden{ display:none !important; }
+  button{ font-family:inherit; }
+  img{ -webkit-user-drag:none; }
+
+  /* ---- header / status bar spacing ---- */
+  .pagehead{ padding-top:max(14px, env(safe-area-inset-top)); }
+  .navrow{ display:flex; align-items:center; gap:10px; min-height:44px; }
+  .navtitle{ font-size:17px; font-weight:700; letter-spacing:-.2px; }
+  .navbtn{
+    background:var(--card); border:none; color:var(--txt); width:34px; height:34px;
+    border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:17px; cursor:pointer;
+  }
+  h1.big{ font-size:34px; font-weight:800; letter-spacing:-.6px; margin:14px 2px 12px; }
+
+  /* ---- search ---- */
+  .searchbox{
+    display:flex; align-items:center; gap:8px; background:var(--card);
+    border-radius:12px; padding:11px 12px; margin:4px 0 10px;
+  }
+  .searchbox svg{ flex:0 0 auto; opacity:.55; }
+  .searchbox input{
+    flex:1; background:transparent; border:none; outline:none; color:var(--txt);
+    font-size:17px; min-width:0;
+  }
+  .searchbox input::placeholder{ color:var(--sub2); }
+
+  /* ---- chips (country, device, recent, filter) ---- */
+  .chiprow{ display:flex; gap:8px; overflow-x:auto; padding:2px 0 8px; scrollbar-width:none; }
+  .chiprow::-webkit-scrollbar{ display:none; }
+  .chip{
+    flex:0 0 auto; display:inline-flex; align-items:center; gap:6px;
+    background:var(--card); color:var(--txt); border:none; border-radius:999px;
+    padding:9px 14px; font-size:14px; font-weight:600; cursor:pointer;
+  }
+  .chip.on{ background:#ffffff; color:#000000; }
+  .chip .dim{ color:var(--sub); }
+  .chip.on .dim{ color:#555; }
+  .chip.sm{ padding:7px 12px; font-size:13px; }
+  .recent{ color:var(--sub2); font-size:12.5px; margin:6px 2px 0; }
+
+  /* ---- section headers ---- */
+  .sechead{ display:flex; align-items:baseline; justify-content:space-between; margin:20px 4px 10px; }
+  .sechead h2{ font-size:21px; font-weight:800; letter-spacing:-.4px; margin:0; }
+  .sechead .lnk{ background:none; border:none; color:var(--blue); font-size:15px; cursor:pointer; padding:0; }
+
+  /* ---- list card ---- */
+  .card{ background:var(--card); border-radius:18px; padding:0 14px; margin-bottom:12px; }
+  .row{
+    display:flex; align-items:center; gap:12px; padding:12px 0; width:100%;
+    background:none; border:none; border-bottom:1px solid rgba(255,255,255,.07);
+    color:var(--txt); text-align:left; cursor:pointer;
+  }
+  .row:last-child{ border-bottom:none; }
+  .icon{
+    flex:0 0 56px; width:56px; height:56px; border-radius:13px; object-fit:cover;
+    background:linear-gradient(160deg,#48484a,#1c1c1e); box-shadow:0 1px 4px rgba(0,0,0,.5);
+  }
+  .icon.ph{ display:flex; align-items:center; justify-content:center; color:#8e8e93; font-size:24px; font-weight:800; }
+  .meta{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; text-align:left; }
+  .meta .nm{ font-size:16px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .meta .sb{ font-size:13.5px; color:var(--sub); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .meta .sb .rk{ font-weight:700; color:var(--sub); }
+  .meta .sz{ font-size:12.5px; color:var(--sub2); margin-top:2px; }
+  .meta .acc{
+    display:inline-flex; align-items:center; gap:4px; margin-top:2px; max-width:100%;
+    font-size:12px; color:var(--sub2);
+  }
+  .meta .acc svg{ flex:0 0 auto; }
+  .meta .acc span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+  /* ---- get / install pill buttons ---- */
+  .getbtn{
+    flex:0 0 auto; min-width:72px; text-align:center; border:none; cursor:pointer;
+    background:var(--card3); color:#0a84ff; font-size:15px; font-weight:700;
+    border-radius:999px; padding:7px 18px;
+  }
+  .getbtn.white{ background:#ffffff; color:#000000; }
+  .getbtn:disabled{ opacity:.4; }
+  .getbtn.busy{ color:var(--sub); }
+  .badge-ok{
+    display:inline-flex; align-items:center; gap:5px; color:var(--green);
+    font-size:13px; font-weight:600; margin-top:3px;
+  }
+  .badge-dl{
+    display:inline-flex; align-items:center; background:rgba(48,209,88,.16); color:var(--green);
+    border-radius:8px; padding:3px 8px; font-size:12px; font-weight:700; margin-top:4px;
+  }
+  .cloud{ background:none; border:none; color:var(--blue); font-size:22px; cursor:pointer; padding:6px; }
+
+  /* ---- segmented control ---- */
+  .seg{ display:flex; background:var(--card); border-radius:12px; padding:3px; margin:4px 0 12px; }
+  .seg button{
+    flex:1; border:none; background:transparent; color:var(--txt); font-size:13.5px;
+    font-weight:600; padding:8px 4px; border-radius:9px; cursor:pointer; white-space:nowrap;
+  }
+  .seg button.on{ background:var(--card3); }
+
+  /* ---- progress ---- */
+  .prog{ height:6px; background:rgba(255,255,255,.14); border-radius:4px; overflow:hidden; margin-top:7px; }
+  .prog i{ display:block; height:100%; background:#ffffff; border-radius:4px; width:0%; transition:width .6s linear; }
+  .prog.ind i{ width:38%; animation:ind 1.2s infinite linear; }
+  @keyframes ind{ 0%{ margin-left:-40%; } 100%{ margin-left:100%; } }
+  .dlstat{ font-size:12.5px; color:var(--sub); margin-top:5px; }
+  .dlstat.err{ color:var(--red); }
+
+  /* ---- forms (account) ---- */
+  .field{ margin:0 0 12px; }
+  .field label{ display:block; font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--sub2); margin:0 2px 6px; }
+  .field input{
+    width:100%; padding:13px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.12);
+    background:var(--card); color:var(--txt); font-size:16px; outline:none;
+  }
+  .field input:focus{ border-color:var(--blue); }
+  .btn{
+    display:block; width:100%; min-height:50px; margin:8px 0; border:none; cursor:pointer;
+    border-radius:14px; background:#ffffff; color:#000000; font-size:16px; font-weight:700;
+  }
+  .btn.dim{ background:var(--card); color:var(--txt); }
+  .btn:disabled{ opacity:.45; }
+  .note{ font-size:13.5px; color:var(--sub); line-height:1.5; margin:10px 4px; }
+  .errbox{ color:var(--red); font-size:14px; line-height:1.5; margin:8px 4px; }
+  .okbox{ color:var(--green); font-size:14px; line-height:1.5; margin:8px 4px; }
+  .spin{
+    display:inline-block; width:16px; height:16px; border:2px solid rgba(255,255,255,.25);
+    border-top-color:#fff; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-3px; margin-right:8px;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .accrow{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:13px 2px; border-bottom:1px solid rgba(255,255,255,.07); }
+  .accrow:last-child{ border-bottom:none; }
+  .accrow .k{ font-size:15px; font-weight:600; }
+  .accrow .v{ font-size:14px; color:var(--sub); text-align:right; overflow:hidden; text-overflow:ellipsis; }
+
+  /* ---- frosted floating pill tab bar ---- */
+  .tabbar{
+    position:fixed; left:0; right:0; bottom:0; z-index:50;
+    display:flex; justify-content:center;
+    padding:0 16px calc(14px + env(safe-area-inset-bottom));
+    pointer-events:none;
+  }
+  .tabbar .inner{
+    position:relative; pointer-events:auto; display:flex; width:100%; max-width:460px;
+    background:linear-gradient(180deg, rgba(255,255,255,var(--glass-a-top,.06)) 0%, rgba(255,255,255,var(--glass-a,.02)) 55%, rgba(255,255,255,var(--glass-a-bot,.04)) 100%);
+    backdrop-filter:blur(var(--glass-blur,8px)) saturate(180%) brightness(1.06);
+    -webkit-backdrop-filter:blur(var(--glass-blur,8px)) saturate(180%) brightness(1.06);
+    border:1px solid rgba(255,255,255,.32); border-radius:999px; padding:7px 6px;
+    box-shadow:inset 0 1px 1px rgba(255,255,255,.55), inset 0 -1px 1px rgba(255,255,255,.12), 0 10px 30px rgba(0,0,0,.35);
+    touch-action:none; user-select:none; -webkit-user-select:none;
+  }
+  .tabbar .tab-pill{
+    position:absolute; top:6px; bottom:6px; left:0; border-radius:999px; pointer-events:none; z-index:0;
+    background:linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,.03) 55%, rgba(255,255,255,.08) 100%);
+    border:1px solid rgba(255,255,255,.38);
+    backdrop-filter:blur(4px) brightness(1.16); -webkit-backdrop-filter:blur(4px) brightness(1.16);
+    box-shadow:inset 0 1px 1.5px rgba(255,255,255,.65), inset 0 -1px 1px rgba(255,255,255,.15), 0 3px 12px rgba(0,0,0,.22);
+    transition:transform .28s cubic-bezier(.22,1.2,.36,1), width .28s cubic-bezier(.22,1.2,.36,1), box-shadow .2s ease;
+  }
+  .tabbar .tab-pill.dragging{
+    transition:none;
+    background:linear-gradient(180deg, rgba(255,255,255,.20) 0%, rgba(255,255,255,.05) 100%);
+    border-color:rgba(255,255,255,.55);
+    box-shadow:inset 0 1px 2px rgba(255,255,255,.80), 0 6px 18px rgba(0,0,0,.30);
+  }
+  .tabbar button{
+    position:relative; z-index:1;
+    flex:1; background:none !important; border:none; color:rgba(255,255,255,.72); cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; gap:3px;
+    font-size:9.8px; font-weight:600; padding:6px 2px; border-radius:999px; white-space:nowrap;
+    transition:color .18s ease;
+  }
+  .tabbar button > span:last-child{ letter-spacing:-.1px; }
+  .tabbar button .ic{ font-size:21px; line-height:1; display:flex; align-items:center; justify-content:center; height:22px; }
+  .tabbar button .ic svg{ width:22px; height:22px; display:block; }
+  .iso{ flex:0 0 34px; height:24px; border-radius:7px; background:rgba(255,255,255,.10);
+        display:inline-flex; align-items:center; justify-content:center; font-size:11px;
+        font-weight:800; letter-spacing:.4px; }
+  .tf-sub{ font-size:12.5px; color:var(--sub); margin-top:3px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .pill-mini{ padding:2px 7px; border-radius:999px; background:rgba(255,255,255,.10); font-size:11px; font-weight:700; }
+  .pill-mini.warn{ background:rgba(255,159,10,.18); color:#ffb340; }
+  .pill-mini.err{ background:rgba(255,69,58,.16); color:#ff6961; }
+  .pill-mini.ok{ background:rgba(48,209,88,.16); color:#4cd964; }
+  .tabbar button.on{ color:#ffffff; }
+
+  /* ---- toast ---- */
+  .toast{
+    position:fixed; left:50%; bottom:120px; transform:translateX(-50%);
+    background:rgba(58,58,60,.96); color:#fff; padding:11px 18px; border-radius:14px;
+    font-size:14px; z-index:80; max-width:86vw; text-align:center;
+    backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+    box-shadow:0 6px 24px rgba(0,0,0,.6);
+  }
+  .toast.bad{ background:rgba(120,40,38,.96); }
+
+  /* ---- app detail sheet ---- */
+  .sheet{ position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; justify-content:center; }
+  .sheetbox{
+    width:100%; max-width:560px; background:#151516; border-radius:22px 22px 0 0;
+    padding:18px 16px calc(26px + env(safe-area-inset-bottom)); max-height:88vh; overflow-y:auto;
+    border-top:1px solid rgba(255,255,255,.10);
+  }
+  .sheetbox h3{ margin:2px 2px 10px; font-size:20px; font-weight:800; }
+  .apphead2{ display:flex; gap:14px; align-items:center; margin-bottom:12px; }
+  .apphead2 .icon{ flex-basis:76px; width:76px; height:76px; border-radius:17px; }
+  .apphead2 .meta .nm{ font-size:19px; white-space:normal; }
+  .apphead2 .meta .sb{ font-size:13.5px; }
+  .desc{ font-size:14.5px; color:#d8d8dc; line-height:1.5; max-height:110px; overflow:hidden; white-space:pre-line; }
+  .desc.open{ max-height:none; }
+  .kv{ display:flex; gap:0; margin:14px 0; border-top:1px solid rgba(255,255,255,.08); }
+  .kv > div{ flex:1; padding:10px 6px 2px; text-align:center; border-right:1px solid rgba(255,255,255,.08); }
+  .kv > div:last-child{ border-right:none; }
+  .kv b{ display:block; font-size:15px; }
+  .kv span{ font-size:11.5px; color:var(--sub2); text-transform:uppercase; letter-spacing:.04em; }
+  .empty{ text-align:center; color:var(--sub); padding:40px 12px; font-size:15px; line-height:1.5; }
+  .sb-top-wrap{ display:flex; justify-content:center; padding:calc(10px + env(safe-area-inset-top)) 16px 4px; }
+  .sb-neon-btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:10px; padding:12px 30px; border-radius:999px; cursor:pointer;
+    font-size:16px; font-weight:800; letter-spacing:.03em; color:#e6f7ff;
+    background:linear-gradient(135deg, rgba(10,132,255,.24), rgba(94,92,230,.26));
+    border:1.5px solid rgba(56,189,248,.70);
+    box-shadow:0 0 18px rgba(10,132,255,.60), 0 0 34px rgba(56,189,248,.28), inset 0 1px 1px rgba(255,255,255,.50);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    transition:transform .12s ease, box-shadow .18s ease;
+  }
+  .sb-neon-btn:active{ transform:scale(.96); box-shadow:0 0 24px rgba(56,189,248,.85), inset 0 1px 1px rgba(255,255,255,.65); }
+</style>
+<style id="ast61Style">
+  /* ===== App Store (#61): one dark glass language with SideBot ===== */
+  body{
+    background:
+      radial-gradient(circle at 16% 6%, rgba(0,229,255,.16), transparent 46%),
+      radial-gradient(circle at 88% 22%, rgba(124,58,237,.16), transparent 50%),
+      #060813;
+  }
+  .wrap{ padding-left:18px; padding-right:18px; }
+
+  .ast-top{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0 4px; }
+  .ast-back{
+    display:inline-flex; align-items:center; gap:8px; padding:9px 16px 9px 13px; border-radius:999px; cursor:pointer;
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14); color:#fff;
+    font-size:15px; font-weight:700; font-family:inherit;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.16), 0 6px 18px rgba(0,0,0,.28);
+    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  }
+  .ast-back svg{ width:17px; height:17px; opacity:.9; }
+  .ast-back:active{ transform:scale(.97); }
+  .ast-top-r{ display:flex; align-items:center; gap:8px; }
+  .ast-chip{
+    display:inline-flex; align-items:center; gap:7px; padding:8px 13px; border-radius:999px; cursor:pointer;
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14); color:#fff;
+    font-size:13.5px; font-weight:700; font-family:inherit; max-width:150px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14);
+  }
+  .ast-chip #ctyLbl{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ast-caret{ font-size:9px; opacity:.6; }
+  .ast-acc{
+    width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer;
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14); color:#cfe6ff; padding:0;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14);
+  }
+  .ast-acc svg{ width:19px; height:19px; }
+
+  h1.big{ font-size:34px; font-weight:800; letter-spacing:-.7px; margin:14px 2px 14px; }
+  .searchbox{
+    border-radius:20px; padding:14px 16px; gap:10px; margin:2px 0 12px;
+    background:rgba(12,19,40,.70); border:1px solid rgba(56,189,248,.28);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 10px 26px rgba(0,0,0,.26);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  }
+  .searchbox svg{ opacity:.7; }
+  .searchbox input{ font-size:16px; }
+  .chiprow{ padding-bottom:6px; }
+  .chiprow .chip{
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); font-size:13.5px; padding:8px 13px;
+    max-width:46vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .chiprow .chip.on{ background:rgba(0,229,255,.16); color:#bfe9ff; border-color:rgba(56,189,248,.55); }
+  .sechead{ margin:18px 4px 10px; }
+  .sechead h2{ font-size:20px; letter-spacing:-.3px; }
+  .sechead .lnk{ font-size:13.5px; color:#7dd3fc; }
+  .card{
+    background:rgba(11,18,38,.66); border:1px solid rgba(56,189,248,.24); border-radius:20px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 12px 28px rgba(0,0,0,.30);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  }
+  .row{ padding:12px 0; }
+  .icon{ border-radius:15px; }
+  .icon.ph{
+    background:rgba(56,189,248,.10); border:1px solid rgba(56,189,248,.26); color:#7dd3fc;
+    border-radius:16px;
+  }
+  .meta .nm{ font-size:16px; font-weight:700; }
+  .meta .sb{ font-size:13px; color:#8b9bb3; }
+  .meta .sz{ color:#71829b; }
+  .getbtn{
+    background:rgba(0,229,255,.12); color:#bfe9ff; border:1px solid rgba(56,189,248,.45);
+    font-size:13.5px; font-weight:800; padding:7px 14px;
+  }
+  .getbtn.white{ background:rgba(255,255,255,.08); color:#e6f1ff; border:1px solid rgba(255,255,255,.16); }
+  .badge-dl{ background:rgba(0,229,255,.14); color:#9deaff; }
+
+  /* search / chart cards */
+  .appcard{
+    background:rgba(11,18,38,.68); border:1px solid rgba(56,189,248,.24); border-radius:22px;
+    padding:14px; margin:0 0 12px; cursor:pointer;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 14px 30px rgba(0,0,0,.30);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  }
+  .appc-head{ display:flex; align-items:flex-start; gap:13px; }
+  .appc-head .icon{ flex:0 0 60px; width:60px; height:60px; border-radius:15px; }
+  .appc-meta{ flex:1; min-width:0; }
+  .appc-nm{ font-size:17.5px; font-weight:700; line-height:1.22; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .appc-sub{ font-size:13px; color:#8b9bb3; margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .appc-pill{
+    display:inline-block; margin-top:7px; max-width:100%; padding:3px 10px; border-radius:999px;
+    font-size:11.5px; color:#9fb6cf; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.10);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .appc-rate{
+    flex:0 0 auto; display:inline-flex; align-items:center; gap:3px; padding:4px 9px; border-radius:999px;
+    font-size:12px; font-weight:800; color:#dceafd; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.12);
+  }
+  .appc-rate svg{ width:11px; height:11px; color:#fbbf24; }
+  .appc-ver{
+    display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; padding:8px 11px;
+    border-radius:14px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08);
+  }
+  .appc-vlabel{ font-size:12.5px; color:#a7b8cf; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .histbtn{
+    flex:0 0 auto; display:inline-flex; align-items:center; gap:5px; padding:6px 10px; border-radius:10px;
+    font-size:12.5px; font-weight:700; font-family:inherit; cursor:pointer;
+    color:#bfe9ff; background:rgba(0,229,255,.12); border:1px solid rgba(56,189,248,.40);
+  }
+  .histbtn svg{ width:11px; height:11px; }
+  .appc-acts{ display:flex; gap:8px; margin-top:11px; }
+  .appc-acts .getbtn{
+    flex:1; min-height:42px; border-radius:14px; padding:0 10px; font-size:14px;
+    display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  }
+  .appc-acts .getbtn svg{ width:16px; height:16px; }
+  .appc-acts .getbtn.primary{
+    background:linear-gradient(135deg,#00d2ff 0%,#4f7cff 100%); color:#04121f; border:none;
+    box-shadow:0 6px 18px rgba(0,180,255,.34), inset 0 1px 0 rgba(255,255,255,.45);
+  }
+
+  /* floating bottom bar, same glass as SideBot */
+  .tabbar .inner{
+    background:rgba(9,15,30,.78); border:1px solid rgba(56,189,248,.26);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 12px 30px rgba(0,0,0,.45);
+    backdrop-filter:blur(18px) saturate(160%); -webkit-backdrop-filter:blur(18px) saturate(160%);
+    max-width:420px;
+  }
+  .tabbar .tab-pill{
+    background:rgba(0,229,255,.14); border:1px solid rgba(56,189,248,.50);
+    box-shadow:0 0 16px rgba(0,229,255,.26), inset 0 1px 1px rgba(255,255,255,.30);
+  }
+  .tabbar button{ color:#8b9bb3; }
+  .tabbar button.on{ color:#7de8ff; text-shadow:0 0 12px rgba(0,229,255,.45); }
+  .tabbar button .ic svg{ stroke:#8b9bb3; }
+  .tabbar button.on .ic svg{ stroke:#7de8ff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="ast-top">
+    <button type="button" class="ast-back" id="goSidebotTop" aria-label="SideBot">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="11 6 5 12 11 18"/></svg>
+      <span>SideBot</span>
+    </button>
+    <div class="ast-top-r">
+      <button type="button" class="ast-chip" id="ctyChip" aria-label="Region"><span id="ctyLbl">США</span><span class="ast-caret">&#9662;</span></button>
+      <button type="button" class="ast-acc" id="astAccTop" aria-label="Account">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.4-4 4-5.5 7.5-5.5s6.1 1.5 7.5 5.5"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ============ SEARCH ============ -->
+  <section id="tab-search">
+    <div class="pagehead">
+      <h1 class="big">App Store</h1>
+      <div class="searchbox">
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="8.5" cy="8.5" r="5.75" stroke="#98989f" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="#98989f" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="q" type="search" data-ph="searchPh" placeholder="Назва, App ID або посилання" autocomplete="off">
+      </div>
+      <div class="chiprow" id="pickRow">
+        <button class="chip" id="devChip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg><span id="devLbl">iPhone</span><span class="dim">▾</span></button>
+        <button class="chip" id="langChip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 5h9M8.5 3v2c0 4-2 7-5 8"/><path d="M6 10c1.6 3 4 4.5 7 5"/><path d="M13 21l4.5-11L22 21M15 17h5"/></svg><span id="langLbl">УКР</span><span class="dim">▾</span></button>
+      </div>
+      <div id="recentBox" class="hidden">
+        <div class="sechead" style="margin-top:8px"><h2 data-t="recentH">Недавні запити</h2><button class="lnk" id="recentClear" data-t="clearB">Очистити</button></div>
+        <div class="chiprow" id="recentRow"></div>
+        <div class="recent" data-t="recentHint"> Натисни й тримай запит, щоб видалити його.</div>
+      </div>
+      <div id="overviewBox">
+      <div class="sechead"><h2 data-t="overviewH">Огляд</h2></div>
+      <div class="card">
+        <button class="row" id="goFree"><span class="icon ph"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg></span><span class="meta"><span class="nm" data-t="topFree">Топ безкоштовних</span><span class="sb" data-t="topFreeSub">Найпопулярніші безкоштовні</span></span><span class="dim" style="color:var(--sub2)">›</span></button>
+        <button class="row" id="goPaid"><span class="icon ph"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-8-8 8-8z"/><circle cx="12" cy="12" r="2.2"/></svg></span><span class="meta"><span class="nm" data-t="topPaid">Топ платних</span><span class="sb" data-t="topPaidSub">Найпопулярніші платні</span></span><span class="dim" style="color:var(--sub2)">›</span></button>
+        <button class="row" id="goGross"><span class="icon ph"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M7 15l4-5 3 3 5-6"/></svg></span><span class="meta"><span class="nm" data-t="topGross">Найкасовіші</span><span class="sb" data-t="topGrossSub">Лідери за виручкою</span></span><span class="dim" style="color:var(--sub2)">›</span></button>
+        <button class="row" id="goInstalled"><span class="icon ph"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span><span class="meta"><span class="nm" data-t="instApps">Встановлені на iPhone</span><span class="sb" data-t="instAppsSub">Вибрати стару версію (як у MuffinStore)</span></span><span class="dim" style="color:var(--sub2)">›</span></button>
+      </div>
+      </div><!-- /overviewBox -->
+      <div id="chartBox" class="hidden">
+        <div class="navrow" style="margin-top:6px">
+          <button class="navbtn" id="chartBack">‹</button>
+          <span class="navtitle" id="chartTitle"></span>
+          <span style="flex:1"></span>
+        </div>
+        <div class="seg" id="chartSeg">
+          <button data-k="free" data-t="topFree">Топ безкоштовних</button>
+          <button data-k="paid" data-t="topPaid">Топ платних</button>
+          <button data-k="grossing" data-t="topGross">Найкасовіші</button>
+        </div>
+        <div id="chartList"></div>
+      </div>
+      <div id="searchBox2" class="hidden">
+        <div id="searchList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TESTFLIGHT ============ -->
+  <section id="tab-tf" class="hidden">
+    <div class="pagehead">
+      <div class="navrow" style="justify-content:space-between">
+        <h1 class="big" style="margin:0" data-t="tfTitle">TestFlight</h1>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="navbtn" id="tfCopyLog" title="Копіювати лог" data-tt="copyLog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg></button>
+          <button class="navbtn" id="tfLoginToggle" title="Увійти для TestFlight" data-tt="tfLoginGo"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3"/><path d="M17 4l3 3"/><path d="M14.5 6.5l3 3"/></svg></button>
+          <button class="navbtn" id="tfRefresh" title="Оновити" data-tt="refreshB"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg></button>
+        </div>
+      </div>
+      <div class="recent" id="tfAcc" style="margin:2px 4px 8px"></div>
+      <pre id="tfLogBox" class="hidden" style="margin-top:8px;padding:10px;border-radius:12px;background:rgba(255,255,255,.06);font-size:11px;line-height:1.35;white-space:pre-wrap;word-break:break-all;max-height:220px;overflow:auto;user-select:all;-webkit-user-select:all"></pre>
+      <div id="tfLoginBox" class="card hidden" style="padding:12px 14px;margin:0 0 8px">
+        <div class="sheet-title" style="font-size:16px;font-weight:700;margin-bottom:4px" data-t="tfLoginTitle">Вхід для TestFlight</div>
+        <div class="note" data-t="tfLoginHint">Apple дає TestFlight окрему сесію. Пароль іде лише до Apple і не зберігається.</div>
+        <div class="field"><label>Apple ID</label><input id="tfLoginEmail" type="email" placeholder="name@example.com" autocapitalize="off" autocorrect="off" autocomplete="username"></div>
+        <div class="field"><label data-t="tfLoginPw">Пароль</label><input id="tfLoginPw" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+        <div class="field"><label data-t="tfLoginCode">Код 2FA (якщо є)</label><input id="tfLoginCode" type="text" inputmode="numeric" placeholder="123456" autocomplete="one-time-code" autocapitalize="off" autocorrect="off"></div>
+        <button class="btn" id="tfLoginGo" data-t="tfLoginGo" style="background:#ffffff;color:#000000;font-weight:800;letter-spacing:.1px;box-shadow:0 2px 14px rgba(255,255,255,.18)">Увійти для TestFlight</button>
+        <div class="recent" id="tfLoginMsg" style="margin:8px 4px 0"></div>
+      </div>
+      <div class="seg" id="tfSeg">
+        <button data-b="active" class="on" data-t="tfActive">Активні</button>
+        <button data-b="incompatible" data-t="tfIncompatible">Несумісні</button>
+        <button data-b="past" data-t="tfPast">Минулі</button>
+      </div>
+      <div class="searchbox" style="margin-top:8px">
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="8.5" cy="8.5" r="5.75" stroke="#98989f" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="#98989f" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="tfq" type="search" data-ph="tfPh" placeholder="Пошук бета-програми" autocomplete="off">
+      </div>
+      <div class="note" data-t="tfNote">Бета-програми твого Apple ID. Сесія TestFlight окрема для кожного акаунта і зберігається, тому перемикання не просить пароль.</div>
+      <div id="tfList"></div>
+    </div>
+  </section>
+
+  <!-- ============ DOWNLOADS ============ -->
+  <section id="tab-dl" class="hidden">
+    <div class="pagehead">
+      <div class="navrow" style="justify-content:space-between">
+        <span class="navtitle" style="font-size:22px;font-weight:800" data-t="dlTitle">Завантаження</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="navbtn" id="dlCopyLog" title="Копіювати лог" data-tt="copyLog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg></button>
+          <button class="navbtn" id="addDl" style="font-size:22px;font-weight:600">＋</button>
+        </div>
+      </div>
+      <pre id="dlLogBox" class="hidden" style="margin-top:8px;padding:10px;border-radius:12px;background:rgba(255,255,255,.06);font-size:11px;line-height:1.35;white-space:pre-wrap;word-break:break-all;max-height:220px;overflow:auto;user-select:all;-webkit-user-select:all"></pre>
+      <div class="searchbox" style="margin-top:8px">
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="8.5" cy="8.5" r="5.75" stroke="#98989f" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="#98989f" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="dlq" type="search" data-ph="dlPh" placeholder="Пошук за назвою, версією або Bundle ID" autocomplete="off">
+      </div>
+      <div id="dlDirBar" class="hidden" style="margin:6px 2px 8px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.07);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--sub);cursor:pointer">
+        <span id="dlDirPath" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+        <span style="flex:0 0 auto;color:var(--blue);font-weight:600" data-t="openB">Відкрити ›</span>
+      </div>
+      <div id="dlList"></div>
+    </div>
+  </section>
+
+  <!-- ============ PURCHASES ============ -->
+  <section id="tab-purch" class="hidden">
+    <div class="pagehead">
+      <h1 class="big" data-t="purchTitle">Покупки</h1>
+      <div class="searchbox">
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none"><circle cx="8.5" cy="8.5" r="5.75" stroke="#98989f" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="#98989f" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="pq" type="search" data-ph="purchPh" placeholder="Пошук покупок або App ID" autocomplete="off">
+      </div>
+      <div class="seg" id="pSeg">
+        <button data-p="all" class="on" data-t="pAll">Усі</button>
+        <button data-p="1m" data-t="p1m">1 місяць</button>
+        <button data-p="6m" data-t="p6m">6 місяців</button>
+        <button data-p="1y" data-t="p1y">1 рік</button>
+      </div>
+      <div class="recent" id="pAcc"></div>
+      <div id="pList"></div>
+    </div>
+  </section>
+
+  <!-- ============ ACCOUNT ============ -->
+  <section id="tab-acc" class="hidden">
+    <div class="pagehead">
+      <h1 class="big" data-t="accTitle">Обліковий запис</h1>
+      <div id="accSigned" class="hidden">
+        <div class="card" style="padding:4px 14px">
+          <div class="accrow"><span class="k">Apple ID</span><span class="v" id="accEmail">—</span></div>
+        </div>
+        <button class="btn dim" id="accSwitch" data-t="accSwitch">Увійти з іншим Apple ID</button>
+        <button class="btn dim" id="accLogout" style="margin-top:8px;color:#ff453a"><span data-t="accLogout">Вийти з акаунта</span></button>
+      </div>
+      <div id="accSaved" class="hidden">
+        <div class="sechead"><h2 data-t="accSavedH">Збережені Apple ID</h2><button class="lnk" id="accAdd" data-t="accAdd">Додати</button></div>
+        <div class="card" style="padding:4px 14px" id="accList"></div>
+        <div class="recent" data-t="accSavedHint">Перемикання в один тап: сесія, DSID і cookies кожного акаунта зберігаються окремо.</div>
+      </div>
+      <div id="accForm">
+        <div class="seg" id="authModeSeg" style="margin-bottom:10px">
+          <button data-am="fast" class="on"><span data-t="authFast">Швидкий</span></button>
+          <button data-am="ipatool"><span data-t="authSlow">Повільний</span></button>
+        </div>
+        <div class="note" data-t="accNote">Швидкий вхід (1–2 с, із авто-переходом на повільний при потребі). Пароль ніде не показується.</div>
+        <div class="recent hidden" id="sapLine" style="margin:2px 4px 8px"></div>
+        <div class="field"><label>Apple ID</label><input id="accEmailIn" type="email" placeholder="name@example.com" autocapitalize="off" autocorrect="off"></div>
+        <div class="field"><label data-t="pwL">Пароль</label><input id="accPwIn" type="password" placeholder="••••••••"></div>
+        <button class="btn" id="accLogin" data-t="signIn">Увійти</button>
+      </div>
+      <div id="accStatus"></div>
+      <div style="margin:8px 0">
+        <button class="btn dim" id="accCopyLog" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg><span data-t="copyLog">Копіювати лог</span></button>
+        <pre id="accLogBox" class="hidden" style="margin-top:8px;padding:10px;border-radius:12px;background:rgba(255,255,255,.06);font-size:11px;line-height:1.35;white-space:pre-wrap;word-break:break-all;max-height:220px;overflow:auto;user-select:all;-webkit-user-select:all"></pre>
+      </div>
+      <div id="profBox" class="hidden">
+        <div class="sechead"><h2 data-t="profH">Швидкий вхід</h2></div>
+        <div class="card" style="padding:4px 14px" id="profList"></div>
+      </div>
+      <div class="sechead"><h2 data-t="uiSection">Інтерфейс</h2></div>
+      <div class="card" style="padding:10px 14px;display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <span style="font-size:14px;font-weight:600" data-t="uiTotal">Загальний розмір</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <button class="getbtn white" id="uiDec" style="padding:6px 12px;font-size:15px">−</button>
+            <button class="getbtn white" id="uiVal" style="padding:6px 10px;font-size:13px;min-width:54px">100%</button>
+            <button class="getbtn white" id="uiInc" style="padding:6px 12px;font-size:15px">+</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <span style="font-size:14px;font-weight:600" data-t="uiTab">Нижня панель</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <button class="getbtn white" id="tabDec" style="padding:6px 12px;font-size:15px">−</button>
+            <button class="getbtn white" id="tabVal" style="padding:6px 10px;font-size:13px;min-width:54px">100%</button>
+            <button class="getbtn white" id="tabInc" style="padding:6px 12px;font-size:15px">+</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <span style="font-size:14px;font-weight:600;white-space:nowrap" data-t="uiGlass">Прозорість скла</span>
+          <div style="display:flex;align-items:center;gap:8px;flex:1;max-width:190px">
+            <input type="range" id="glassRange" min="0" max="90" value="5" style="width:100%;accent-color:var(--blue)">
+            <span id="glassVal" style="font-size:12px;color:var(--sub);min-width:34px;text-align:right">5%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<nav class="tabbar"><div class="inner"><div class="tab-pill" id="tabPill"></div>
+  <button data-tab="search" class="on"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5" stroke-linecap="round"/></svg></span><span data-t="tabSearch">Пошук</span></button>
+  <button data-tab="tf"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12l8-8"/><path d="M20 4L9 9l-4-1 3 3-1 5 3-3 4-1z"/><path d="M4 20l3.5-3.5"/></svg></span><span data-t="tabTf">TestFlight</span></button>
+  <button data-tab="dl"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg></span><span data-t="tabDl">Завантаження</span></button>
+  <button data-tab="purch"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span><span data-t="tabPurch">Покупки</span></button>
+  <button data-tab="acc"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.4-4 4-5.5 7.5-5.5s6.1 1.5 7.5 5.5"/></svg></span><span data-t="tabAcc">Акаунт</span></button>
+</div></nav>
+
+<div id="sheet" class="sheet hidden">
+  <div class="sheetbox" id="sheetBox"></div>
+</div>
+
+<script>
+'use strict';
+/* App Store UI for SideBot (ipatool). Thin client: every list,
+   download and install is done by the bot; this page only renders.
+   Auth = the same 24h launch token the Mini App URL carries (?t=).
+   Credentials (Apple ID password, 2FA code) travel in POST bodies
+   only — never in a URL, never in localStorage. */
+
+var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+try{ if(tg){ tg.expand(); tg.setBackgroundColor && tg.setBackgroundColor('#000000'); } }catch(e){}
+
+var API_TOKEN = (function(){
+  try{ return new URLSearchParams(location.search).get('t') || window.__LOCAL_TOKEN__ || ''; }
+  catch(e){ return window.__LOCAL_TOKEN__ || ''; }
+})();
+function el(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+var IC = {
+  arrowDl:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>',
+  share:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/><path d="M5 13v6h14v-6"/></svg>',
+  copy:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>',
+  trash:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/></svg>',
+  pencil:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4.5-1 10-10-3.5-3.5-10 10z"/><path d="M13.5 6.5L17 10"/></svg>',
+  folder:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7h7l2 2h9v10H3z"/></svg>',
+  doc:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/></svg>',
+  box:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8l9-4 9 4-9 4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M12 12v8"/></svg>',
+  cloud:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z"/><path d="M12 12v6"/><path d="M9.5 15.5L12 18l2.5-2.5"/></svg>',
+  check:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+  x:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  key:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="8" cy="8" r="3.5"/><path d="M10.5 10.5L20 20M17 17l2-2M14 14l2-2"/></svg>',
+  disk:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h13l3 3v11H4z"/><path d="M8 5v5h7V5"/><path d="M8 19v-5h8v5"/></svg>',
+  search:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5" stroke-linecap="round"/></svg>',
+  bolt:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>',
+  star:'<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l2.8 5.9 6.2.8-4.6 4.3 1.2 6.1L12 17.2 6.4 20.1l1.2-6.1L3 9.7l6.2-.8z"/></svg>',
+  user:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>',
+  warn:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>'
+};
+
+/* ---------- i18n (uk default; ru / en / de) ---------- */
+var I18N = {
+uk:{
+  searchTitle:'Пошук', searchPh:'Назва, App ID або посилання', recentH:'Недавні запити',
+  clearB:'Очистити', recentHint:'Натисни й тримай запит, щоб видалити його.',
+  overviewH:'Огляд', topFree:'Топ безкоштовних', topFreeSub:'Найпопулярніші безкоштовні',
+  topPaid:'Топ платних', topPaidSub:'Найпопулярніші платні', topGross:'Найкасовіші', topGrossSub:'Лідери за виручкою',
+  tabSearch:'Пошук', tabDl:'Завантаження', tabPurch:'Покупки', tabAcc:'Акаунт',
+  dlTitle:'Завантаження', dlPh:'Пошук за назвою, версією або Bundle ID',
+  purchTitle:'Покупки', purchPh:'Пошук покупок або App ID', pAll:'Усі', p1m:'1 місяць', p6m:'6 місяців', p1y:'1 рік',
+  accTitle:'Обліковий запис', accNote:'Пароль ніде не показується і не зберігається відкритим текстом. Якщо Apple попросить код — введи його тут сам; на код є 10 хвилин.',
+  pwL:'Пароль', signIn:'Увійти', profH:'Швидкий вхід', methodH:'Спосіб встановлення', methodK:'Спосіб встановлення',
+  accSwitch:'Увійти з іншим Apple ID',
+  get:'Отримати', install:'Встановити', open:'Відкрити', done:'Завершено', downloading:'Завантажую',
+  downloaded:'Завантажено', queued:'У черзі', failed:'Помилка', addTitle:'Додати завантаження',
+  addPh:'App ID або посилання на apps.apple.com', addGo:'Завантажити',
+  emptyDl:'Бібліотека порожня. Завантаж перший .ipa з Пошуку — він з’явиться тут.',
+  emptyDlHint:'Файли беруться з appstore_ipas/ та ipas/ на машині бота.',
+  emptyPurch:'Покупок не знайдено. Увійди в Apple ID на вкладці «Обліковий запис» і спробуй ще раз.',
+  emptySearch:'Нічого не знайдено. Спробуй іншу назву, App ID або посилання.',
+  noConnection:'Немає зв’язку з ботом.', loading:'Завантажую…', more:'Показати ще',
+  rank:'Місце', size:'Розмір', ver:'Версія', verHistory:'Історія', minsOs:'Мін. iOS', dev:'Розробник', cat:'Категорія',
+  relNotes:'Що нового', descL:'Опис', more2:'більше', less2:'згорнути', rating:'Оцінка',
+  chartFree:'Топ безкоштовних', chartPaid:'Топ платних', chartGross:'Найкасовіші',
+  chartsTitle:'Чарти', searchTitle2:'Результати пошуку',
+  errLicense:'Немає ліцензії на цей додаток. Для безкоштовного оформи ліцензію в чаті (Ліцензія і повторити) і спробуй ще раз.',
+  needAuth:'Потрібен вхід в Apple ID — вкладка «Обліковий запис».',
+  installQ:'Встановити на телефон?', installSub:'Підпис і встановлення виконує бот (продовження в чаті, якщо потрібно).',
+  deleted:'Видалено', deleteB:'Видалити', cancel:'Скасувати', redownload:'Повторно завантажити',
+  stageRunning:'Виконую вхід в Apple ID… це може тривати кілька хвилин, не закривай сторінку.',
+  stage2fa:'Apple надіслала код підтвердження. Введи 6 цифр:', codeBtn:'Підтвердити',
+  stageVerify:'Перевіряю код…', stageDone:'Вхід виконано',
+  codeLeft:'Залишилось секунд: %s', authed:'Виконано вхід як %s',
+  signedInAs:'Акаунт', noAcc:'Акаунт App Store не підключено.',
+  methodRust:'Rust (zsign + install-helper)', methodSiboot:'siboot', methodSideloader:'sideloader',
+  errShortPw:'Введи Apple ID і пароль.', errBadEmail:'Це не схоже на Apple ID (email).',
+  busyAuth:'Вхід уже виконується — зачекай.',
+  instApps:'Встановлені на iPhone', instAppsSub:'Вибрати стару версію (як у MuffinStore)', verSearchPh:'Пошук версії або ID…', verManualPh:'Ввести Version ID вручну', verManualGo:'Завантажити ID',
+  sapPrep:'Завантажую SAP-рантайм… %s%', sapWarm:'Готую SAP-рантайм у браузері…',
+  sapReady:'Швидкий режим готовий', sapOff:'Швидкий режим недоступний — вхід піде повільним способом',
+  fastOnly:'Швидкий вхід активний. Щоб завантажувати .ipa, увійди ще раз у режимі «Повільний» — завантаження йдуть через нього.',
+  stageSap:'Перевіряю пристрій…', hintPrepare:'Готую швидкий вхід…',
+  hintFallback:'Швидкий вхід не відповів — переходжу на повільний…',
+  tabTf:'TestFlight', tfTitle:'TestFlight', tfNote:'Бета-програми твого Apple ID. Сесія TestFlight окрема для кожного акаунта і зберігається, тому перемикання не просить пароль.',
+  tfActive:'Активні', tfIncompatible:'Несумісні', tfPast:'Минулі', tfPh:'Пошук бета-програми', tfGet:'Отримати', tfGetShort:'Завантажити',
+  tfUnavailable:'Недоступно', tfPastShort:'Минув', tfLoading:'Завантажую список бета-програм…', tfLoadHint:'Відкрий вкладку, коли Apple ID уже підключено — список підтягнеться сам.',
+  tfEmpty:'Тут порожньо.', tfDaysLeft:'%s дн.', tfExpired:'Термін минув', tfStarted:'Завантажую %s через TestFlight…', tfBundle:'Bundle ID', tfNoBuilds:'Немає активних білдів',
+  tfLoginTitle:'Вхід для TestFlight', tfLoginHint:'Apple дає TestFlight окрему сесію. Пароль іде лише до Apple і не зберігається; код 2FA — лише якщо Apple його попросить.', tfLoginPw:'Пароль', tfLoginCode:'Код 2FA (якщо є)', tfLoginGo:'Увійти для TestFlight', tfLoginRunning:'Входжу в Apple…', tfLoginUnavailable:'sideloader не знайдено — онови SideBot.', tfLoginNeed2fa:'Apple надіслав код на твої пристрої. Введи його й натисни ще раз.', tfLoginOk:'Сесію TestFlight збережено.', tfLoginBad:'Apple не прийняв дані для входу.',
+  tfLoginJump:'Показати форму входу', tfLogin2faShort:'Apple просить код 2FA — введи його вище.', tfLoginDetail:'Деталі:', tfLoginCodeSent:'Apple надіслав код на %s — введи його й натисни ще раз.',
+  tfErr_need_auth:'Спочатку увійди в Apple ID — на вкладці «Акаунт» або у формі входу для TestFlight.',
+  tfErr_need_sap:'SAP-двигун ще не готовий — відкрий App Store ще раз, або увійди для TestFlight.',
+  tfErr_tf_missing_cookies:'Неповна сесія TestFlight — увійди для TestFlight ще раз (пароль і код 2FA).',
+  tfErr_tf_auth_denied:'TestFlight не прийняв сесію — увійди для TestFlight ще раз.',
+  tfErr_tf_auth_http_500:'Apple повернув HTTP 500 (часто через неповні cookies) — увійди для TestFlight ще раз.',
+  tfErr_tf_auth_http_net:'Немає звʼязку з Apple TestFlight — перевір мережу й повтори.',
+  openStore:'Відкрити в App Store', retry:'Повторити',
+  accSavedH:'Збережені Apple ID', accAdd:'Додати', accSavedHint:'Перемикання в один тап: сесія, DSID і cookies кожного акаунта зберігаються окремо.',
+  accActive:'Активний', accSwitchTo:'Перемкнути', accDelete:'Видалити', accDeleteQ:'Видалити збережений Apple ID %s?', accDeleted:'Акаунт видалено', accSwitched:'Перемкнуто на %s', accLogout:'Вийти з акаунта',
+  regionTitle:'Регіон App Store', regionPh:'Назва, ISO-код або StoreFront ID', copyLog:'Копіювати лог', logCopied:'Лог скопійовано (браузер + бот)', logOpened:'Лог відкрито нижче', authFast:'Швидкий', authSlow:'Повільний',
+  items:'об’єктів', choose:'обрати', delistedTag:'Немає в App Store — доступно з покупок',
+  copied:'Скопійовано', fldTitle:'Вміст папки', fldEmpty:'Папка порожня', pathCopied:'Шлях скопійовано', delFailed:'Помилка видалення',
+  purchBg:'Підтягую покупки у фоні (~1–1.5 хв), можна користуватися іншими вкладками…',
+  profEdit:'Редагувати профіль', profEditShort:'Редагувати', profPwNew:'Новий пароль (необовʼязково)', profPwKeep:'Залиш порожнім, щоб не змінювати',
+  save:'Зберегти', saved:'Збережено', profDelQ:'Видалити швидкий вхід %s?', signedOut:'Вийшли з акаунта',
+  shareIpa:'Поділитися / Зберегти .ipa', shareIpaShort:'Поділитися .ipa',
+  otaTitle:'OTA встановлення', otaHint:'Натисни кнопку нижче, щоб iOS почав встановлення (у PWA-режимі потрібен прямий дотик).', otaGo:'Підтвердити встановлення',
+  unitGB:' ГБ', unitMB:' МБ', unitKB:' КБ', unitB:' Б',
+  verLatest:'Остання версія', verNone:'Історію версій не знайдено', verNewest:'найновіша',
+  verHint:'Стару версію Apple віддає лише для додатків, які вже є в цьому Apple ID (потрібна ліцензія).',
+  tfErr_tf_auth_http_502:'Apple TestFlight (gsa.apple.com) відповів 502 — сервіс тимчасово недоступний. Спробуй пізніше, повторний вхід не потрібен.',
+  tfErr_tf_auth_http_503:'Apple TestFlight (gsa.apple.com) відповів 503 — сервіс зараз недоступний. Спробуй пізніше, повторний вхід не потрібен.',
+  tfErr_tf_auth_http_504:'Apple TestFlight (gsa.apple.com) не відповів вчасно. Спробуй пізніше.',
+  tfErr_tf_http_502:'Apple TestFlight відповів 502 — онови список пізніше.',
+  tfErr_tf_http_503:'Apple TestFlight відповів 503 (gsa.apple.com недоступний) — онови список пізніше.',
+  tfErr_tf_http_504:'Apple TestFlight не відповів вчасно — онови список пізніше.',
+  uiSection:'Інтерфейс', uiTotal:'Загальний розмір', uiTab:'Нижня панель', uiGlass:'Прозорість скла', openB:'Відкрити ›', refreshB:'Оновити'
+},
+ru:{
+  searchTitle:'Поиск', searchPh:'Название, App ID или ссылка', recentH:'Недавние запросы',
+  clearB:'Очистить', recentHint:'Нажмите и удерживайте запрос, чтобы удалить его.',
+  overviewH:'Обзор', topFree:'Топ бесплатных', topFreeSub:'Самые популярные бесплатные',
+  topPaid:'Топ платных', topPaidSub:'Самые популярные платные', topGross:'Самые кассовые', topGrossSub:'Лидеры по выручке',
+  tabSearch:'Поиск', tabDl:'Загрузки', tabPurch:'Покупки', tabAcc:'Аккаунт',
+  dlTitle:'Загрузки', dlPh:'Поиск по названию, версии или Bundle ID',
+  purchTitle:'Покупки', purchPh:'Поиск покупок или App ID', pAll:'Все', p1m:'1 месяц', p6m:'6 месяцев', p1y:'1 год',
+  accTitle:'Учётная запись', accNote:'Вход через ipatool: пароль нигде не показывается и не хранится открытым текстом. Если Apple попросит код — введите его здесь; на код есть 10 минут.',
+  pwL:'Пароль', signIn:'Войти', profH:'Быстрый вход', methodH:'Способ установки', methodK:'Способ установки',
+  accSwitch:'Войти с другим Apple ID',
+  get:'Получить', install:'Установить', open:'Открыть', done:'Завершено', downloading:'Загружаю',
+  downloaded:'Загружено', queued:'В очереди', failed:'Ошибка', addTitle:'Добавить загрузку',
+  addPh:'App ID или ссылка на apps.apple.com', addGo:'Загрузить',
+  emptyDl:'Библиотека пуста. Скачайте первый .ipa из Поиска — он появится здесь.',
+  emptyDlHint:'Файлы берутся из appstore_ipas/ и ipas/ на машине бота.',
+  emptyPurch:'Покупок не найдено. Войдите в Apple ID на вкладке «Учётная запись» и попробуйте снова.',
+  emptySearch:'Ничего не найдено. Попробуйте другое название, App ID или ссылку.',
+  noConnection:'Нет связи с ботом.', loading:'Загружаю…', more:'Показать ещё',
+  rank:'Место', size:'Размер', ver:'Версия', verHistory:'История', minsOs:'Мин. iOS', dev:'Разработчик', cat:'Категория',
+  relNotes:'Что нового', descL:'Описание', more2:'больше', less2:'свернуть', rating:'Оценка',
+  chartFree:'Топ бесплатных', chartPaid:'Топ платных', chartGross:'Самые кассовые',
+  chartsTitle:'Чарты', searchTitle2:'Результаты поиска',
+  errLicense:'Нет лицензии на это приложение. Для бесплатного оформите лицензию в чате  и повторите.',
+  needAuth:'Нужен вход в Apple ID — вкладка «Учётная запись».',
+  installQ:'Установить на телефон?', installSub:'Подпись и установку выполняет бот (продолжение в чате, если нужно).',
+  deleted:'Удалено', deleteB:'Удалить', cancel:'Отмена', redownload:'Повторно загрузить',
+  stageRunning:'Выполняю вход в Apple ID… это может занять несколько минут, не закрывайте страницу.',
+  stage2fa:'Apple отправила код подтверждения. Введите 6 цифр:', codeBtn:'Подтвердить',
+  stageVerify:'Проверяю код…', stageDone:'Вход выполнен',
+  codeLeft:'Осталось секунд: %s', authed:'Выполнен вход как %s',
+  signedInAs:'Аккаунт', noAcc:'Аккаунт App Store не подключён.',
+  methodRust:'Rust (zsign + install-helper)', methodSiboot:'siboot', methodSideloader:'sideloader',
+  errShortPw:'Введите Apple ID и пароль.', errBadEmail:'Это не похоже на Apple ID (email).',
+  busyAuth:'Вход уже выполняется — подождите.',
+  instApps:'Установленные на iPhone', instAppsSub:'Выбрать старую версию (как в MuffinStore)', verSearchPh:'Поиск версии или ID…', verManualPh:'Ввести Version ID вручную', verManualGo:'Скачать ID',
+  sapPrep:'Загружаю SAP-рантайм… %s%', sapWarm:'Готовлю SAP-рантайм в браузере…',
+  sapReady:'SAP готов — вход без ipatool', sapOff:'SAP недоступен — вход через ipatool',
+  fastOnly:'Быстрый вход активен. Чтобы скачивать .ipa, войди ещё раз в режиме ipatool — загрузки идут через него.',
+  stageSap:'Проверяю устройство через SAP…', hintPrepare:'Готовлю быстрый вход…',
+  hintFallback:'SAP не ответил — перехожу на ipatool…',
+  tabTf:'TestFlight', tfTitle:'TestFlight', tfNote:'Бета-программы твоего Apple ID. Сессия TestFlight отдельная для каждого аккаунта и сохраняется, поэтому переключение не просит пароль.',
+  tfActive:'Активные', tfIncompatible:'Несовместимые', tfPast:'Прошлые', tfPh:'Поиск бета-программы', tfGet:'Получить', tfGetShort:'Скачать',
+  tfUnavailable:'Недоступно', tfPastShort:'Прошёл', tfLoading:'Загружаю список бета-программ…', tfLoadHint:'Открой вкладку, когда Apple ID уже подключён — список подтянется сам.',
+  tfEmpty:'Здесь пусто.', tfDaysLeft:'%s дн.', tfExpired:'Срок истёк', tfStarted:'Загружаю %s через TestFlight…', tfBundle:'Bundle ID', tfNoBuilds:'Нет активных билдов',
+  tfLoginTitle:'Вход для TestFlight', tfLoginHint:'Apple даёт TestFlight отдельную сессию. Пароль идёт только в Apple и не сохраняется; код 2FA — только если Apple его попросит.', tfLoginPw:'Пароль', tfLoginCode:'Код 2FA (если есть)', tfLoginGo:'Войти для TestFlight', tfLoginRunning:'Вхожу в Apple…', tfLoginUnavailable:'sideloader не найден — обнови SideBot.', tfLoginNeed2fa:'Apple отправил код на твои устройства. Введи его и нажми ещё раз.', tfLoginOk:'Сессия TestFlight сохранена.', tfLoginBad:'Apple не принял данные для входа.',
+  tfLoginJump:'Показать форму входа', tfLogin2faShort:'Apple просит код 2FA — введи его выше.', tfLoginDetail:'Детали:', tfLoginCodeSent:'Apple отправил код на %s — введи его и нажми ещё раз.',
+  tfErr_need_auth:'Сначала войди в Apple ID — на вкладке «Аккаунт» или в форме входа для TestFlight.',
+  tfErr_need_sap:'SAP-движок ещё не готов — открой App Store ещё раз или войди для TestFlight.',
+  tfErr_tf_missing_cookies:'Неполная сессия TestFlight — войди для TestFlight ещё раз (пароль и код 2FA).',
+  tfErr_tf_auth_denied:'TestFlight не принял сессию — войди для TestFlight ещё раз.',
+  tfErr_tf_auth_http_500:'Apple вернул HTTP 500 (часто из-за неполных cookies) — войди для TestFlight ещё раз.',
+  tfErr_tf_auth_http_net:'Нет связи с Apple TestFlight — проверь сеть и повтори.',
+  openStore:'Открыть в App Store', retry:'Повторить',
+  accSavedH:'Сохранённые Apple ID', accAdd:'Добавить', accSavedHint:'Переключение в один тап: сессия, DSID и cookies каждого аккаунта хранятся отдельно.',
+  accActive:'Активный', accSwitchTo:'Переключить', accDelete:'Удалить', accDeleteQ:'Удалить сохранённый Apple ID %s?', accDeleted:'Аккаунт удалён', accSwitched:'Переключено на %s', accLogout:'Выйти из аккаунта',
+  regionTitle:'Регион App Store', regionPh:'Название, ISO-код или StoreFront ID', copyLog:'Копировать лог', logCopied:'Лог скопирован (браузер + бот)', logOpened:'Лог открыт ниже', authFast:'Быстрый', authSlow:'Медленный',
+  items:'объектов', choose:'выбрать', delistedTag:'Нет в App Store — доступно из покупок',
+  copied:'Скопировано', fldTitle:'Содержимое папки', fldEmpty:'Папка пуста', pathCopied:'Путь скопирован', delFailed:'Ошибка удаления',
+  purchBg:'Подтягиваю покупки в фоне (~1–1,5 мин), другими вкладками можно пользоваться…',
+  profEdit:'Редактировать профиль', profEditShort:'Редактировать', profPwNew:'Новый пароль (необязательно)', profPwKeep:'Оставь пустым, чтобы не менять',
+  save:'Сохранить', saved:'Сохранено', profDelQ:'Удалить быстрый вход %s?', signedOut:'Вы вышли из аккаунта',
+  shareIpa:'Поделиться / Сохранить .ipa', shareIpaShort:'Поделиться .ipa',
+  otaTitle:'OTA-установка', otaHint:'Нажми кнопку ниже, чтобы iOS начал установку (в PWA-режиме нужно прямое касание).', otaGo:'Подтвердить установку',
+  unitGB:' ГБ', unitMB:' МБ', unitKB:' КБ', unitB:' Б',
+  verLatest:'Последняя версия', verNone:'История версий не найдена', verNewest:'новейшая',
+  verHint:'Старую версию Apple отдаёт только для приложений, которые уже есть в этом Apple ID (нужна лицензия).',
+  tfErr_tf_auth_http_502:'Apple TestFlight (gsa.apple.com) ответил 502 — сервис временно недоступен. Попробуй позже, повторный вход не нужен.',
+  tfErr_tf_auth_http_503:'Apple TestFlight (gsa.apple.com) ответил 503 — сервис сейчас недоступен. Попробуй позже, повторный вход не нужен.',
+  tfErr_tf_auth_http_504:'Apple TestFlight (gsa.apple.com) не ответил вовремя. Попробуй позже.',
+  tfErr_tf_http_502:'Apple TestFlight ответил 502 — обнови список позже.',
+  tfErr_tf_http_503:'Apple TestFlight ответил 503 (gsa.apple.com недоступен) — обнови список позже.',
+  tfErr_tf_http_504:'Apple TestFlight не ответил вовремя — обнови список позже.',
+  uiSection:'Интерфейс', uiTotal:'Общий размер', uiTab:'Нижняя панель', uiGlass:'Прозрачность стекла', openB:'Открыть ›', refreshB:'Обновить'
+},
+en:{
+  searchTitle:'Search', searchPh:'Name, App ID or link', recentH:'Recent searches',
+  clearB:'Clear', recentHint:'Touch and hold a search to delete it.',
+  overviewH:'Overview', topFree:'Top Free', topFreeSub:'The most popular free apps',
+  topPaid:'Top Paid', topPaidSub:'The most popular paid apps', topGross:'Top Grossing', topGrossSub:'Revenue leaders',
+  tabSearch:'Search', tabDl:'Downloads', tabPurch:'Purchases', tabAcc:'Account',
+  dlTitle:'Downloads', dlPh:'Search by name, version or Bundle ID',
+  purchTitle:'Purchases', purchPh:'Search purchases or App ID', pAll:'All', p1m:'1 month', p6m:'6 months', p1y:'1 year',
+  accTitle:'Account', accNote:'Sign-in via ipatool: the password is never shown or stored in plain text. If Apple asks for a code, enter it right here; you have 10 minutes.',
+  pwL:'Password', signIn:'Sign in', profH:'Quick sign-in', methodH:'Install method', methodK:'Install method',
+  accSwitch:'Sign in with another Apple ID',
+  get:'Get', install:'Install', open:'Open', done:'Finished', downloading:'Downloading',
+  downloaded:'Downloaded', queued:'Queued', failed:'Failed', addTitle:'Add a download',
+  addPh:'App ID or apps.apple.com link', addGo:'Download',
+  emptyDl:'The library is empty. Download your first .ipa from Search — it will appear here.',
+  emptyDlHint:'Files come from appstore_ipas/ and ipas/ on the bot machine.',
+  emptyPurch:'No purchases found. Sign in with your Apple ID on the Account tab and try again.',
+  emptySearch:'Nothing found. Try another name, App ID or link.',
+  noConnection:'No connection to the bot.', loading:'Loading…', more:'Show more',
+  rank:'Rank', size:'Size', ver:'Version', minsOs:'Min. iOS', dev:'Developer', verHistory:'History', cat:'Category',
+  relNotes:"What's new", descL:'Description', more2:'more', less2:'less', rating:'Rating',
+  chartFree:'Top Free', chartPaid:'Top Paid', chartGross:'Top Grossing',
+  chartsTitle:'Charts', searchTitle2:'Search results',
+  errLicense:'No licence for this app. For a free app, take the licence in chat  and retry.',
+  needAuth:'Apple ID sign-in needed — see the Account tab.',
+  installQ:'Install on the phone?', installSub:'The bot signs and installs (continues in chat if needed).',
+  deleted:'Deleted', deleteB:'Delete', cancel:'Cancel', redownload:'Download again',
+  stageRunning:'Signing in to the Apple ID… this can take minutes, keep the page open.',
+  stage2fa:'Apple sent a verification code. Enter the 6 digits:', codeBtn:'Verify',
+  stageVerify:'Verifying the code…', stageDone:'Signed in',
+  codeLeft:'Seconds left: %s', authed:'Signed in as %s',
+  signedInAs:'Account', noAcc:'No App Store account connected.',
+  methodRust:'Rust (zsign + install-helper)', methodSiboot:'siboot', methodSideloader:'sideloader',
+  errShortPw:'Enter the Apple ID and password.', errBadEmail:'That does not look like an Apple ID (email).',
+  busyAuth:'A sign-in is already running — wait.',
+  instApps:'Installed on iPhone', instAppsSub:'Pick an older version (MuffinStore style)', verSearchPh:'Search version or ID…', verManualPh:'Enter Version ID manually', verManualGo:'Download ID',
+  sapPrep:'Downloading the SAP runtime… %s%', sapWarm:'Preparing the SAP runtime in the browser…',
+  sapReady:'SAP ready — sign-in without ipatool', sapOff:'SAP unavailable — sign-in goes through ipatool',
+  fastOnly:'Quick sign-in is active. To download .ipas, sign in once more in ipatool mode — downloads run through it.',
+  stageSap:'Verifying the device with SAP…', hintPrepare:'Preparing the quick sign-in…',
+  hintFallback:'SAP did not answer — switching to ipatool…',
+  tabTf:'TestFlight', tfTitle:'TestFlight', tfNote:'Beta programs of your Apple ID. Each account keeps its own TestFlight session, so switching never asks for a password.',
+  tfActive:'Active', tfIncompatible:'Incompatible', tfPast:'Past', tfPh:'Search beta programs', tfGet:'Get', tfGetShort:'Download',
+  tfUnavailable:'Unavailable', tfPastShort:'Ended', tfLoading:'Loading the beta list…', tfLoadHint:'Open the tab once an Apple ID is connected — the list loads by itself.',
+  tfEmpty:'Nothing here.', tfDaysLeft:'%s days', tfExpired:'Expired', tfStarted:'Downloading %s via TestFlight…', tfBundle:'Bundle ID', tfNoBuilds:'No active builds',
+  tfLoginTitle:'TestFlight sign-in', tfLoginHint:'Apple gives TestFlight its own session. The password goes only to Apple and is not stored; the 2FA code is needed only if Apple asks.', tfLoginPw:'Password', tfLoginCode:'2FA code (if any)', tfLoginGo:'Sign in for TestFlight', tfLoginRunning:'Signing in to Apple…', tfLoginUnavailable:'sideloader not found — update SideBot.', tfLoginNeed2fa:'Apple sent a code to your devices. Enter it and tap again.', tfLoginOk:'TestFlight session saved.', tfLoginBad:'Apple rejected the sign-in details.',
+  tfLoginJump:'Show the sign-in form', tfLogin2faShort:'Apple asks for a 2FA code — enter it above.', tfLoginDetail:'Details:', tfLoginCodeSent:'Apple sent a code to %s — enter it and tap again.',
+  tfErr_need_auth:'Sign in to your Apple ID first — on the Account tab or in the TestFlight sign-in form.',
+  tfErr_need_sap:'The SAP engine is not ready yet — open the App Store again, or sign in for TestFlight.',
+  tfErr_tf_missing_cookies:'Incomplete TestFlight session — sign in for TestFlight again (password and 2FA code).',
+  tfErr_tf_auth_denied:'TestFlight rejected the session — sign in for TestFlight again.',
+  tfErr_tf_auth_http_500:'Apple answered HTTP 500 (often incomplete cookies) — sign in for TestFlight again.',
+  tfErr_tf_auth_http_net:'No connection to Apple TestFlight — check the network and retry.',
+  openStore:'Open in App Store', retry:'Retry',
+  accSavedH:'Saved Apple IDs', accAdd:'Add', accSavedHint:'One-tap switching: each account keeps its own session, DSID and cookies.',
+  accActive:'Active', accSwitchTo:'Switch', accDelete:'Delete', accDeleteQ:'Delete the saved Apple ID %s?', accDeleted:'Account deleted', accSwitched:'Switched to %s', accLogout:'Sign out',
+  regionTitle:'App Store region', regionPh:'Name, ISO code or StoreFront ID', copyLog:'Copy log', logCopied:'Log copied (browser + bot)', logOpened:'Log opened below', authFast:'Fast', authSlow:'Slow',
+  items:'items', choose:'pick', delistedTag:'Gone from the App Store — available from purchases',
+  copied:'Copied', fldTitle:'Folder contents', fldEmpty:'The folder is empty', pathCopied:'Path copied', delFailed:'Delete failed',
+  purchBg:'Loading purchases in the background (~1–1.5 min), other tabs keep working…',
+  profEdit:'Edit profile', profEditShort:'Edit', profPwNew:'New password (optional)', profPwKeep:'Leave empty to keep it',
+  save:'Save', saved:'Saved', profDelQ:'Delete the saved sign-in %s?', signedOut:'Signed out',
+  shareIpa:'Share / Save .ipa', shareIpaShort:'Share .ipa',
+  otaTitle:'OTA install', otaHint:'Tap the button below so iOS starts the install (PWA mode needs a direct tap).', otaGo:'Confirm install',
+  unitGB:' GB', unitMB:' MB', unitKB:' KB', unitB:' B',
+  verLatest:'Latest version', verNone:'No version history found', verNewest:'newest',
+  verHint:'Apple serves an old build only for apps this Apple ID already owns (a licence is required).',
+  tfErr_tf_auth_http_502:'Apple TestFlight (gsa.apple.com) answered 502 — the service is temporarily down. Try later; no new sign-in is needed.',
+  tfErr_tf_auth_http_503:'Apple TestFlight (gsa.apple.com) answered 503 — the service is down right now. Try later; no new sign-in is needed.',
+  tfErr_tf_auth_http_504:'Apple TestFlight (gsa.apple.com) did not answer in time. Try later.',
+  tfErr_tf_http_502:'Apple TestFlight answered 502 — refresh the list later.',
+  tfErr_tf_http_503:'Apple TestFlight answered 503 (gsa.apple.com is down) — refresh the list later.',
+  tfErr_tf_http_504:'Apple TestFlight did not answer in time — refresh the list later.',
+  uiSection:'Interface', uiTotal:'Overall size', uiTab:'Bottom bar', uiGlass:'Glass opacity', openB:'Open ›', refreshB:'Refresh'
+},
+de:{
+  searchTitle:'Suche', searchPh:'Name, App ID oder Link', recentH:'Letzte Suchanfragen',
+  clearB:'Löschen', recentHint:'Zum Löschen einer Suche gedrückt halten.',
+  overviewH:'Überblick', topFree:'Top kostenlos', topFreeSub:'Die beliebtesten kostenlosen Apps',
+  topPaid:'Top kostenpflichtig', topPaidSub:'Die beliebtesten kostenpflichtigen Apps', topGross:'Umsatzstärkste', topGrossSub:'Nach Umsatz',
+  tabSearch:'Suche', tabDl:'Downloads', tabPurch:'Käufe', tabAcc:'Konto',
+  dlTitle:'Downloads', dlPh:'Nach Name, Version oder Bundle-ID suchen',
+  purchTitle:'Käufe', purchPh:'Käufe oder App-ID suchen', pAll:'Alle', p1m:'1 Monat', p6m:'6 Monate', p1y:'1 Jahr',
+  accTitle:'Konto', accNote:'Anmeldung über ipatool: Das Passwort wird nie angezeigt und nie im Klartext gespeichert. Fragt Apple nach einem Code, gib ihn hier ein; du hast 10 Minuten.',
+  pwL:'Passwort', signIn:'Anmelden', profH:'Schnellanmeldung', methodH:'Installationsmethode', methodK:'Installationsmethode',
+  accSwitch:'Mit anderer Apple-ID anmelden',
+  get:'Laden', install:'Installieren', open:'Öffnen', done:'Fertig', downloading:'Lade',
+  downloaded:'Geladen', queued:'In Warteschlange', failed:'Fehler', addTitle:'Download hinzufügen',
+  addPh:'App-ID oder apps.apple.com-Link', addGo:'Herunterladen',
+  emptyDl:'Die Bibliothek ist leer. Lade die erste .ipa aus der Suche — sie erscheint hier.',
+  emptyDlHint:'Dateien kommen aus appstore_ipas/ und ipas/ auf dem Bot-Rechner.',
+  emptyPurch:'Keine Käufe gefunden. Melde dich im Tab „Konto“ mit der Apple-ID an und versuche es erneut.',
+  emptySearch:'Nichts gefunden. Andere Suche, App-ID oder Link versuchen.',
+  noConnection:'Keine Verbindung zum Bot.', loading:'Lade…', more:'Mehr anzeigen',
+  rank:'Rang', size:'Größe', ver:'Version', minsOs:'Min. iOS', dev:'Entwickler', verHistory:'Verlauf', cat:'Kategorie',
+  relNotes:'Neu', descL:'Beschreibung', more2:'mehr', less2:'weniger', rating:'Bewertung',
+  chartFree:'Top kostenlos', chartPaid:'Top kostenpflichtig', chartGross:'Umsatzstärkste',
+  chartsTitle:'Charts', searchTitle2:'Suchergebnisse',
+  errLicense:'Keine Lizenz für diese App. Hole bei einer kostenlosen App die Lizenz im Chat  und versuche es erneut.',
+  needAuth:'Apple-ID-Anmeldung nötig — siehe Tab „Konto“.',
+  installQ:'Auf dem Telefon installieren?', installSub:'Der Bot signiert und installiert (Fortsetzung im Chat falls nötig).',
+  deleted:'Gelöscht', deleteB:'Löschen', cancel:'Abbrechen', redownload:'Erneut laden',
+  stageRunning:'Anmeldung bei der Apple-ID… das kann Minuten dauern, Seite offen lassen.',
+  stage2fa:'Apple hat einen Code geschickt. Gib die 6 Ziffern ein:', codeBtn:'Prüfen',
+  stageVerify:'Prüfe den Code…', stageDone:'Angemeldet',
+  codeLeft:'Sekunden übrig: %s', authed:'Angemeldet als %s',
+  signedInAs:'Konto', noAcc:'Kein App-Store-Konto verbunden.',
+  methodRust:'Rust (zsign + install-helper)', methodSiboot:'siboot', methodSideloader:'sideloader',
+  errShortPw:'Apple-ID und Passwort eingeben.', errBadEmail:'Das sieht nicht nach einer Apple-ID (E-Mail) aus.',
+  busyAuth:'Eine Anmeldung läuft bereits — warten.',
+  instApps:'Auf dem iPhone installiert', instAppsSub:'Ältere Version wählen (wie MuffinStore)', verSearchPh:'Version oder ID suchen…', verManualPh:'Version ID manuell eingeben', verManualGo:'ID laden',
+  sapPrep:'SAP-Runtime wird geladen… %s%', sapWarm:'SAP-Runtime wird im Browser vorbereitet…',
+  sapReady:'SAP bereit — Anmeldung ohne ipatool', sapOff:'SAP nicht verfügbar — Anmeldung über ipatool',
+  fastOnly:'Schnellanmeldung ist aktiv. Zum Laden von .ipas einmal im Modus ipatool anmelden — Downloads laufen darüber.',
+  stageSap:'Gerät wird über SAP geprüft…', hintPrepare:'Schnellanmeldung wird vorbereitet…',
+  hintFallback:'SAP antwortet nicht — Wechsel zu ipatool…',
+  tabTf:'TestFlight', tfTitle:'TestFlight', tfNote:'Beta-Programme deiner Apple-ID. Jedes Konto behält seine eigene TestFlight-Sitzung, daher fragt das Umschalten nie nach einem Passwort.',
+  tfActive:'Aktiv', tfIncompatible:'Inkompatibel', tfPast:'Vergangen', tfPh:'Beta-Programme suchen', tfGet:'Laden', tfGetShort:'Herunterladen',
+  tfUnavailable:'Nicht verfügbar', tfPastShort:'Beendet', tfLoading:'Beta-Liste wird geladen…', tfLoadHint:'Öffne den Tab, sobald eine Apple-ID verbunden ist — die Liste lädt von selbst.',
+  tfEmpty:'Hier ist nichts.', tfDaysLeft:'%s Tage', tfExpired:'Abgelaufen', tfStarted:'Lade %s über TestFlight…', tfBundle:'Bundle-ID', tfNoBuilds:'Keine aktiven Builds',
+  tfLoginTitle:'TestFlight-Anmeldung', tfLoginHint:'Apple gibt TestFlight eine eigene Sitzung. Das Passwort geht nur an Apple und wird nicht gespeichert; der 2FA-Code ist nur nötig, wenn Apple danach fragt.', tfLoginPw:'Passwort', tfLoginCode:'2FA-Code (falls vorhanden)', tfLoginGo:'Für TestFlight anmelden', tfLoginRunning:'Melde mich bei Apple an…', tfLoginUnavailable:'sideloader nicht gefunden — aktualisiere SideBot.', tfLoginNeed2fa:'Apple hat einen Code an deine Geräte geschickt. Gib ihn ein und tippe erneut.', tfLoginOk:'TestFlight-Sitzung gespeichert.', tfLoginBad:'Apple hat die Anmeldedaten abgelehnt.',
+  tfLoginJump:'Anmeldeformular zeigen', tfLogin2faShort:'Apple verlangt einen 2FA-Code — gib ihn oben ein.', tfLoginDetail:'Details:', tfLoginCodeSent:'Apple hat einen Code an %s geschickt — gib ihn ein und tippe erneut.',
+  tfErr_need_auth:'Melde dich zuerst mit der Apple-ID an — im Tab „Konto“ oder im TestFlight-Formular.',
+  tfErr_need_sap:'Die SAP-Engine ist noch nicht bereit — öffne den App Store erneut oder melde dich für TestFlight an.',
+  tfErr_tf_missing_cookies:'Unvollständige TestFlight-Sitzung — melde dich erneut für TestFlight an (Passwort und 2FA-Code).',
+  tfErr_tf_auth_denied:'TestFlight hat die Sitzung abgelehnt — melde dich erneut für TestFlight an.',
+  tfErr_tf_auth_http_500:'Apple antwortete mit HTTP 500 (oft unvollständige Cookies) — melde dich erneut für TestFlight an.',
+  tfErr_tf_auth_http_net:'Keine Verbindung zu Apple TestFlight — prüfe das Netzwerk und wiederhole.',
+  openStore:'In App Store öffnen', retry:'Wiederholen',
+  accSavedH:'Gespeicherte Apple-IDs', accAdd:'Hinzufügen', accSavedHint:'Umschalten mit einem Tipp: Sitzung, DSID und Cookies bleiben je Konto getrennt.',
+  accActive:'Aktiv', accSwitchTo:'Wechseln', accDelete:'Löschen', accDeleteQ:'Gespeicherte Apple-ID %s löschen?', accDeleted:'Konto gelöscht', accSwitched:'Gewechselt zu %s', accLogout:'Abmelden',
+  regionTitle:'App-Store-Region', regionPh:'Name, ISO-Code oder StoreFront-ID', copyLog:'Log kopieren', logCopied:'Log kopiert (Browser + Bot)', logOpened:'Log unten geöffnet', authFast:'Schnell', authSlow:'Langsam',
+  items:'Einträge', choose:'wählen', delistedTag:'Nicht mehr im App Store — aus Käufen verfügbar',
+  copied:'Kopiert', fldTitle:'Ordnerinhalt', fldEmpty:'Der Ordner ist leer', pathCopied:'Pfad kopiert', delFailed:'Löschen fehlgeschlagen',
+  purchBg:'Käufe werden im Hintergrund geladen (~1–1,5 Min), andere Tabs bleiben nutzbar…',
+  profEdit:'Profil bearbeiten', profEditShort:'Bearbeiten', profPwNew:'Neues Passwort (optional)', profPwKeep:'Leer lassen, um es zu behalten',
+  save:'Speichern', saved:'Gespeichert', profDelQ:'Gespeicherte Anmeldung %s löschen?', signedOut:'Abgemeldet',
+  shareIpa:'.ipa teilen / sichern', shareIpaShort:'.ipa teilen',
+  otaTitle:'OTA-Installation', otaHint:'Tippe unten, damit iOS die Installation startet (im PWA-Modus ist ein direkter Tipp nötig).', otaGo:'Installation bestätigen',
+  unitGB:' GB', unitMB:' MB', unitKB:' KB', unitB:' B',
+  verLatest:'Neueste Version', verNone:'Keine Versionshistorie gefunden', verNewest:'neueste',
+  verHint:'Apple liefert einen alten Build nur für Apps, die diese Apple-ID bereits besitzt (Lizenz nötig).',
+  tfErr_tf_auth_http_502:'Apple TestFlight (gsa.apple.com) antwortete 502 — der Dienst ist vorübergehend nicht erreichbar. Später erneut versuchen, eine neue Anmeldung ist nicht nötig.',
+  tfErr_tf_auth_http_503:'Apple TestFlight (gsa.apple.com) antwortete 503 — der Dienst ist gerade nicht erreichbar. Später erneut versuchen, eine neue Anmeldung ist nicht nötig.',
+  tfErr_tf_auth_http_504:'Apple TestFlight (gsa.apple.com) hat nicht rechtzeitig geantwortet. Später erneut versuchen.',
+  tfErr_tf_http_502:'Apple TestFlight antwortete 502 — Liste später aktualisieren.',
+  tfErr_tf_http_503:'Apple TestFlight antwortete 503 (gsa.apple.com nicht erreichbar) — Liste später aktualisieren.',
+  tfErr_tf_http_504:'Apple TestFlight hat nicht rechtzeitig geantwortet — Liste später aktualisieren.',
+  uiSection:'Oberfläche', uiTotal:'Gesamtgröße', uiTab:'Untere Leiste', uiGlass:'Glas-Transparenz', openB:'Öffnen ›', refreshB:'Aktualisieren'
+}};
+var LANG = 'uk';
+(function(){
+  try{
+    var saved = localStorage.getItem('as_lang');
+    if(saved && I18N[saved]) LANG = saved;
+    else if(typeof curLang !== 'undefined') LANG = curLang;
+  }catch(e){}
+  try{
+    var p = new URLSearchParams(location.search);
+    var l = p.get('lang');
+    if(l && I18N[l]) { LANG = l; localStorage.setItem('as_lang', l); }
+  }catch(e){}
+})();
+function T(k){ return (I18N[LANG] && I18N[LANG][k]) || I18N.uk[k] || k; }
+function applyI18n(){
+  document.documentElement.lang = LANG;
+  var els = document.querySelectorAll('[data-t]');
+  for(var i=0;i<els.length;i++) els[i].textContent = T(els[i].getAttribute('data-t'));
+  var phs = document.querySelectorAll('[data-ph]');
+  for(var j=0;j<phs.length;j++) phs[j].placeholder = T(phs[j].getAttribute('data-ph'));
+  var tts = document.querySelectorAll('[data-tt]');
+  for(var k=0;k<tts.length;k++) tts[k].title = T(tts[k].getAttribute('data-tt'));
+}
+
+/* ---------- api ---------- */
+window._asNetLog = [];
+/* APPSTORE_LOG: the full page-side trace the «Copy log» button sends.
+   150 lines are enough for one repro; secrets (password, 2FA code)
+   never enter it — only actions, timings and server text. */
+window.APPSTORE_LOG = [];
+function _lshort(v, n){
+  try{ var s = String(v == null ? '' : v); return s.length > (n || 160) ? s.slice(0, n || 160) + '…' : s; }catch(e){ return ''; }
+}
+function applog(msg){
+  try{
+    var ts = new Date().toTimeString().slice(0,8);
+    window.APPSTORE_LOG.push('[' + ts + '] ' + msg);
+    if(window.APPSTORE_LOG.length > 150) window.APPSTORE_LOG.shift();
+  }catch(e){}
+}
+function _logNetErr(path, msg){
+  try{
+    var ts = new Date().toTimeString().slice(0,8);
+    window._asNetLog.push('[' + ts + '] ' + path + ' -> ' + msg);
+    if(window._asNetLog.length > 30) window._asNetLog.shift();
+    applog('net ' + path + ' -> ' + msg);
+  }catch(e){}
+}
+try{ applog('page boot lang=' + LANG + ' ua=' + _lshort((typeof navigator !== 'undefined' ? navigator.userAgent : ''), 90)); }catch(e){}
+window.addEventListener('error', function(ev){
+  _logNetErr('JS error', (ev && ev.message ? ev.message : 'unknown') + (ev && ev.lineno ? ' @' + ev.lineno : ''));
+});
+window.addEventListener('unhandledrejection', function(ev){
+  var r = ev && ev.reason;
+  _logNetErr('JS promise', (r && r.message) ? r.message : String(r || 'rejected'));
+});
+function apiPost(path, body, timeoutMs){
+  return new Promise(function(resolve, reject){
+    var ms = timeoutMs || 30000;
+    var t0 = Date.now();
+    var act = (body && (body.action || body.act)) ? String(body.action || body.act) : '';
+    applog('api → ' + path + (act ? (' action=' + act) : '') + ' timeout=' + Math.round(ms/1000) + 's');
+    var to = setTimeout(function(){ _logNetErr(path, 'timeout ' + ms + 'ms'); reject(new Error('timeout ' + Math.round(ms/1000) + 's')); }, ms);
+    var b = { token: API_TOKEN, initData: (tg && tg.initData) ? tg.initData : '' };
+    for(var k in body) b[k] = body[k];
+    fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(b)})
+      .then(function(r){
+        clearTimeout(to);
+        var dt = Date.now() - t0;
+        if(r.status === 403){ applog('api ← ' + path + ' 403 forbidden ' + dt + 'ms'); _logNetErr(path, 'HTTP 403 forbidden'); reject(new Error('forbidden (403)')); return; }
+        if(!r.ok){ applog('api ← ' + path + ' HTTP ' + r.status + ' ' + dt + 'ms'); _logNetErr(path, 'HTTP ' + r.status); reject(new Error('http ' + r.status)); return; }
+        r.json().then(function(res){
+          var bad = res && (res.ok === false || res.ok === 0);
+          applog('api ← ' + path + ' ' + (bad ? 'ERR' : 'ok') + ' ' + dt + 'ms'
+                 + (res && (res.text || res.error) ? (' · ' + _lshort(res.text || res.error, 180)) : '')
+                 + (res && res.tfErr ? (' · tfErr=' + res.tfErr) : ''));
+          resolve(res);
+        }, function(je){
+          var m = 'bad json: ' + ((je && je.message) || je);
+          applog('api ← ' + path + ' bad json ' + (Date.now() - t0) + 'ms · ' + _lshort(m, 140));
+          _logNetErr(path, m);
+          reject(new Error(m));
+        });
+      }, function(e){
+        clearTimeout(to);
+        var m = (e && e.message) ? e.message : String(e || 'network error');
+        applog('api ← ' + path + ' FAILED ' + (Date.now() - t0) + 'ms · ' + _lshort(m, 140));
+        _logNetErr(path, m);
+        reject(new Error(m));
+      });
+  });
+}
+function api(cmd, body, timeoutMs){
+  var b = body || {};
+  if(!b.action) b.action = cmd;
+  return apiPost('appstore-api/' + cmd, b, timeoutMs);
+}
+
+var toastEl = null, toastTimer = null;
+function toast(msg, bad){
+  if(toastEl) toastEl.remove();
+  toastEl = document.createElement('div');
+  toastEl.className = 'toast' + (bad ? ' bad' : '');
+  toastEl.textContent = msg;
+  document.body.appendChild(toastEl);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ if(toastEl) toastEl.remove(); toastEl = null; }, bad ? 5200 : 2800);
+}
+
+/* ---------- state ---------- */
+var REGIONS = [{"c":"AE","sf":143481,"n":{"uk":"Обʼєднані Арабські Емірати","ru":"ОАЭ","de":"Vereinigte Arabische Emirate","en":"United Arab Emirates"}},{"c":"AF","sf":143610,"n":{"uk":"Афганістан","ru":"Афганистан","de":"Afghanistan","en":"Afghanistan"}},{"c":"AG","sf":143540,"n":{"uk":"Антигуа і Барбуда","ru":"Антигуа и Барбуда","de":"Antigua und Barbuda","en":"Antigua & Barbuda"}},{"c":"AI","sf":143538,"n":{"uk":"Ангілья","ru":"Ангилья","de":"Anguilla","en":"Anguilla"}},{"c":"AL","sf":143575,"n":{"uk":"Албанія","ru":"Албания","de":"Albanien","en":"Albania"}},{"c":"AM","sf":143524,"n":{"uk":"Вірменія","ru":"Армения","de":"Armenien","en":"Armenia"}},{"c":"AO","sf":143564,"n":{"uk":"Ангола","ru":"Ангола","de":"Angola","en":"Angola"}},{"c":"AR","sf":143505,"n":{"uk":"Аргентина","ru":"Аргентина","de":"Argentinien","en":"Argentina"}},{"c":"AT","sf":143445,"n":{"uk":"Австрія","ru":"Австрия","de":"Österreich","en":"Austria"}},{"c":"AU","sf":143460,"n":{"uk":"Австралія","ru":"Австралия","de":"Australien","en":"Australia"}},{"c":"AZ","sf":143568,"n":{"uk":"Азербайджан","ru":"Азербайджан","de":"Aserbaidschan","en":"Azerbaijan"}},{"c":"BA","sf":143612,"n":{"uk":"Боснія і Герцеговина","ru":"Босния и Герцеговина","de":"Bosnien und Herzegowina","en":"Bosnia & Herzegovina"}},{"c":"BB","sf":143541,"n":{"uk":"Барбадос","ru":"Барбадос","de":"Barbados","en":"Barbados"}},{"c":"BD","sf":143490,"n":{"uk":"Бангладеш","ru":"Бангладеш","de":"Bangladesch","en":"Bangladesh"}},{"c":"BE","sf":143446,"n":{"uk":"Бельгія","ru":"Бельгия","de":"Belgien","en":"Belgium"}},{"c":"BF","sf":143578,"n":{"uk":"Буркіна-Фасо","ru":"Буркина-Фасо","de":"Burkina Faso","en":"Burkina Faso"}},{"c":"BG","sf":143526,"n":{"uk":"Болгарія","ru":"Болгария","de":"Bulgarien","en":"Bulgaria"}},{"c":"BH","sf":143559,"n":{"uk":"Бахрейн","ru":"Бахрейн","de":"Bahrain","en":"Bahrain"}},{"c":"BJ","sf":143576,"n":{"uk":"Бенін","ru":"Бенин","de":"Benin","en":"Benin"}},{"c":"BM","sf":143542,"n":{"uk":"Бермудські Острови","ru":"Бермудские о-ва","de":"Bermuda","en":"Bermuda"}},{"c":"BN","sf":143560,"n":{"uk":"Бруней","ru":"Бруней","de":"Brunei Darussalam","en":"Brunei"}},{"c":"BO","sf":143556,"n":{"uk":"Болівія","ru":"Боливия","de":"Bolivien","en":"Bolivia"}},{"c":"BR","sf":143503,"n":{"uk":"Бразилія","ru":"Бразилия","de":"Brasilien","en":"Brazil"}},{"c":"BS","sf":143539,"n":{"uk":"Багамські Острови","ru":"Багамы","de":"Bahamas","en":"Bahamas"}},{"c":"BT","sf":143577,"n":{"uk":"Бутан","ru":"Бутан","de":"Bhutan","en":"Bhutan"}},{"c":"BW","sf":143525,"n":{"uk":"Ботсвана","ru":"Ботсвана","de":"Botsuana","en":"Botswana"}},{"c":"BY","sf":143565,"n":{"uk":"Білорусь","ru":"Беларусь","de":"Belarus","en":"Belarus"}},{"c":"BZ","sf":143555,"n":{"uk":"Беліз","ru":"Белиз","de":"Belize","en":"Belize"}},{"c":"CA","sf":143455,"n":{"uk":"Канада","ru":"Канада","de":"Kanada","en":"Canada"}},{"c":"CD","sf":143613,"n":{"uk":"Конго – Кіншаса","ru":"Конго - Киншаса","de":"Kongo-Kinshasa","en":"Congo - Kinshasa"}},{"c":"CG","sf":143582,"n":{"uk":"Конго – Браззавіль","ru":"Конго - Браззавиль","de":"Kongo-Brazzaville","en":"Congo - Brazzaville"}},{"c":"CH","sf":143459,"n":{"uk":"Швейцарія","ru":"Швейцария","de":"Schweiz","en":"Switzerland"}},{"c":"CI","sf":143527,"n":{"uk":"Кот-дʼІвуар","ru":"Кот-д’Ивуар","de":"Côte d’Ivoire","en":"Côte d’Ivoire"}},{"c":"CL","sf":143483,"n":{"uk":"Чилі","ru":"Чили","de":"Chile","en":"Chile"}},{"c":"CM","sf":143574,"n":{"uk":"Камерун","ru":"Камерун","de":"Kamerun","en":"Cameroon"}},{"c":"CN","sf":143465,"n":{"uk":"Китай","ru":"Китай","de":"China","en":"China"}},{"c":"CO","sf":143501,"n":{"uk":"Колумбія","ru":"Колумбия","de":"Kolumbien","en":"Colombia"}},{"c":"CR","sf":143495,"n":{"uk":"Коста-Рика","ru":"Коста-Рика","de":"Costa Rica","en":"Costa Rica"}},{"c":"CV","sf":143580,"n":{"uk":"Кабо-Верде","ru":"Кабо-Верде","de":"Cabo Verde","en":"Cape Verde"}},{"c":"CY","sf":143557,"n":{"uk":"Кіпр","ru":"Кипр","de":"Zypern","en":"Cyprus"}},{"c":"CZ","sf":143489,"n":{"uk":"Чехія","ru":"Чехия","de":"Tschechien","en":"Czechia"}},{"c":"DE","sf":143443,"n":{"uk":"Німеччина","ru":"Германия","de":"Deutschland","en":"Germany"}},{"c":"DK","sf":143458,"n":{"uk":"Данія","ru":"Дания","de":"Dänemark","en":"Denmark"}},{"c":"DM","sf":143545,"n":{"uk":"Домініка","ru":"Доминика","de":"Dominica","en":"Dominica"}},{"c":"DO","sf":143508,"n":{"uk":"Домініканська Республіка","ru":"Доминиканская Республика","de":"Dominikanische Republik","en":"Dominican Republic"}},{"c":"DZ","sf":143563,"n":{"uk":"Алжир","ru":"Алжир","de":"Algerien","en":"Algeria"}},{"c":"EC","sf":143509,"n":{"uk":"Еквадор","ru":"Эквадор","de":"Ecuador","en":"Ecuador"}},{"c":"EE","sf":143518,"n":{"uk":"Естонія","ru":"Эстония","de":"Estland","en":"Estonia"}},{"c":"EG","sf":143516,"n":{"uk":"Єгипет","ru":"Египет","de":"Ägypten","en":"Egypt"}},{"c":"ES","sf":143454,"n":{"uk":"Іспанія","ru":"Испания","de":"Spanien","en":"Spain"}},{"c":"FI","sf":143447,"n":{"uk":"Фінляндія","ru":"Финляндия","de":"Finnland","en":"Finland"}},{"c":"FJ","sf":143583,"n":{"uk":"Фіджі","ru":"Фиджи","de":"Fidschi","en":"Fiji"}},{"c":"FM","sf":143591,"n":{"uk":"Мікронезія","ru":"Федеративные Штаты Микронезии","de":"Mikronesien","en":"Micronesia"}},{"c":"FR","sf":143442,"n":{"uk":"Франція","ru":"Франция","de":"Frankreich","en":"France"}},{"c":"GA","sf":143614,"n":{"uk":"Габон","ru":"Габон","de":"Gabun","en":"Gabon"}},{"c":"GB","sf":143444,"n":{"uk":"Велика Британія","ru":"Великобритания","de":"Vereinigtes Königreich","en":"United Kingdom"}},{"c":"GD","sf":143546,"n":{"uk":"Гренада","ru":"Гренада","de":"Grenada","en":"Grenada"}},{"c":"GE","sf":143615,"n":{"uk":"Грузія","ru":"Грузия","de":"Georgien","en":"Georgia"}},{"c":"GH","sf":143573,"n":{"uk":"Гана","ru":"Гана","de":"Ghana","en":"Ghana"}},{"c":"GM","sf":143584,"n":{"uk":"Гамбія","ru":"Гамбия","de":"Gambia","en":"Gambia"}},{"c":"GR","sf":143448,"n":{"uk":"Греція","ru":"Греция","de":"Griechenland","en":"Greece"}},{"c":"GT","sf":143504,"n":{"uk":"Гватемала","ru":"Гватемала","de":"Guatemala","en":"Guatemala"}},{"c":"GW","sf":143585,"n":{"uk":"Гвінея-Бісау","ru":"Гвинея-Бисау","de":"Guinea-Bissau","en":"Guinea-Bissau"}},{"c":"GY","sf":143553,"n":{"uk":"Гаяна","ru":"Гайана","de":"Guyana","en":"Guyana"}},{"c":"HK","sf":143463,"n":{"uk":"Гонконг, ОАР Китаю","ru":"Гонконг (САР)","de":"Sonderverwaltungsregion Hongkong","en":"Hong Kong SAR China"}},{"c":"HN","sf":143510,"n":{"uk":"Гондурас","ru":"Гондурас","de":"Honduras","en":"Honduras"}},{"c":"HR","sf":143494,"n":{"uk":"Хорватія","ru":"Хорватия","de":"Kroatien","en":"Croatia"}},{"c":"HU","sf":143482,"n":{"uk":"Угорщина","ru":"Венгрия","de":"Ungarn","en":"Hungary"}},{"c":"ID","sf":143476,"n":{"uk":"Індонезія","ru":"Индонезия","de":"Indonesien","en":"Indonesia"}},{"c":"IE","sf":143449,"n":{"uk":"Ірландія","ru":"Ирландия","de":"Irland","en":"Ireland"}},{"c":"IL","sf":143491,"n":{"uk":"Ізраїль","ru":"Израиль","de":"Israel","en":"Israel"}},{"c":"IN","sf":143467,"n":{"uk":"Індія","ru":"Индия","de":"Indien","en":"India"}},{"c":"IQ","sf":143617,"n":{"uk":"Ірак","ru":"Ирак","de":"Irak","en":"Iraq"}},{"c":"IS","sf":143558,"n":{"uk":"Ісландія","ru":"Исландия","de":"Island","en":"Iceland"}},{"c":"IT","sf":143450,"n":{"uk":"Італія","ru":"Италия","de":"Italien","en":"Italy"}},{"c":"JM","sf":143511,"n":{"uk":"Ямайка","ru":"Ямайка","de":"Jamaika","en":"Jamaica"}},{"c":"JO","sf":143528,"n":{"uk":"Йорданія","ru":"Иордания","de":"Jordanien","en":"Jordan"}},{"c":"JP","sf":143462,"n":{"uk":"Японія","ru":"Япония","de":"Japan","en":"Japan"}},{"c":"KE","sf":143529,"n":{"uk":"Кенія","ru":"Кения","de":"Kenia","en":"Kenya"}},{"c":"KG","sf":143586,"n":{"uk":"Киргизстан","ru":"Киргизия","de":"Kirgisistan","en":"Kyrgyzstan"}},{"c":"KH","sf":143579,"n":{"uk":"Камбоджа","ru":"Камбоджа","de":"Kambodscha","en":"Cambodia"}},{"c":"KN","sf":143548,"n":{"uk":"Сент-Кітс і Невіс","ru":"Сент-Китс и Невис","de":"St. Kitts und Nevis","en":"St. Kitts & Nevis"}},{"c":"KR","sf":143466,"n":{"uk":"Південна Корея","ru":"Республика Корея","de":"Südkorea","en":"South Korea"}},{"c":"KW","sf":143493,"n":{"uk":"Кувейт","ru":"Кувейт","de":"Kuwait","en":"Kuwait"}},{"c":"KY","sf":143544,"n":{"uk":"Кайманові Острови","ru":"о-ва Кайман","de":"Kaimaninseln","en":"Cayman Islands"}},{"c":"KZ","sf":143517,"n":{"uk":"Казахстан","ru":"Казахстан","de":"Kasachstan","en":"Kazakhstan"}},{"c":"LA","sf":143587,"n":{"uk":"Лаос","ru":"Лаос","de":"Laos","en":"Laos"}},{"c":"LB","sf":143497,"n":{"uk":"Ліван","ru":"Ливан","de":"Libanon","en":"Lebanon"}},{"c":"LC","sf":143549,"n":{"uk":"Сент-Люсія","ru":"Сент-Люсия","de":"St. Lucia","en":"St. Lucia"}},{"c":"LI","sf":143522,"n":{"uk":"Ліхтенштейн","ru":"Лихтенштейн","de":"Liechtenstein","en":"Liechtenstein"}},{"c":"LK","sf":143486,"n":{"uk":"Шрі-Ланка","ru":"Шри-Ланка","de":"Sri Lanka","en":"Sri Lanka"}},{"c":"LR","sf":143588,"n":{"uk":"Ліберія","ru":"Либерия","de":"Liberia","en":"Liberia"}},{"c":"LT","sf":143520,"n":{"uk":"Литва","ru":"Литва","de":"Litauen","en":"Lithuania"}},{"c":"LU","sf":143451,"n":{"uk":"Люксембург","ru":"Люксембург","de":"Luxemburg","en":"Luxembourg"}},{"c":"LV","sf":143519,"n":{"uk":"Латвія","ru":"Латвия","de":"Lettland","en":"Latvia"}},{"c":"LY","sf":143567,"n":{"uk":"Лівія","ru":"Ливия","de":"Libyen","en":"Libya"}},{"c":"MA","sf":143620,"n":{"uk":"Марокко","ru":"Марокко","de":"Marokko","en":"Morocco"}},{"c":"MD","sf":143523,"n":{"uk":"Молдова","ru":"Молдова","de":"Republik Moldau","en":"Moldova"}},{"c":"ME","sf":143619,"n":{"uk":"Чорногорія","ru":"Черногория","de":"Montenegro","en":"Montenegro"}},{"c":"MG","sf":143531,"n":{"uk":"Мадагаскар","ru":"Мадагаскар","de":"Madagaskar","en":"Madagascar"}},{"c":"MK","sf":143530,"n":{"uk":"Північна Македонія","ru":"Северная Македония","de":"Nordmazedonien","en":"North Macedonia"}},{"c":"ML","sf":143532,"n":{"uk":"Малі","ru":"Мали","de":"Mali","en":"Mali"}},{"c":"MM","sf":143570,"n":{"uk":"Мʼянма (Бірма)","ru":"Мьянма (Бирма)","de":"Myanmar","en":"Myanmar (Burma)"}},{"c":"MN","sf":143592,"n":{"uk":"Монголія","ru":"Монголия","de":"Mongolei","en":"Mongolia"}},{"c":"MO","sf":143515,"n":{"uk":"Макао, ОАР Китаю","ru":"Макао (САР)","de":"Sonderverwaltungsregion Macau","en":"Macao SAR China"}},{"c":"MR","sf":143590,"n":{"uk":"Мавританія","ru":"Мавритания","de":"Mauretanien","en":"Mauritania"}},{"c":"MS","sf":143547,"n":{"uk":"Монтсеррат","ru":"Монтсеррат","de":"Montserrat","en":"Montserrat"}},{"c":"MT","sf":143521,"n":{"uk":"Мальта","ru":"Мальта","de":"Malta","en":"Malta"}},{"c":"MU","sf":143533,"n":{"uk":"Маврикій","ru":"Маврикий","de":"Mauritius","en":"Mauritius"}},{"c":"MV","sf":143488,"n":{"uk":"Мальдіви","ru":"Мальдивы","de":"Malediven","en":"Maldives"}},{"c":"MW","sf":143589,"n":{"uk":"Малаві","ru":"Малави","de":"Malawi","en":"Malawi"}},{"c":"MX","sf":143468,"n":{"uk":"Мексика","ru":"Мексика","de":"Mexiko","en":"Mexico"}},{"c":"MY","sf":143473,"n":{"uk":"Малайзія","ru":"Малайзия","de":"Malaysia","en":"Malaysia"}},{"c":"MZ","sf":143593,"n":{"uk":"Мозамбік","ru":"Мозамбик","de":"Mosambik","en":"Mozambique"}},{"c":"NA","sf":143594,"n":{"uk":"Намібія","ru":"Намибия","de":"Namibia","en":"Namibia"}},{"c":"NE","sf":143534,"n":{"uk":"Нігер","ru":"Нигер","de":"Niger","en":"Niger"}},{"c":"NG","sf":143561,"n":{"uk":"Нігерія","ru":"Нигерия","de":"Nigeria","en":"Nigeria"}},{"c":"NI","sf":143512,"n":{"uk":"Нікарагуа","ru":"Никарагуа","de":"Nicaragua","en":"Nicaragua"}},{"c":"NL","sf":143452,"n":{"uk":"Нідерланди","ru":"Нидерланды","de":"Niederlande","en":"Netherlands"}},{"c":"NO","sf":143457,"n":{"uk":"Норвегія","ru":"Норвегия","de":"Norwegen","en":"Norway"}},{"c":"NP","sf":143484,"n":{"uk":"Непал","ru":"Непал","de":"Nepal","en":"Nepal"}},{"c":"NR","sf":143606,"n":{"uk":"Науру","ru":"Науру","de":"Nauru","en":"Nauru"}},{"c":"NZ","sf":143461,"n":{"uk":"Нова Зеландія","ru":"Новая Зеландия","de":"Neuseeland","en":"New Zealand"}},{"c":"OM","sf":143562,"n":{"uk":"Оман","ru":"Оман","de":"Oman","en":"Oman"}},{"c":"PA","sf":143485,"n":{"uk":"Панама","ru":"Панама","de":"Panama","en":"Panama"}},{"c":"PE","sf":143507,"n":{"uk":"Перу","ru":"Перу","de":"Peru","en":"Peru"}},{"c":"PG","sf":143597,"n":{"uk":"Папуа-Нова Гвінея","ru":"Папуа — Новая Гвинея","de":"Papua-Neuguinea","en":"Papua New Guinea"}},{"c":"PH","sf":143474,"n":{"uk":"Філіппіни","ru":"Филиппины","de":"Philippinen","en":"Philippines"}},{"c":"PK","sf":143477,"n":{"uk":"Пакистан","ru":"Пакистан","de":"Pakistan","en":"Pakistan"}},{"c":"PL","sf":143478,"n":{"uk":"Польща","ru":"Польша","de":"Polen","en":"Poland"}},{"c":"PT","sf":143453,"n":{"uk":"Португалія","ru":"Португалия","de":"Portugal","en":"Portugal"}},{"c":"PW","sf":143595,"n":{"uk":"Палау","ru":"Палау","de":"Palau","en":"Palau"}},{"c":"PY","sf":143513,"n":{"uk":"Парагвай","ru":"Парагвай","de":"Paraguay","en":"Paraguay"}},{"c":"QA","sf":143498,"n":{"uk":"Катар","ru":"Катар","de":"Katar","en":"Qatar"}},{"c":"RO","sf":143487,"n":{"uk":"Румунія","ru":"Румыния","de":"Rumänien","en":"Romania"}},{"c":"RS","sf":143500,"n":{"uk":"Сербія","ru":"Сербия","de":"Serbien","en":"Serbia"}},{"c":"RU","sf":143469,"n":{"uk":"Росія","ru":"Россия","de":"Russland","en":"Russia"}},{"c":"RW","sf":143621,"n":{"uk":"Руанда","ru":"Руанда","de":"Ruanda","en":"Rwanda"}},{"c":"SA","sf":143479,"n":{"uk":"Саудівська Аравія","ru":"Саудовская Аравия","de":"Saudi-Arabien","en":"Saudi Arabia"}},{"c":"SB","sf":143601,"n":{"uk":"Соломонові Острови","ru":"Соломоновы о-ва","de":"Salomonen","en":"Solomon Islands"}},{"c":"SC","sf":143599,"n":{"uk":"Сейшельські Острови","ru":"Сейшельские о-ва","de":"Seychellen","en":"Seychelles"}},{"c":"SE","sf":143456,"n":{"uk":"Швеція","ru":"Швеция","de":"Schweden","en":"Sweden"}},{"c":"SG","sf":143464,"n":{"uk":"Сінгапур","ru":"Сингапур","de":"Singapur","en":"Singapore"}},{"c":"SI","sf":143499,"n":{"uk":"Словенія","ru":"Словения","de":"Slowenien","en":"Slovenia"}},{"c":"SK","sf":143496,"n":{"uk":"Словаччина","ru":"Словакия","de":"Slowakei","en":"Slovakia"}},{"c":"SL","sf":143600,"n":{"uk":"Сьєрра-Леоне","ru":"Сьерра-Леоне","de":"Sierra Leone","en":"Sierra Leone"}},{"c":"SN","sf":143535,"n":{"uk":"Сенегал","ru":"Сенегал","de":"Senegal","en":"Senegal"}},{"c":"SR","sf":143554,"n":{"uk":"Суринам","ru":"Суринам","de":"Suriname","en":"Suriname"}},{"c":"ST","sf":143598,"n":{"uk":"Сан-Томе і Принсіпі","ru":"Сан-Томе и Принсипи","de":"São Tomé und Príncipe","en":"São Tomé & Príncipe"}},{"c":"SV","sf":143506,"n":{"uk":"Сальвадор","ru":"Сальвадор","de":"El Salvador","en":"El Salvador"}},{"c":"SZ","sf":143602,"n":{"uk":"Есватіні","ru":"Эсватини","de":"Eswatini","en":"Eswatini"}},{"c":"TC","sf":143552,"n":{"uk":"Острови Теркс і Кайкос","ru":"Тёркс и Кайкос","de":"Turks- und Caicosinseln","en":"Turks & Caicos Islands"}},{"c":"TD","sf":143581,"n":{"uk":"Чад","ru":"Чад","de":"Tschad","en":"Chad"}},{"c":"TH","sf":143475,"n":{"uk":"Таїланд","ru":"Таиланд","de":"Thailand","en":"Thailand"}},{"c":"TJ","sf":143603,"n":{"uk":"Таджикистан","ru":"Таджикистан","de":"Tadschikistan","en":"Tajikistan"}},{"c":"TM","sf":143604,"n":{"uk":"Туркменістан","ru":"Туркменистан","de":"Turkmenistan","en":"Turkmenistan"}},{"c":"TN","sf":143536,"n":{"uk":"Туніс","ru":"Тунис","de":"Tunesien","en":"Tunisia"}},{"c":"TO","sf":143608,"n":{"uk":"Тонга","ru":"Тонга","de":"Tonga","en":"Tonga"}},{"c":"TR","sf":143480,"n":{"uk":"Туреччина","ru":"Турция","de":"Türkei","en":"Türkiye"}},{"c":"TT","sf":143551,"n":{"uk":"Тринідад і Тобаго","ru":"Тринидад и Тобаго","de":"Trinidad und Tobago","en":"Trinidad & Tobago"}},{"c":"TW","sf":143470,"n":{"uk":"Тайвань","ru":"Тайвань","de":"Taiwan","en":"Taiwan"}},{"c":"TZ","sf":143572,"n":{"uk":"Танзанія","ru":"Танзания","de":"Tansania","en":"Tanzania"}},{"c":"UA","sf":143492,"n":{"uk":"Україна","ru":"Украина","de":"Ukraine","en":"Ukraine"}},{"c":"UG","sf":143537,"n":{"uk":"Уганда","ru":"Уганда","de":"Uganda","en":"Uganda"}},{"c":"US","sf":143441,"n":{"uk":"Сполучені Штати","ru":"Соединенные Штаты","de":"Vereinigte Staaten","en":"United States"}},{"c":"UY","sf":143514,"n":{"uk":"Уругвай","ru":"Уругвай","de":"Uruguay","en":"Uruguay"}},{"c":"UZ","sf":143566,"n":{"uk":"Узбекистан","ru":"Узбекистан","de":"Usbekistan","en":"Uzbekistan"}},{"c":"VC","sf":143550,"n":{"uk":"Сент-Вінсент і Гренадіни","ru":"Сент-Винсент и Гренадины","de":"St. Vincent und die Grenadinen","en":"St. Vincent & Grenadines"}},{"c":"VE","sf":143502,"n":{"uk":"Венесуела","ru":"Венесуэла","de":"Venezuela","en":"Venezuela"}},{"c":"VG","sf":143543,"n":{"uk":"Британські Віргінські Острови","ru":"Виргинские о-ва (Великобритания)","de":"Britische Jungferninseln","en":"British Virgin Islands"}},{"c":"VN","sf":143471,"n":{"uk":"Вʼєтнам","ru":"Вьетнам","de":"Vietnam","en":"Vietnam"}},{"c":"VU","sf":143609,"n":{"uk":"Вануату","ru":"Вануату","de":"Vanuatu","en":"Vanuatu"}},{"c":"XK","sf":143624,"n":{"uk":"Косово","ru":"Косово","de":"Kosovo","en":"Kosovo"}},{"c":"YE","sf":143571,"n":{"uk":"Ємен","ru":"Йемен","de":"Jemen","en":"Yemen"}},{"c":"ZA","sf":143472,"n":{"uk":"Південно-Африканська Республіка","ru":"Южно-Африканская Республика","de":"Südafrika","en":"South Africa"}},{"c":"ZM","sf":143622,"n":{"uk":"Замбія","ru":"Замбия","de":"Sambia","en":"Zambia"}},{"c":"ZW","sf":143605,"n":{"uk":"Зімбабве","ru":"Зимбабве","de":"Simbabwe","en":"Zimbabwe"}}];
+/* CTY stays as the compact lookup every other function already uses;
+   it is built from the full 177-region table above. */
+var CTY = {};
+(function(){
+  for(var i=0;i<REGIONS.length;i++){
+    var r = REGIONS[i], code = r.c.toLowerCase();
+    CTY[code] = [r.n.uk || r.n.en || r.c, r.c, r.sf];
+  }
+})();
+var REGION_BY = {};
+(function(){ for(var i=0;i<REGIONS.length;i++) REGION_BY[REGIONS[i].c.toLowerCase()] = REGIONS[i]; })();
+function regionName(code, lang){
+  var r = REGION_BY[String(code || '').toLowerCase()];
+  if(!r) return String(code || '').toUpperCase();
+  return r.n[lang || LANG] || r.n.en || r.c;
+}
+function regionSf(code){
+  var r = REGION_BY[String(code || '').toLowerCase()];
+  return r ? r.sf : 0;
+}
+var LANG_META = {uk:['УКР','Українська'], ru:['РУС','Русский'], en:['ENG','English'], de:['DEU','Deutsch']};
+var state = {
+  country: 'us', device: 'iphone',
+  chartKind: 'free', chartMode: false,
+  recent: [], dlq: '', pq: '', period: 'all', method: 'rust',
+  dl: [], purch: [], auth: null, accs: null, tf: null, dlTimer: null, accTimer: null, sapTask: null
+};
+try{
+  state.country = localStorage.getItem('as_country') || 'us';
+  if(!CTY[state.country]) state.country = 'us';
+  state.device = localStorage.getItem('as_device') || 'iphone';
+  state.method = localStorage.getItem('as_method') || 'rust';
+  state.recent = JSON.parse(localStorage.getItem('as_recent') || '[]');
+  if(!Array.isArray(state.recent)) state.recent = [];
+}catch(e){}
+function savePrefs(){
+  try{
+    localStorage.setItem('as_country', state.country);
+    localStorage.setItem('as_device', state.device);
+    localStorage.setItem('as_method', state.method);
+    localStorage.setItem('as_recent', JSON.stringify(state.recent.slice(0, 12)));
+  }catch(e){}
+}
+function rememberQuery(q){
+  q = String(q || '').trim();
+  if(!q) return;
+  state.recent = state.recent.filter(function(x){ return x !== q; });
+  state.recent.unshift(q);
+  state.recent = state.recent.slice(0, 12);
+  savePrefs();
+  renderRecent();
+}
+function dropRecent(q){
+  state.recent = state.recent.filter(function(x){ return x !== q; });
+  savePrefs(); renderRecent();
+}
+
+/* ---------- tabs ---------- */
+function showTab(name){
+  ['search','tf','dl','purch','acc'].forEach(function(t){
+    el('tab-' + t).classList.toggle('hidden', t !== name);
+  });
+  var bs = document.querySelectorAll('.tabbar button');
+  for(var i=0;i<bs.length;i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-tab') === name);
+  if(window._syncTabPill) window._syncTabPill();
+  window.scrollTo(0, 0);
+  if(name === 'dl') refreshDownloads(true);
+  if(name === 'purch') refreshPurchases();
+  if(name === 'tf'){ refreshTf(false); sapPrepare(); }
+  if(name === 'acc'){ refreshAccount(true); refreshAccounts(); sapPrepare(); }
+  else if(SAP_PREP.timer){ clearTimeout(SAP_PREP.timer); SAP_PREP.timer = null; }
+}
+document.querySelectorAll('.tabbar button').forEach(function(b){
+  b.addEventListener('click', function(){ showTab(b.getAttribute('data-tab')); });
+});
+if(el('astAccTop')) el('astAccTop').addEventListener('click', function(){ showTab('acc'); });
+
+/* ---------- rendering helpers ---------- */
+function iconHtml(app, cls){
+  var u = app.icon || app.icon100 || '';
+  if(u) return '<img class="icon ' + (cls||'') + '" src="' + esc(u.replace(/\/\d+x\d+bb\.(png|jpg)/, '/200x200bb.$1')) + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'/sidebot-icon.png?v=2\'">';
+  var letter = (app.name || app.bundle || '?').trim().charAt(0).toUpperCase();
+  return '<span class="icon ph">' + esc(letter) + '</span>';
+}
+function bindRedl(root){
+  if(!root) return;
+  root.querySelectorAll('[data-redl]').forEach(function(b){
+    if(b._redlBound) return;
+    b._redlBound = true;
+    b.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      var app = JSON.parse(b.getAttribute('data-app'));
+      api('download', {bundle: app.bundle, appid: app.appid, name: app.name, country: state.country, icon: app.icon || '', size: app.size || 0}, 30000)
+        .then(function(r){
+          if(r.ok){ toast(r.text || T('downloading')); showTab('dl'); refreshDownloads(true); }
+          else toast(r.text || T('failed'), true);
+        }).catch(function(){ toast(T('noConnection'), true); });
+    });
+  });
+}
+/* #61: search / chart hits as a clean glass card - icon, name, seller,
+   bundle pill, a version line with History and one action row. The
+   data-* attributes are unchanged, so the delegated handlers still work. */
+function appCardHtml(app, opts){
+  var appJson = esc(JSON.stringify({bundle:app.bundle, appid:app.appid, name:app.name, version:app.version,
+    icon:app.icon||app.icon100, sizeText:app.sizeText, size:app.size}));
+  var sub = [app.seller || app.developer || '', app.category].filter(function(x){ return !!x; }).join(' · ');
+  var rate = app.rating ? ('<span class="appc-rate">' + esc(String(app.rating)) + '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg></span>') : '';
+  var caret = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+  var acts = app.delisted
+    ? ('<button type="button" class="getbtn" data-vers="' + esc(app.appid || app.bundle) + '" data-app=\'' + appJson + '\'>' + esc(T('ver')) + '</button>'
+       + '<button type="button" class="getbtn primary" data-redl="' + esc(app.bundle || '') + '" data-app=\'' + appJson + '\'>' + IC.cloud + ' ' + esc(T('redownload')) + '</button>')
+    : ('<button type="button" class="getbtn" data-vers="' + esc(app.appid || app.bundle) + '" data-app=\'' + appJson + '\'>' + esc(T('ver')) + '</button>'
+       + '<button type="button" class="getbtn primary" data-get="' + esc(app.bundle || app.appid) + '" data-app=\'' + appJson + '\'>' + IC.arrowDl + ' ' + esc(T('get')) + '</button>');
+  return '<div class="appcard" data-approw="' + esc(app.bundle || '') + '" data-appid="' + esc(app.appid || '') + '">'
+    + '<div class="appc-head">' + iconHtml(app)
+    + '<div class="appc-meta"><div class="appc-nm">' + esc(app.name || app.bundle || '?') + '</div>'
+    + (sub ? '<div class="appc-sub">' + esc(sub) + '</div>' : '')
+    + (app.bundle ? '<div class="appc-pill">' + esc(app.bundle) + '</div>' : '')
+    + '</div>' + rate + '</div>'
+    + '<div class="appc-ver"><span class="appc-vlabel">' + esc(T('ver')) + ': ' + esc(app.version || '—')
+    + (app.sizeText ? ' · ' + esc(app.sizeText) : '') + '</span>'
+    + '<button type="button" class="histbtn" data-vers="' + esc(app.appid || app.bundle) + '" data-app=\'' + appJson + '\'>'
+    + esc(T('verHistory')) + caret + '</button></div>'
+    + '<div class="appc-acts">' + acts + '</div>'
+    + '</div>';
+}
+function appRow(app, opts){
+  opts = opts || {};
+  var btnHtml = '';
+  var sub2 = [];
+  if(app.rank) sub2.push('<span class="rk">' + app.rank + '</span>');
+  if(app.category) sub2.push(esc(app.category));
+  var sub = sub2.join(' · ');
+  var size = app.sizeText ? '<div class="sz">' + esc(app.sizeText) + '</div>' : '';
+  if(opts.mode === 'chart' || opts.mode === 'search'){ return appCardHtml(app, opts); }
+  if(false){
+    var appJson = esc(JSON.stringify({bundle:app.bundle, appid:app.appid, name:app.name, version:app.version, icon:app.icon||app.icon100, sizeText:app.sizeText, size:app.size}));
+    if(app.delisted){
+      btnHtml = '<button class="getbtn white" data-vers="' + esc(app.appid || app.bundle) + '" data-app=\'' + appJson + '\' style="margin-right:4px">Version</button>'
+        + '<button class="cloud" data-redl="' + esc(app.bundle || '') + '" data-app=\'' + appJson + '\' title="' + T('redownload') + '">' + IC.cloud + '</button>';
+    } else {
+      btnHtml = '<button class="getbtn white" data-vers="' + esc(app.appid || app.bundle) + '" data-app=\'' + appJson + '\' style="margin-right:4px">Version</button>'
+        + '<button class="getbtn" data-get="' + esc(app.bundle || app.appid) + '" data-app=\'' + appJson + '\'>' + T('get') + '</button>';
+    }
+  } else if(opts.mode === 'purch'){
+    var pJson = esc(JSON.stringify({bundle:app.bundle, appid:app.appid, name:app.name}));
+    btnHtml = '<button class="getbtn white" data-vers="' + esc(app.appid || app.bundle) + '" data-app=\'' + pJson + '\' style="margin-right:4px">Version</button>'
+      + '<button class="cloud" data-redl="' + esc(app.bundle || '') + '" data-app=\'' + pJson + '\' title="' + T('redownload') + '">' + IC.cloud + '</button>';
+  }
+  var badge = '';
+  if(app.delisted){
+    badge = '<div class="badge-dl" style="color:#ffb340">' + esc(T('delistedTag')) + '</div>';
+  }
+  if(opts.mode === 'purch' && app.downloadedVersion){
+    badge = '<div class="badge-dl">' + IC.check + ' ' + T('downloaded') + ': ' + esc(app.downloadedVersion) + '</div>';
+  }
+  var dateLine = '';
+  if(opts.mode === 'purch' && app.purchasedAt){
+    var d = new Date(app.purchasedAt);
+    if(!isNaN(d)){
+      var loc = {uk:'uk-UA', ru:'ru-RU', de:'de-DE'}[LANG] || 'en-GB';
+      dateLine = '<div class="sz">' + esc(d.toLocaleDateString(loc)) + '</div>';
+    }
+  }
+  return '<div class="row" data-approw="' + esc(app.bundle || '') + '" data-appid="' + esc(app.appid || '') + '">'
+    + iconHtml(app)
+    + '<span class="meta"><span class="nm">' + esc(app.name || app.bundle || '?') + '</span>'
+    + (sub ? '<span class="sb">' + sub + '</span>' : '')
+    + (app.version ? '<span class="sb">' + esc(app.version) + '</span>' : '')
+    + size + dateLine + badge + '</span>'
+    + btnHtml + '</div>';
+}
+
+/* ---------- charts / search ---------- */
+function renderChartList(items){
+  el('chartList').innerHTML = items.length
+    ? items.map(function(a){ return appRow(a, {mode:'chart'}); }).join('')
+    : '<div class="empty">' + T('emptySearch') + '</div>';
+  /* Delisted rows in charts carry data-redl; without this binding the
+     cloud button did nothing at all. */
+  bindRedl(el('chartList'));
+}
+function openChart(kind){
+  if(el('chartSeg')) el('chartSeg').classList.remove('hidden');
+  state.chartKind = kind;
+  state.chartMode = true;
+  el('chartBox').classList.remove('hidden');
+  el('searchBox2').classList.add('hidden');
+  el('recentBox').classList.add('hidden');
+  var seg = el('chartSeg').querySelectorAll('button');
+  for(var i=0;i<seg.length;i++) seg[i].classList.toggle('on', seg[i].getAttribute('data-k') === kind);
+  el('chartTitle').textContent = T('chart' + kind.charAt(0).toUpperCase() + kind.slice(1)) + ' · ' + CTY[state.country][0];
+  el('chartList').innerHTML = '<div class="empty"><span class="spin"></span>' + T('loading') + '</div>';
+  api('charts', {kind: kind, country: state.country, device: state.device, limit: 30}, 40000)
+    .then(function(r){
+      if(!r.ok){ toast(r.text || T('noConnection'), true); el('chartList').innerHTML = '<div class="empty">' + esc(r.text || '') + '</div>'; return; }
+      renderChartList(r.items || []);
+    })
+    .catch(function(e){
+      el('chartList').innerHTML = '<div class="empty">' + T('noConnection') + '</div>';
+      toast(T('noConnection'), true);
+    });
+}
+function renderSearchResults(items){
+  el('searchBox2').classList.remove('hidden');
+  el('chartBox').classList.add('hidden');
+  el('recentBox').classList.add('hidden');
+  showResults();
+  el('searchList').innerHTML = items.length
+    ? items.map(function(a){ return appRow(a, {mode:'search'}); }).join('')
+    : '<div class="empty">' + T('emptySearch') + '</div>';
+  bindRedl(el('searchList'));
+}
+function showResults(){
+  var ob = el('overviewBox');
+  if(ob) ob.classList.add('hidden');
+}
+function showOverview(){
+  var ob = el('overviewBox');
+  if(ob) ob.classList.remove('hidden');
+  el('searchBox2').classList.add('hidden');
+  el('chartBox').classList.add('hidden');
+  renderRecent();
+}
+function runSearch(q){
+  q = String(q || '').trim();
+  if(!q) return;
+  el('searchList').innerHTML = '<div class="empty"><span class="spin"></span>' + T('loading') + '</div>';
+  el('searchBox2').classList.remove('hidden');
+  el('chartBox').classList.add('hidden');
+  el('recentBox').classList.add('hidden');
+  rememberQuery(q);
+  api('search', {query: q, country: state.country, device: state.device, limit: 25}, 45000)
+    .then(function(r){
+      if(!r.ok){ toast(r.text || T('noConnection'), true); el('searchList').innerHTML = '<div class="empty">' + esc(r.text || '') + '</div>'; return; }
+      renderSearchResults(r.items || []);
+    })
+    .catch(function(e){ var m = (e && e.message && e.message !== 'Failed to fetch') ? (' (' + e.message + ')') : ''; el('searchList').innerHTML = '<div class="empty">' + T('noConnection') + m + '</div>'; });
+}
+function renderRecent(){
+  var box = el('recentBox'), row = el('recentRow');
+  if(!state.recent.length){ box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  row.innerHTML = state.recent.map(function(q){
+    return '<button class="chip sm" data-rq="' + esc(q) + '">' + IC.search + ' ' + esc(q.length > 22 ? q.slice(0, 22) + '…' : q) + '</button>';
+  }).join('');
+  row.querySelectorAll('[data-rq]').forEach(function(b){
+    var t = null;
+    b.addEventListener('click', function(){ runSearch(b.getAttribute('data-rq')); });
+    b.addEventListener('touchstart', function(){ t = setTimeout(function(){ dropRecent(b.getAttribute('data-rq')); t = null; }, 550); }, {passive:true});
+    b.addEventListener('touchend', function(){ if(t){ clearTimeout(t); t = null; } });
+    b.addEventListener('contextmenu', function(ev){ ev.preventDefault(); dropRecent(b.getAttribute('data-rq')); });
+  });
+}
+el('recentClear').addEventListener('click', function(){ state.recent = []; savePrefs(); renderRecent(); });
+el('goFree').addEventListener('click', function(){ openChart('free'); });
+el('goPaid').addEventListener('click', function(){ openChart('paid'); });
+el('goGross').addEventListener('click', function(){ openChart('grossing'); });
+if(el('goInstalled')) el('goInstalled').addEventListener('click', openInstalled);
+function openInstalled(){
+  state.chartMode = false;
+  el('searchBox2').classList.add('hidden');
+  el('chartBox').classList.remove('hidden');
+  if(el('chartSeg')) el('chartSeg').classList.add('hidden');
+  el('chartTitle').textContent = T('instApps');
+  el('chartList').innerHTML = '<div class="empty"><span class="spin"></span>' + T('loading') + '</div>';
+  api('installed', {country: state.country}, 35000).then(function(r){
+    if(!r || !r.ok){
+      el('chartList').innerHTML = '<div class="empty">' + esc((r && r.text) || T('failed')) + '</div>';
+      return;
+    }
+    var all = r.items || [];
+    if(!all.length){
+      el('chartList').innerHTML = '<div class="empty">' + T('emptySearch') + '</div>';
+      return;
+    }
+    el('chartList').innerHTML = '<div class="searchbox" style="margin:8px 0"><input id="instFilter" type="search" placeholder="' + esc(T('searchPh')) + '" autocomplete="off"></div><div id="instRows"></div>';
+    function drawInst(q){
+      var ql = (q || '').trim().toLowerCase();
+      var rows = !ql ? all : all.filter(function(a){
+        return (a.name || '').toLowerCase().indexOf(ql) >= 0 || (a.bundle || '').toLowerCase().indexOf(ql) >= 0;
+      });
+      var box = el('instRows');
+      if(!box) return;
+      box.innerHTML = '<div class="card">' + rows.map(function(a){
+        var appJson = esc(JSON.stringify({bundle:a.bundle, appid:a.appid||0, name:a.name||a.bundle, version:a.version||'', icon:a.icon||'', size:a.size||0}));
+        return '<div class="row" data-vers="1" data-app="' + appJson + '" style="cursor:pointer">'
+          + iconHtml(a)
+          + '<span class="meta"><span class="nm">' + esc(a.name || a.bundle) + '</span>'
+          + '<span class="sb">' + esc(a.bundle) + (a.version ? (' · v' + esc(a.version)) : '') + '</span></span>'
+          + '<button class="getbtn white" data-vers="1" data-app="' + appJson + '">' + esc(T('ver')) + '</button>'
+          + '</div>';
+      }).join('') + '</div>';
+    }
+    drawInst('');
+    if(el('instFilter')) el('instFilter').addEventListener('input', function(){ drawInst(el('instFilter').value); });
+  }).catch(function(){
+    el('chartList').innerHTML = '<div class="empty">' + T('noConnection') + '</div>';
+  });
+}
+el('chartBack').addEventListener('click', function(){
+  state.chartMode = false;
+  el('chartBox').classList.add('hidden');
+  el('recentBox').classList.toggle('hidden', !state.recent.length || el('searchBox2').classList.contains('hidden') === false);
+});
+el('chartSeg').querySelectorAll('button').forEach(function(b){
+  b.addEventListener('click', function(){ openChart(b.getAttribute('data-k')); });
+});
+el('q').addEventListener('input', function(){
+  var v = String(el('q').value || '').trim();
+  if(_qTimer) clearTimeout(_qTimer);
+  if(v.length === 0){ showOverview(); return; }
+  if(v.length < 2) return;
+  _qTimer = setTimeout(function(){ runSearch(v); }, 350);
+});
+var _qTimer = null;
+el('q').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); runSearch(el('q').value); } });
+
+/* country / device / lang pickers */
+function renderPickers(){
+  el('ctyLbl').textContent = regionName(state.country, LANG);
+  el('devLbl').textContent = state.device === 'ipad' ? 'iPad' : 'iPhone';
+  var lm = LANG_META[LANG] || LANG_META.uk;
+  if(el('langLbl')) el('langLbl').textContent = lm[0];
+}
+/* Region picker: all 177 App Store storefronts (StoreFront ID + ISO-2),
+   live search across the localised name, English name and ISO code. */
+el('ctyChip').addEventListener('click', function(){
+  openSheet('<div class="sheet-title" style="font-size:17px;font-weight:700;margin-bottom:10px">'
+    + T('regionTitle') + ' <span style="opacity:.55;font-weight:600">(' + REGIONS.length + ')</span></div>'
+    + '<div class="field"><input id="ctyFind" type="search" placeholder="' + esc(T('regionPh')) + '" autocapitalize="off" autocorrect="off"></div>'
+    + '<div id="ctyList" style="max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>'
+    + '<button class="btn dim" id="ctyClose" style="margin-top:10px">' + T('cancel') + '</button>');
+  el('ctyClose').addEventListener('click', closeSheet);
+  function rank(r, q){
+    if(!q) return 0;
+    var code = r.c.toLowerCase(), uk = (r.n.uk || '').toLowerCase(),
+        en = (r.n.en || '').toLowerCase(), ru = (r.n.ru || '').toLowerCase(),
+        de = (r.n.de || '').toLowerCase();
+    if(code === q) return 0;
+    if(uk === q || en === q || ru === q || de === q) return 0;
+    if(code.indexOf(q) === 0 || uk.indexOf(q) === 0 || en.indexOf(q) === 0
+       || ru.indexOf(q) === 0 || de.indexOf(q) === 0) return 1;
+    if(code.indexOf(q) >= 0 || uk.indexOf(q) >= 0 || en.indexOf(q) >= 0
+       || ru.indexOf(q) >= 0 || de.indexOf(q) >= 0) return 2;
+    return -1;
+  }
+  function drawCty(q){
+    var ql = (q || '').trim().toLowerCase();
+    var box = el('ctyList');
+    if(!box) return;
+    var list = [];
+    for(var i=0;i<REGIONS.length;i++){
+      var rk = rank(REGIONS[i], ql);
+      if(rk >= 0) list.push({r: REGIONS[i], k: rk});
+    }
+    list.sort(function(a,b){ return a.k - b.k || regionName(a.r.c, LANG).localeCompare(regionName(b.r.c, LANG)); });
+    if(!list.length){
+      box.innerHTML = '<div class="recent">' + esc(T('emptySearch')) + '</div>';
+      return;
+    }
+    box.innerHTML = list.slice(0, 400).map(function(item){
+      var r = item.r, code = r.c.toLowerCase();
+      var cls = (code === state.country) ? 'btn' : 'btn dim';
+      return '<button class="' + cls + '" data-cpick="' + code + '" style="text-align:left;display:flex;align-items:center;gap:10px">'
+        + '<span style="flex:0 0 34px;height:24px;border-radius:7px;background:rgba(255,255,255,.10);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;letter-spacing:.4px">' + r.c + '</span>'
+        + '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(regionName(code, LANG)) + '</span>'
+        + '<span style="opacity:.5;font-size:11px;font-variant-numeric:tabular-nums">SF ' + r.sf + '</span></button>';
+    }).join('');
+    box.querySelectorAll('[data-cpick]').forEach(function(b){
+      b.addEventListener('click', function(){
+        state.country = b.getAttribute('data-cpick');
+        savePrefs(); renderPickers(); closeSheet();
+        if(state.chartMode) openChart(state.chartKind);
+        if(state.tfLoaded) refreshTf(false);
+      });
+    });
+  }
+  drawCty('');
+  el('ctyFind').addEventListener('input', function(){ drawCty(el('ctyFind').value); });
+  setTimeout(function(){ var i = el('ctyFind'); if(i) i.focus(); }, 60);
+});
+if(el('langChip')){
+  el('langChip').addEventListener('click', function(){
+    var ls = ['uk', 'ru', 'en', 'de'];
+    openSheet('<div class="sheet-title" style="font-size:17px;font-weight:700;margin-bottom:10px">Мова / Language</div>'
+      + ls.map(function(k){
+          var m = LANG_META[k];
+          var cls = (k === LANG) ? 'btn' : 'btn dim';
+          return '<button class="' + cls + '" data-lpick="' + k + '" style="text-align:left;margin-bottom:6px"><span style="display:inline-block;min-width:34px;font-weight:800;letter-spacing:.4px">' + m[0] + '</span> ' + esc(m[1]) + '</button>';
+        }).join('')
+      + '<button class="btn dim" id="langClose" style="margin-top:4px">' + T('cancel') + '</button>');
+    el('langClose').addEventListener('click', closeSheet);
+    el('sheetBox').querySelectorAll('[data-lpick]').forEach(function(b){
+      b.addEventListener('click', function(){
+        LANG = b.getAttribute('data-lpick') || 'uk';
+        try{ localStorage.setItem('as_lang', LANG); }catch(e){}
+        applyI18n(); renderPickers(); renderDl(); renderAccount();
+        renderAccounts(); if(state.tfLoaded) renderTf();
+        closeSheet();
+      });
+    });
+  });
+}
+el('devChip').addEventListener('click', function(){
+  state.device = state.device === 'ipad' ? 'iphone' : 'ipad';
+  savePrefs(); renderPickers();
+  if(state.chartMode) openChart(state.chartKind);
+});
+
+/* ---------- downloads ---------- */
+function startDownload(app){
+  app = app || {};
+  var body = {bundle: app.bundle || '', appid: app.appid || 0, name: app.name || '',
+              version: app.version || '', icon: app.icon || '', version_id: app.version_id || '',
+              country: state.country};
+  applog('startDownload bundle=' + (app.bundle || '') + ' appid=' + (app.appid || 0)
+         + ' vid=' + (app.version_id || '') + ' name=' + _lshort(app.name || '', 60));
+  return api('download', body, 40000).then(function(r){
+    applog('startDownload ' + ((r && r.ok) ? 'ok key=' + (r.key || '') : 'FAILED')
+           + ' · ' + _lshort((r && r.text) || '', 140));
+    if(!r || !r.ok){ toast((r && r.text) || T('failed'), true); return r; }
+    toast(r.text || T('downloading'));
+    showTab('dl');
+    refreshDownloads(true);
+    return r;
+  }).catch(function(e){ applog('startDownload network fail · ' + _lshort((e && e.message) || e, 140)); toast(T('noConnection'), true); });
+}
+function dlActionHtml(item){
+  if(item.state === 'downloading' || item.state === 'starting'){
+    var ind = (item.progress === null || item.progress === undefined) ? ' ind' : '';
+    var p = item.progress != null ? (item.progress > 1 ? item.progress : item.progress * 100) : null;
+    if(p !== null) p = Math.max(0, Math.min(100, Math.round(p)));
+    var pct = p !== null ? (p + '%') : '';
+    return '<div style="flex:0 0 130px"><div class="prog' + ind + '"><i style="width:' + (p !== null ? p : 38) + '%"></i></div>'
+      + '<div class="dlstat">' + T('downloading') + (pct ? ' ' + pct : '') + (item.phase === 'auth' ? ' · ipatool' : '') + '</div></div>';
+  }
+  if(item.state === 'failed'){
+    var retrySvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>';
+    var storeSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
+    var openBtn = item.open_store_url
+      ? '<a class="getbtn white" href="' + esc(item.open_store_url) + '" target="_top" style="padding:4px 10px;font-size:12px;text-decoration:none;display:inline-flex;align-items:center">' + storeSvg + esc(T('openStore')) + '</a>'
+      : '';
+    return '<div style="flex:0 0 150px;display:flex;flex-direction:column;align-items:flex-end;gap:4px"><div class="dlstat err" style="text-align:right">' + IC.x + ' ' + T('failed') + '</div><div class="dlstat err" style="text-align:right">' + esc((item.error || '').slice(0, 160)) + '</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' + openBtn
+      + '<button class="getbtn white" data-retrydl="' + esc(item.key || item.bundle || '') + '" style="padding:4px 10px;font-size:12px;display:inline-flex;align-items:center">' + retrySvg + esc(T('retry')) + '</button></div></div>';
+  }
+  return '<button class="getbtn white" data-inst="' + esc(item.file) + '">' + T('install') + '</button>'
+    + '<button class="cloud" data-shareipa="' + esc(item.file) + '" title="' + esc(T('shareIpaShort')) + '" style="font-size:16px;display:inline-flex;align-items:center;justify-content:center">' + IC.share + '</button>';
+}
+function renderDl(){
+  var q = state.dlq.trim().toLowerCase();
+  var items = state.dl.filter(function(a){
+    if(!q) return true;
+    return ((a.name || '') + ' ' + (a.bundle || '') + ' ' + (a.version || '') + ' ' + (a.file || '')).toLowerCase().indexOf(q) >= 0;
+  });
+  el('dlList').innerHTML = items.length
+    ? '<div class="recent" style="margin:2px 4px 8px">' + items.length + ' ' + T('items') + '</div><div class="card">' + items.map(function(a){
+        var badge = (a.state === 'done') ? '<div class="badge-ok">' + IC.check + ' ' + T('done') + '</div>' : '';
+        return '<div class="row">' + iconHtml(a)
+          + '<span class="meta"><span class="nm">' + esc(a.name || a.bundle || a.file) + '</span>'
+          + '<span class="sb">' + esc(a.version || '—') + ' · ' + esc(a.sizeText || '') + '</span>'
+          + (a.account ? '<span class="acc" title="' + esc(a.account) + '">' + IC.user + '<span>' + esc(a.account) + '</span></span>' : '')
+          + badge + '</span>'
+          + dlActionHtml(a)
+          + '<button class="cloud" data-deldl="' + esc(a.file || '') + '" data-delkey="' + esc(a.key || a.bundle || '') + '" style="color:var(--sub2)">' + IC.x + '</button>'
+          + '</div>';
+      }).join('') + '</div>'
+    : '<div class="empty">' + T('emptyDl') + '<br><span style="font-size:12.5px;color:var(--sub2)">' + T('emptyDlHint') + '</span></div>';
+  el('dlList').querySelectorAll('[data-inst]').forEach(function(b){
+    b.addEventListener('click', function(){ askInstall(b.getAttribute('data-inst')); });
+  });
+  el('dlList').querySelectorAll('[data-shareipa]').forEach(function(b){
+    b.addEventListener('click', function(){ shareIpa(b.getAttribute('data-shareipa')); });
+  });
+  el('dlList').querySelectorAll('[data-retrydl]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var k = b.getAttribute('data-retrydl') || '';
+      var it = state.dl.find(function(x){ return (x.key || x.bundle || '') === k; });
+      if(it) startDownload({appid: it.appid || '', bundle: it.bundle || '', name: it.name || '', version: it.version || '', icon: it.icon || '', version_id: it.version_id || ''});
+    });
+  });
+  el('dlList').querySelectorAll('[data-deldl]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var f = b.getAttribute('data-deldl') || '';
+      var k = b.getAttribute('data-delkey') || '';
+      api('delete', {file: f, key: k}, 30000).then(function(r){
+        if(r.ok){ toast(T('deleted')); refreshDownloads(true); }
+        else toast(r.text || T('failed'), true);
+      }).catch(function(){ toast(T('noConnection'), true); });
+    });
+  });
+}
+function refreshDownloads(first){
+  return api('downloads', {sap: sapState()}, 30000).then(function(r){
+    if(!r.ok) return;
+    state.dl = r.items || [];
+    if(r.ipa_dir){
+      state.ipaDir = r.ipa_dir;
+      var db = el('dlDirBar'), dp = el('dlDirPath');
+      if(db && dp){ dp.textContent = ''; dp.innerHTML = IC.folder + ' ' + esc(r.ipa_dir); db.classList.remove('hidden'); }
+    }
+    if(r.auth){
+      if(r.auth.email) state.accEmail = r.auth.email;
+      sapHandleTask(r.auth);
+    }
+    renderDl();
+    var live = state.dl.some(function(a){ return a.state === 'downloading' || a.state === 'starting'; });
+    if(live && !state.dlTimer) state.dlTimer = setInterval(function(){
+      var still = state.dl.some(function(a){ return a.state === 'downloading' || a.state === 'starting'; });
+      if(still) refreshDownloads(); else { clearInterval(state.dlTimer); state.dlTimer = null; }
+    }, 1200);
+  }).catch(function(){});
+}
+function copyStr(txt, msg){
+  function ok(){ toast(msg || T('copied')); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(ok).catch(function(){
+      var ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); }catch(e){}
+      document.body.removeChild(ta); ok();
+    });
+  } else {
+    var ta = document.createElement('textarea');
+    ta.value = txt; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(ta); ok();
+  }
+}
+function openFolderModal(folderId){
+  var fid = folderId || state.lastFolder || 'appstore_ipas';
+  state.lastFolder = fid;
+  openSheet('<h3>' + IC.folder + ' ' + esc(T('fldTitle')) + '</h3><div class="sub" style="margin:8px 0">' + esc(T('loading')) + '</div><button class="btn dim" id="fldClose">' + T('cancel') + '</button>');
+  el('fldClose').onclick = closeSheet;
+  api('folder_list', {folder: fid}, 15000).then(function(r){
+    if(!r || !r.ok){
+      openSheet('<h3>' + IC.folder + ' ' + esc(T('fldTitle')) + '</h3><div class="sub" style="color:var(--red);margin:8px 0">' + esc((r && r.text) || T('failed')) + '</div><button class="btn dim" id="fldClose">' + T('cancel') + '</button>');
+      el('fldClose').onclick = closeSheet;
+      return;
+    }
+    var tabs = (r.folders || []).map(function(f){
+      var act = (f.id === r.folder);
+      return '<button class="getbtn ' + (act ? '' : 'white') + '" data-fld="' + esc(f.id) + '" style="font-size:12px;padding:5px 10px">' + esc(f.id) + '</button>';
+    }).join(' ');
+    var files = r.files || [];
+    var rows = files.length ? files.map(function(f){
+      var isIpa = /\.ipa$/i.test(f.name || '');
+      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)">'
+        + '<div style="min-width:0;flex:1">'
+        + '<div style="font-size:13px;font-weight:600;word-break:break-all">' + (isIpa ? IC.box : IC.doc) + ' ' + esc(f.name) + '</div>'
+        + '<div style="font-size:11px;color:var(--sub)">' + esc(f.sizeText || '') + (f.mtime ? ' · ' + esc(f.mtime) : '') + '</div>'
+        + '</div>'
+        + (isIpa && r.folder !== 'ota' ? '<a class="cloud" href="' + esc(liveContainerUrl(f.name)) + '" target="_top" title="LiveContainer" style="font-size:15px;text-decoration:none;display:inline-flex">' + IC.box + '</a>' : '')
+        + (isIpa && r.folder !== 'ota' ? '<button class="cloud" data-fshare="' + esc(f.name) + '" style="font-size:15px;display:inline-flex">' + IC.share + '</button>' : '')
+        + '<button class="cloud" data-fdel="' + esc(f.name) + '" style="color:var(--red);font-size:15px;display:inline-flex">' + IC.trash + '</button>'
+        + '</div>';
+    }).join('') : '<div class="sub" style="padding:14px 0;text-align:center">' + esc(T('fldEmpty')) + '</div>';
+    openSheet(
+      '<h3>' + IC.folder + ' ' + esc(r.folder) + '</h3>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px">' + tabs + '</div>'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 9px;border-radius:9px;background:rgba(255,255,255,.06);font-size:11px;color:var(--sub);margin-bottom:8px">'
+      + '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(r.path || '') + ' (' + files.length + ' · ' + esc(r.totalText || '0 B') + ')</span>'
+      + '<button class="cloud" id="fldCopyPath" style="font-size:13px;flex:0 0 auto;display:inline-flex">' + IC.copy + '</button>'
+      + '</div>'
+      + '<div style="max-height:46vh;overflow-y:auto;margin-bottom:10px">' + rows + '</div>'
+      + '<button class="btn dim" id="fldClose">' + T('cancel') + '</button>'
+    );
+    el('fldClose').onclick = closeSheet;
+    if(el('fldCopyPath')) el('fldCopyPath').onclick = function(){ copyStr(r.path || '', T('pathCopied')); };
+    el('sheetBox').querySelectorAll('[data-fld]').forEach(function(b){
+      b.onclick = function(){ openFolderModal(b.getAttribute('data-fld')); };
+    });
+    el('sheetBox').querySelectorAll('[data-fshare]').forEach(function(b){
+      b.onclick = function(){ shareIpa(b.getAttribute('data-fshare')); };
+    });
+    el('sheetBox').querySelectorAll('[data-fdel]').forEach(function(b){
+      b.onclick = function(){
+        var fn = b.getAttribute('data-fdel');
+        api('folder_delete', {folder: r.folder, file: fn}, 15000).then(function(dr){
+          if(dr && dr.ok){
+            toast(T('deleted'));
+            openFolderModal(r.folder);
+            refreshDownloads();
+          } else {
+            toast((dr && dr.text) || T('delFailed'), true);
+          }
+        });
+      };
+    });
+  });
+}
+if(el('dlDirBar')) el('dlDirBar').addEventListener('click', function(){
+  openFolderModal(state.lastFolder || 'appstore_ipas');
+});
+el('dlq').addEventListener('input', function(){ state.dlq = el('dlq').value; renderDl(); });
+el('addDl').addEventListener('click', function(){
+  openSheet('<h3>' + T('addTitle') + '</h3>'
+    + '<div class="field"><input id="addIn" type="text" placeholder="' + esc(T('addPh')) + '"></div>'
+    + '<div class="field"><input id="addVerId" type="text" inputmode="numeric" placeholder="' + esc(T('verManualPh')) + '"></div>'
+    + '<div style="display:flex;gap:8px">'
+    + '<button class="btn dim" id="addVers" style="flex:1">' + T('ver') + '</button>'
+    + '<button class="btn" id="addGo" style="flex:1">' + T('addGo') + '</button>'
+    + '</div>'
+    + '<button class="btn dim" id="addCancel" style="margin-top:8px">' + T('cancel') + '</button>');
+  el('addCancel').addEventListener('click', closeSheet);
+  el('addVers').addEventListener('click', function(){
+    var v = el('addIn').value.trim();
+    if(!v) return;
+    openVersions({query: v, name: v, bundle: ''});
+  });
+  el('addGo').addEventListener('click', function(){
+    var v = el('addIn').value.trim();
+    var vid = el('addVerId').value.trim();
+    if(!v) return;
+    api('download', {query: v, version_id: vid, country: state.country}, 30000).then(function(r){
+      if(r.ok){ toast(r.text || T('downloading')); closeSheet(); showTab('dl'); refreshDownloads(true); }
+      else toast(r.text || T('failed'), true);
+    }).catch(function(){ toast(T('noConnection'), true); });
+  });
+  setTimeout(function(){ var i = el('addIn'); if(i) i.focus(); }, 60);
+});
+
+/* ---------- purchases ---------- */
+function refreshPurchases(){
+  if(window._purchBusy) return;
+  window._purchBusy = true;
+  if(window._purchPollTimer){ clearTimeout(window._purchPollTimer); window._purchPollTimer = null; }
+  if(!state.purch || !state.purch.length){
+    el('pList').innerHTML = '<div class="empty"><span class="spin"></span>' + T('loading') + '</div>';
+  }
+  if(window._purchSapTimer){ clearInterval(window._purchSapTimer); window._purchSapTimer = null; }
+  window._purchSapTimer = setInterval(function(){
+    api('auth', {action:'status', sap: sapState(), light: 1}, 10000).then(function(r){
+      if(r && r.ok && r.auth) sapHandleTask(r.auth);
+    }).catch(function(){});
+  }, 1000);
+  function stopSap(){
+    window._purchBusy = false;
+    if(window._purchSapTimer){ clearInterval(window._purchSapTimer); window._purchSapTimer = null; }
+  }
+  api('purchases', {country: state.country, period: state.period, query: state.pq, sap: sapState()}, 150000)
+    .then(function(r){
+      stopSap();
+      if(!r.ok){ el('pList').innerHTML = '<div class="empty">' + esc(r.text || T('noConnection')) + '</div>'; return; }
+      state.purch = r.items || [];
+      el('pAcc').textContent = r.email ? ('Account: ' + r.email) : T('noAcc');
+      if(r.error && !r.loading) toast(r.error, true);
+      var banner = r.loading
+        ? '<div class="recent" style="margin:2px 4px 10px;color:var(--blue)"><span class="spin"></span> ' + esc(T('purchBg')) + '</div>'
+        : '';
+      if(r.error && !r.loading) banner += '<div class="recent" style="margin:2px 4px 10px;color:#ffb340">⚠ ' + esc(r.error) + '</div>';
+      el('pList').innerHTML = state.purch.length
+        ? banner + '<div class="recent" style="margin:2px 4px 8px">' + state.purch.length + ' ' + T('items') + '</div><div class="card">'
+          + state.purch.map(function(a){ return appRow(a, {mode:'purch'}); }).join('') + '</div>'
+        : (banner || '<div class="empty">' + T('emptyPurch') + '</div>');
+      if(r.loading && !el('tab-purch').classList.contains('hidden')){
+        window._purchPollTimer = setTimeout(refreshPurchases, 6000);
+      }
+      bindRedl(el('pList'));
+    })
+    .catch(function(e){
+      stopSap();
+      el('pList').innerHTML = '<div class="empty">' + T('noConnection') + '<br><span style="font-size:12px;color:var(--sub2)">' + esc((e && e.message) || '') + '</span></div>';
+    });
+}
+el('pq').addEventListener('input', function(){
+  state.pq = el('pq').value;
+  clearTimeout(window._pt);
+  window._pt = setTimeout(refreshPurchases, 450);
+});
+el('pSeg').querySelectorAll('button').forEach(function(b){
+  b.addEventListener('click', function(){
+    state.period = b.getAttribute('data-p');
+    el('pSeg').querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x === b); });
+    refreshPurchases();
+  });
+});
+
+/* ---------- SAP runtime (proof computed on the phone) ---------- */
+/* iPadn's signer runs in a hidden same-origin iframe: WebKit executes
+   the Go/WASM signer and emulates Apple's store libraries there, so the
+   bot never has to run that CPU work. Commands: init, proof, provision,
+   sign — all answered over postMessage. Nothing here touches the Apple
+   ID password: it stays in the bot's login thread. */
+var SAPF = {frame: null, loading: null, loaded: false, seq: 0, wait: {},
+            ready: false, initing: null, err: '', pendingLoad: null};
+var SAP_PREP = {info: null, busy: false, timer: null, tries: 0};
+
+function sapPost(path, body, ms){
+  return apiPost(path, body, ms || 40000);
+}
+function sapEnsureFrame(){
+  if(SAPF.loaded) return Promise.resolve();
+  if(SAPF.loading) return SAPF.loading;
+  SAPF.loading = new Promise(function(resolve, reject){
+    var f = document.createElement('iframe');
+    f.setAttribute('title', 'SAP');
+    f.setAttribute('aria-hidden', 'true');
+    f.style.cssText = 'position:absolute;width:1px;height:1px;left:-3000px;top:0;border:0;opacity:0';
+    var to = setTimeout(function(){
+      SAPF.loading = null; SAPF.pendingLoad = null;
+      reject(new Error('sap frame timeout'));
+    }, 30000);
+    SAPF.pendingLoad = function(){ clearTimeout(to); resolve(); };
+    f.src = '/sap-runtime/sap-bridge.html';
+    document.body.appendChild(f);
+    SAPF.frame = f;
+  });
+  return SAPF.loading;
+}
+window.addEventListener('message', function(ev){
+  if(ev.origin !== location.origin) return;
+  var m = ev.data || {};
+  if(!m || m.sap !== true) return;
+  if(m.event === 'loaded'){
+    SAPF.loaded = true;
+    if(SAPF.pendingLoad){ var r = SAPF.pendingLoad; SAPF.pendingLoad = null; r(); }
+    return;
+  }
+  if(!m.id) return;
+  var w = SAPF.wait[m.id];
+  if(!w) return;
+  delete SAPF.wait[m.id];
+  clearTimeout(w.to);
+  if(m.ok) w.resolve(m.result || {});
+  else w.reject(new Error(m.error || 'SAP step failed'));
+});
+function sapSend(cmd, args, ms){
+  return sapEnsureFrame().then(function(){
+    return new Promise(function(resolve, reject){
+      var id = ++SAPF.seq;
+      var to = setTimeout(function(){
+        delete SAPF.wait[id];
+        reject(new Error('sap ' + cmd + ' timeout'));
+      }, ms || 120000);
+      SAPF.wait[id] = {resolve: resolve, reject: reject, to: to};
+      try{
+        SAPF.frame.contentWindow.postMessage({sap: true, id: id, cmd: cmd, args: args || {}}, location.origin);
+      }catch(e){
+        clearTimeout(to); delete SAPF.wait[id]; reject(e);
+      }
+    });
+  });
+}
+function sapInit(){
+  if(SAPF.ready) return Promise.resolve();
+  if(SAPF.initing) return SAPF.initing;
+  var _it0 = Date.now();
+  _logNetErr('sapInit', 'start');
+  SAPF.initing = sapSend('init', {token: API_TOKEN}, 300000).then(function(){
+    SAPF.ready = true; SAPF.err = ''; renderSapLine();
+    _logNetErr('sapInit', 'ready in ' + (Date.now() - _it0) + 'ms');
+    sapPost('appstore-api/auth', {action:'status', sap: sapState(), light: 1}, 10000).catch(function(){});
+    return true;
+  }, function(e){
+    SAPF.initing = null;
+    SAPF.err = String((e && e.message) || e);
+    _logNetErr('sapInit', 'ERR ' + (Date.now() - _it0) + 'ms: ' + SAPF.err);
+    renderSapLine();
+    throw e;
+  });
+  return SAPF.initing;
+}
+function sapCall(cmd, args, ms){
+  return sapInit().then(function(){ return sapSend(cmd, args, ms); });
+}
+/* Ask the bot for the runtime files and warm the iframe once they are
+   complete, so the sign-in itself does not wait for 55 MB + compile. */
+function sapPrepare(){
+  if(getAuthMode() !== 'fast') return;
+  if(SAP_PREP.busy) return;
+  SAP_PREP.busy = true;
+  sapPost('appstore-api/sap-prepare', {}, 20000).then(function(r){
+    SAP_PREP.busy = false;
+    if(r && r.ok){ SAP_PREP.info = r; renderSapLine(); }
+    if(r && r.ok && r.ready){
+      sapInit().catch(function(){});
+      return;
+    }
+    if(r && r.state === 'error') return;
+    if(SAP_PREP.tries++ > 150) return;
+    if(SAP_PREP.timer) clearTimeout(SAP_PREP.timer);
+    SAP_PREP.timer = setTimeout(sapPrepare, 2000);
+  }, function(){ SAP_PREP.busy = false; });
+}
+function renderSapLine(){
+  var box = el('sapLine');
+  if(!box) return;
+  var i = SAP_PREP.info;
+  var html = '';
+  if(SAPF.ready){
+    html = IC.bolt + ' ' + esc(T('sapReady'));
+  } else if(SAPF.err || (i && i.state === 'error')){
+    var _serr = SAPF.err || (i && i.error) || '';
+    html = IC.warn + ' ' + esc(T('sapOff')) + (_serr ? ' (' + esc(_serr.slice(0, 80)) + ')' : '');
+  } else if(SAPF.initing || (i && i.ready)){
+    html = '<span class="spin"></span> ' + esc(T('sapWarm'));
+  } else if(i && i.state === 'downloading'){
+    html = '<span class="spin"></span> ' + esc(T('sapPrep').replace('%s', String(i.percent || 0))) + (i.file ? ' (' + esc(i.file) + ')' : '');
+  }
+  box.innerHTML = html;
+  box.classList.toggle('hidden', !html && getAuthMode() !== 'fast');
+}
+/* One SAP step the bot asked for (it waits for the answer). */
+function sapHandleTask(a){
+  var t = a && a.sapTask;
+  if(!t || !t.id) return;
+  if(state.sapTask === t.id) return;
+  state.sapTask = t.id;
+  var _st0 = Date.now();
+  _logNetErr('sapTask#' + t.id + ':' + t.kind, 'started ready=' + (!!SAPF.ready));
+  var pr;
+  if(t.kind === 'provision'){
+    pr = sapCall('provision', {state: t.state || '', challenge: t.challenge || '', guid: t.guid || ''}, 300000);
+  } else if(t.kind === 'sign'){
+    pr = sapCall('sign', {guid: t.guid || '', body: t.body || ''}, 180000);
+  } else if(t.kind === 'kbsync'){
+    pr = sapCall('kbsync', {guid: t.guid || '', dsid: t.dsid || ''}, 180000);
+  } else {
+    pr = sapCall('proof', {state: t.state || ''}, 180000);
+  }
+  pr.then(function(res){
+    _logNetErr('sapTask#' + t.id + ':' + t.kind, 'done in ' + (Date.now() - _st0) + 'ms');
+    sapPost('appstore-api/sap-result', {id: t.id, ok: true, result: res || {}}, 120000)
+      .catch(function(){});
+  }, function(e){
+    _logNetErr('sapTask#' + t.id + ':' + t.kind, 'ERR ' + (Date.now() - _st0) + 'ms: ' + String((e && e.message) || e));
+    sapPost('appstore-api/sap-result', {id: t.id, ok: false, error: String((e && e.message) || e)}, 120000)
+      .catch(function(){});
+  });
+}
+
+/* ---------- account ---------- */
+function methodLabel(m){
+  return m === 'siboot' ? T('methodSiboot') : m === 'sideloader' ? T('methodSideloader') : T('methodRust');
+}
+function refreshAccount(force){
+  return api('auth', {action:'status', sap: sapState()}, 30000).then(function(r){
+    if(!r.ok || !r.auth) return;
+    state.auth = r.auth;
+    renderAccount();
+    refreshAccounts();
+    sapHandleTask(r.auth);
+  }).catch(function(){});
+}
+function sapState(){
+  return {ready: !!SAPF.ready, failed: !!SAPF.err};
+}
+function renderAccount(){
+  var a = state.auth || {};
+  el('accSigned').classList.toggle('hidden', !a.authed && a.stage !== 'running' && a.stage !== '2fa' && a.stage !== 'verifying' && a.stage !== 'sap');
+  el('accForm').classList.toggle('hidden', !!a.authed);
+  if(a.email) el('accEmail').textContent = a.email;
+  var profs = a.profiles || [];
+  el('profBox').classList.toggle('hidden', !profs.length);
+  if(profs.length){
+    var curEmail = (a.email || '').toLowerCase();
+    el('profList').innerHTML = profs.map(function(p){
+      var active = a.authed && curEmail && (p.apple_id || '').toLowerCase() === curEmail;
+      var pid = p.id || p.label || p.apple_id || '';
+      return '<div class="row" style="gap:6px">'
+        + '<button data-prof="' + esc(pid) + '" style="flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;text-align:left;padding:0;font:inherit;cursor:pointer">'
+        + '<span class="meta"><span class="nm">' + IC.disk + ' ' + esc(p.label || p.apple_id) + '</span>'
+        + '<span class="sb">' + esc(p.apple_id) + (p.has_password ? '' : ' · ' + IC.key) + '</span></span>'
+        + (active ? '<span style="color:var(--green);font-weight:800;display:inline-flex">' + IC.check + '</span>' : '')
+        + '</button>'
+        + '<button class="getbtn white" data-pedit="' + esc(pid) + '" data-pemail="' + esc(p.apple_id || '') + '" style="padding:6px 9px;font-size:12px;display:inline-flex;align-items:center" title="' + esc(T('profEditShort')) + '">' + IC.pencil + '</button>'
+        + '<button class="getbtn white" data-pdel="' + esc(pid) + '" data-pemail="' + esc(p.apple_id || '') + '" style="padding:6px 9px;font-size:12px;color:#ff453a;display:inline-flex;align-items:center" title="' + esc(T('deleteB')) + '">' + IC.trash + '</button>'
+        + '</div>';
+    }).join('');
+    el('profList').querySelectorAll('[data-prof]').forEach(function(b){
+      b.addEventListener('click', function(){
+        api('auth', {action:'profile', id: b.getAttribute('data-prof'), authMode: getAuthMode()}, 30000)
+          .then(function(r){
+            if(!r.ok){ toast(r.text || T('failed'), true); return; }
+            if(r.auth){ state.auth = r.auth; renderAccount(); }
+            pollAuth();
+          }).catch(function(e){ toast(T('noConnection') + (e && e.message ? ' (' + e.message + ')' : ''), true); });
+      });
+    });
+    el('profList').querySelectorAll('[data-pedit]').forEach(function(b){
+      b.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        var pid = b.getAttribute('data-pedit');
+        var pem = b.getAttribute('data-pemail') || '';
+        openSheet(
+          '<div class="sheet-title" style="font-size:17px;font-weight:700;margin-bottom:12px">' + IC.pencil + ' ' + esc(T('profEdit')) + '</div>'
+          + '<div class="field"><label>Apple ID</label><input id="epEmail" type="email" value="' + esc(pem) + '" autocapitalize="off" autocorrect="off"></div>'
+          + '<div class="field"><label>' + esc(T('profPwNew')) + '</label><input id="epPw" type="password" placeholder="' + esc(T('profPwKeep')) + '"></div>'
+          + '<div style="display:flex;gap:8px;margin-top:12px">'
+          + '<button class="btn dim" id="epCancel" style="flex:1">' + T('cancel') + '</button>'
+          + '<button class="btn" id="epSave" style="flex:1">' + esc(T('save')) + '</button>'
+          + '</div>'
+        );
+        el('epCancel').addEventListener('click', closeSheet);
+        el('epSave').addEventListener('click', function(){
+          var em = (el('epEmail').value || '').trim();
+          var pw = el('epPw').value || '';
+          if(!em || em.indexOf('@') < 1){ toast(T('errBadEmail'), true); return; }
+          api('auth', {action:'profile_edit', id: pid, apple_id: em, password: pw}, 20000).then(function(r){
+            if(!r.ok){ toast(r.text || T('failed'), true); return; }
+            closeSheet();
+            if(r.auth){ state.auth = r.auth; renderAccount(); }
+            toast(T('saved'));
+          }).catch(function(e){ toast(T('noConnection') + (e && e.message ? ' (' + e.message + ')' : ''), true); });
+        });
+      });
+    });
+    el('profList').querySelectorAll('[data-pdel]').forEach(function(b){
+      b.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        var pid = b.getAttribute('data-pdel');
+        var pem = b.getAttribute('data-pemail') || pid;
+        if(!confirm(T('profDelQ').replace('%s', pem))) return;
+        api('auth', {action:'profile_delete', id: pid}, 20000).then(function(r){
+          if(!r.ok){ toast(r.text || T('failed'), true); return; }
+          if(r.auth){ state.auth = r.auth; renderAccount(); }
+          toast(T('deleted'));
+        }).catch(function(e){ toast(T('noConnection') + (e && e.message ? ' (' + e.message + ')' : ''), true); });
+      });
+    });
+  }
+  renderAuthStatus();
+  renderSapLine();
+}
+function sapHintText(a){
+  var h = (a && a.hint) || '';
+  if(h === 'sap-proof' || h === 'sap-provision') return T('stageSap');
+  if(h === 'sap-prepare') return T('hintPrepare');
+  if(h === 'sap-fallback') return T('hintFallback');
+  if(h === 'sap-sign') return T('stageSap');
+  return T('stageRunning');
+}
+function renderAuthStatus(){
+  var a = state.auth || {};
+  var box = el('accStatus');
+  if(a.stage === 'running'){
+    box.innerHTML = '<div class="okbox"><span class="spin"></span>' + T('stageRunning') + '</div>';
+  } else if(a.stage === 'sap'){
+    box.innerHTML = '<div class="okbox"><span class="spin"></span>' + esc(sapHintText(a)) + '</div>';
+  } else if(a.stage === '2fa'){
+    if(!el('codeIn')){
+      box.innerHTML = '<div class="okbox">' + T('stage2fa') + '</div>'
+        + '<div class="field"><input id="codeIn" inputmode="numeric" maxlength="6" placeholder="••••••" style="letter-spacing:.4em;text-align:center;font-size:22px"></div>'
+        + '<div class="recent" id="codeLeft"></div>'
+        + '<button class="btn" id="codeGo">' + T('codeBtn') + '</button>';
+      el('codeGo').addEventListener('click', submitCode);
+      el('codeIn').addEventListener('keydown', function(e){ if(e.key === 'Enter') submitCode(); });
+    }
+    if(a.codeSecondsLeft != null) el('codeLeft').textContent = T('codeLeft').replace('%s', a.codeSecondsLeft);
+  } else if(a.stage === 'verifying'){
+    box.innerHTML = '<div class="okbox"><span class="spin"></span>' + T('stageVerify') + '</div>';
+  } else if(a.stage === 'done'){
+    box.innerHTML = '<div class="okbox">' + T('stageDone') + (a.email ? ' — ' + esc(a.email) : '') + '</div>'
+      + (a.ipatoolAuthed === false ? '<div class="note" style="margin-top:6px">' + esc(T('fastOnly')) + '</div>' : '');
+  } else if(a.stage === 'failed'){
+    box.innerHTML = '<div class="errbox">' + esc(a.error || T('failed')) + '</div>';
+  } else {
+    box.innerHTML = '';
+  }
+  if(a.stage !== '2fa'){
+    var c = el('codeIn');
+    if(c){ box.innerHTML = ''; }
+  }
+}
+function submitCode(){
+  var v = (el('codeIn') ? el('codeIn').value : '').trim();
+  if(!/^\d{6}$/.test(v)){ toast(T('needAuth'), true); return; }
+  api('auth', {action:'code', code: v}, 30000).then(function(r){
+    if(!r.ok){ toast(r.text || T('failed'), true); return; }
+    pollAuth();
+  }).catch(function(){ toast(T('noConnection'), true); });
+}
+function pollAuth(){
+  if(state.accTimer){ clearInterval(state.accTimer); state.accTimer = null; }
+  /* The fast path hands each SAP step to this page, so it polls faster
+     while a sign-in runs (light: no ipatool spawn per poll). */
+  var iv = getAuthMode() === 'fast' ? 1200 : 3000;
+  state.accTimer = setInterval(function(){
+    api('auth', {action:'status', sap: sapState(), light: 1}, 20000).then(function(r){
+      if(!r.ok || !r.auth) return;
+      var was = state.auth ? state.auth.stage : '';
+      state.auth = r.auth;
+      renderAccount();
+      sapHandleTask(r.auth);
+      var st = r.auth.stage;
+      if(st === 'done' && was !== 'done'){
+        toast(T('authed').replace('%s', r.auth.email || ''));
+        refreshAccounts();
+        state.tfLoaded = false;
+        refreshDownloads(true);
+      }
+      if(st !== 'running' && st !== '2fa' && st !== 'verifying' && st !== 'sap'){
+        clearInterval(state.accTimer); state.accTimer = null;
+      }
+    }).catch(function(){});
+  }, iv);
+}
+function getAuthMode(){
+  try{ var m = localStorage.getItem('appstore_auth_mode'); if(m === 'ipatool') return 'ipatool'; }catch(e){}
+  return 'fast';
+}
+(function(){
+  var seg = el('authModeSeg');
+  if(!seg) return;
+  function paint(){
+    var m = getAuthMode();
+    seg.querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-am') === m); });
+  }
+  seg.querySelectorAll('button').forEach(function(b){
+    b.addEventListener('click', function(){
+      try{ localStorage.setItem('appstore_auth_mode', b.getAttribute('data-am') || 'fast'); }catch(e){}
+      paint();
+      renderSapLine();
+      if(getAuthMode() === 'fast') sapPrepare();
+    });
+  });
+  paint();
+})();
+el('accLogin').addEventListener('click', function(){
+  var email = el('accEmailIn').value.trim();
+  var pw = el('accPwIn').value;
+  if(!email || !pw){ toast(T('errShortPw'), true); return; }
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ toast(T('errBadEmail'), true); return; }
+  el('accLogin').disabled = true;
+  if(getAuthMode() === 'fast'){
+    sapPrepare();
+    sapInit().catch(function(){});
+  }
+  api('auth', {action:'login', email: email, password: pw, authMode: getAuthMode()}, 40000).then(function(r){
+    el('accLogin').disabled = false;
+    if(!r.ok){ toast(r.text || T('failed'), true); if(r.text === T('busyAuth')) return; return; }
+    state.auth = r.auth || state.auth;
+    renderAccount();
+    pollAuth();
+  }).catch(function(e){ el('accLogin').disabled = false; toast(T('noConnection') + (e && e.message ? ' (' + e.message + ')' : ''), true); });
+});
+function copyBotLog(boxId){
+  var net = (window._asNetLog && window._asNetLog.length) ? ('--- Browser Net Errors ---\n' + window._asNetLog.join('\n') + '\n\n') : '';
+  var pageLog = (window.APPSTORE_LOG && window.APPSTORE_LOG.length) ? ('--- Browser App Store Log (' + window.APPSTORE_LOG.length + ') ---\n' + window.APPSTORE_LOG.join('\n') + '\n\n') : '';
+  applog('copy log requested');
+  api('log', {}).then(function(r){
+    var txt = pageLog + net + ((r && r.log) ? String(r.log) : '(empty)');
+    var box = el(boxId || 'accLogBox');
+    if(box){ box.textContent = txt; box.classList.remove('hidden'); }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){ toast(T('logCopied')); }, function(){ toast(T('logOpened')); });
+    } else {
+      toast(T('logOpened'));
+    }
+  }).catch(function(e){
+    var txt = pageLog + net + '--- log fetch failed: ' + String((e && e.message) || e) + ' ---';
+    var box = el(boxId || 'accLogBox');
+    if(box){ box.textContent = txt; box.classList.remove('hidden'); }
+    toast(String((e && e.message) || e), true);
+  });
+}
+if(el('accCopyLog')){
+  el('accCopyLog').addEventListener('click', function(){ copyBotLog('accLogBox'); });
+}
+if(el('dlCopyLog')){
+  el('dlCopyLog').addEventListener('click', function(){ copyBotLog('dlLogBox'); });
+}
+if(el('tfCopyLog')){
+  el('tfCopyLog').addEventListener('click', function(){ copyBotLog('tfLogBox'); });
+}
+el('accSwitch').addEventListener('click', function(){
+  el('accEmailIn').value = '';
+  el('accPwIn').value = '';
+  el('accForm').classList.remove('hidden');
+  el('accSigned').classList.add('hidden');
+});
+if(el('accLogout')){
+  el('accLogout').addEventListener('click', function(){
+    api('auth', {action:'logout'}).then(function(r){
+      state.auth = (r && r.auth) || {stage:'idle', email:''};
+      el('accEmailIn').value = '';
+      el('accPwIn').value = '';
+      el('accLogin').disabled = false;
+      renderAccount();
+      renderSapLine();
+      if(getAuthMode() === 'fast') sapPrepare();
+      toast(T('signedOut'));
+    }).catch(function(e){ toast(String((e && e.message) || e), true); });
+  });
+}
+
+
+/* ---------- saved Apple IDs ---------- */
+function renderAccounts(){
+  var box = el('accList');
+  if(!box) return;
+  var list = (state.accs && state.accs.accounts) || [];
+  el('accSaved').classList.toggle('hidden', !list.length);
+  if(!list.length){ box.innerHTML = ''; return; }
+  box.innerHTML = list.map(function(a){
+    var sf = a.country ? a.country : (a.storeFrontId || '');
+    return '<div class="row" style="gap:8px">'
+      + '<span class="iso">' + esc((a.country || '??').toUpperCase().slice(0,2)) + '</span>'
+      + '<button data-accswitch="' + esc(a.email) + '" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:none;border:0;color:inherit;text-align:left;padding:0;font:inherit;cursor:pointer">'
+      + '<span class="nm" style="max-width:100%;overflow:hidden;text-overflow:ellipsis">' + esc(a.email) + '</span>'
+      + '<span class="sb">' + esc(sf ? sf + ' · ' : '') + esc(a.dsid || '') + (a.active ? ' · ' + esc(T('accActive')) : '') + '</span>'
+      + '</button>'
+      + (a.active ? '<span class="pill-mini ok">' + esc(T('accActive')) + '</span>'
+                  : '<button class="getbtn white" data-accswitch="' + esc(a.email) + '" style="padding:6px 10px;font-size:12px">' + esc(T('accSwitchTo')) + '</button>')
+      + '<button class="getbtn white" data-accdel="' + esc(a.email) + '" title="' + esc(T('accDelete')) + '" style="padding:6px 8px;font-size:12px;color:#ff453a"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/></svg></button>'
+      + '</div>';
+  }).join('');
+  box.querySelectorAll('[data-accswitch]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var em = b.getAttribute('data-accswitch');
+      if(!em) return;
+      b.disabled = true;
+      api('account-switch', {email: em}, 30000).then(function(r){
+        if(!r.ok){ toast(r.text || T('failed'), true); b.disabled = false; return; }
+        toast(T('accSwitched').replace('%s', em));
+        state.accs = null;
+        refreshAccount(true); refreshAccounts();
+        refreshDownloads(true);
+        if(state.tfLoaded){ state.tf.loaded = false; refreshTf(true); }
+      }).catch(function(e){ b.disabled = false; toast(T('noConnection'), true); });
+    });
+  });
+  box.querySelectorAll('[data-accdel]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var em = b.getAttribute('data-accdel');
+      if(!confirm(T('accDeleteQ').replace('%s', em))) return;
+      api('account-delete', {email: em}, 25000).then(function(r){
+        if(!r.ok){ toast(r.text || T('failed'), true); return; }
+        toast(T('accDeleted'));
+        state.accs = null;
+        refreshAccount(true); refreshAccounts();
+      }).catch(function(){ toast(T('noConnection'), true); });
+    });
+  });
+}
+function refreshAccounts(){
+  return api('accounts', {}, 20000).then(function(r){
+    if(!r.ok) return;
+    state.accs = r;
+    renderAccounts();
+  }).catch(function(){});
+}
+if(el('accAdd')){
+  el('accAdd').addEventListener('click', function(){
+    el('accEmailIn').value = '';
+    el('accPwIn').value = '';
+    el('accForm').classList.remove('hidden');
+    el('accSigned').classList.add('hidden');
+    var i = el('accEmailIn'); if(i) i.focus();
+  });
+}
+
+/* ---------- TestFlight ---------- */
+function tfBadge(row){
+  var b = row.bucket || 'past';
+  if(b === 'active') return '<span class="pill-mini ok">' + esc(T('tfActive')) + '</span>';
+  if(b === 'incompatible'){
+    var p = (row.incompatibleWith || []).join(', ');
+    return '<span class="pill-mini warn">' + esc(p || T('tfIncompatible')) + '</span>';
+  }
+  return '<span class="pill-mini">' + esc(T('tfPast')) + '</span>';
+}
+function tfDays(row){
+  if(row.daysLeft === null || row.daysLeft === undefined) return '';
+  if(row.daysLeft <= 0) return T('tfExpired');
+  return T('tfDaysLeft').replace('%s', row.daysLeft);
+}
+function tfRow(row){
+  var icon = row.icon
+    ? '<img class="icon" src="' + esc(row.icon) + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'/sidebot-icon.png?v=2\'">'
+    : '<span class="icon ph">' + esc((row.name || '?').charAt(0).toUpperCase()) + '</span>';
+  var sub = [row.developer, row.version].filter(Boolean).map(esc).join(' · ');
+  var extra = [];
+  if(row.daysLeft !== null && row.daysLeft !== undefined) extra.push(tfDays(row));
+  if(row.sizeText) extra.push(esc(row.sizeText));
+  var btn = '';
+  if(row.canDownload){
+    btn = '<button class="getbtn" data-tfdl="' + esc(row.id) + '">' + esc(T('tfGet')) + '</button>';
+  } else if(row.bucket === 'incompatible'){
+    btn = '<button class="getbtn white" disabled style="opacity:.5">' + esc(T('tfUnavailable')) + '</button>';
+  } else {
+    btn = '<button class="getbtn white" disabled style="opacity:.5">' + esc(T('tfPastShort')) + '</button>';
+  }
+  return '<div class="row" data-tfrow="' + esc(row.id) + '" style="align-items:center">'
+    + icon
+    + '<span class="meta" style="flex:1;min-width:0"><span class="nm">' + esc(row.name) + '</span>'
+    + (sub ? '<span class="sb">' + sub + '</span>' : '')
+    + '<span class="tf-sub">' + tfBadge(row)
+    + (extra.length ? ' · ' + extra.join(' · ') : '') + '</span></span>'
+    + btn + '</div>';
+}
+var TF_LOGIN_CODES = {need_auth:1, need_sap:1, tf_missing_cookies:1, tf_auth_denied:1,
+                      tf_auth_http_500:1, tf_auth_http_net:1};
+/* A 502/503/504 from gsa.apple.com is Apple's outage, not a sign-in problem:
+   it needs its own message and must not push the sign-in form at the user. */
+var TF_STATUS_CODES = {tf_http_502:1, tf_http_503:1, tf_http_504:1,
+                       tf_auth_http_502:1, tf_auth_http_503:1, tf_auth_http_504:1};
+function tfLoginFocus(){
+  var box = el('tfLoginBox');
+  if(!box || box.classList.contains('hidden')) return;
+  try{ box.scrollIntoView({block:'start', behavior:'smooth'}); }
+  catch(e){ try{ box.scrollIntoView(true); }catch(e2){} }
+  setTimeout(function(){
+    try{
+      var f = el('tfLoginEmail'), p = el('tfLoginPw');
+      if(f && !f.value) f.focus();
+      else if(p && !p.value) p.focus();
+      else if(el('tfLoginCode')) el('tfLoginCode').focus();
+    }catch(e){}
+  }, 140);
+}
+function tfLoginShow(on){
+  var box = el('tfLoginBox');
+  if(!box) return;
+  box.classList.toggle('hidden', !on);
+  if(!on) return;
+  var em = el('tfLoginEmail');
+  if(em && !em.value){
+    var a = state.auth || {};
+    em.value = a.email || '';
+  }
+  tfLoginFocus();
+}
+/* Server tfErr codes -> the page's own language. The bot's message is
+   only a fallback, so a Russian UI never shows Ukrainian text. */
+function tfErrText(t){
+  var c = (t && t.errCode) || '';
+  if(c && (TF_LOGIN_CODES[c] || TF_STATUS_CODES[c])){
+    var k = 'tfErr_' + c;
+    var s = (I18N[LANG] && I18N[LANG][k]) || (I18N.uk && I18N.uk[k]);
+    if(s) return s;
+  }
+  return (t && t.err) || T('failed');
+}
+function tfLoginSubmit(){
+  var emailEl = el('tfLoginEmail'), pwEl = el('tfLoginPw'), codeEl = el('tfLoginCode');
+  var msg = el('tfLoginMsg'), btn = el('tfLoginGo');
+  if(!emailEl || !pwEl || !btn) return;
+  var email = (emailEl.value || '').trim();
+  var pw = pwEl.value || '';
+  var code = (codeEl && codeEl.value) ? codeEl.value.trim() : '';
+  if(!email || email.indexOf('@') < 1){ toast(T('errBadEmail'), true); return; }
+  if(!pw){ toast(T('errShortPw'), true); return; }
+  if(btn.getAttribute('data-busy') === '1'){ toast(T('tfLoginRunning')); return; }
+  btn.setAttribute('data-busy', '1');
+  btn.disabled = true;
+  var _label = T('tfLoginGo');
+  /* Instant feedback: a 30–90 s Apple round-trip must never look dead. */
+  btn.innerHTML = '<span class="spin"></span>' + esc(T('tfLoginRunning'));
+  if(msg){ msg.style.color = ''; msg.textContent = T('tfLoginRunning'); }
+  applog('tfLogin submit email=' + email + ' code=' + (code ? 'yes' : 'no'));
+  sapPump(300000);
+  function done(){
+    btn.disabled = false;
+    btn.removeAttribute('data-busy');
+    btn.textContent = _label;
+  }
+  api('tf', {action:'login', email:email, password:pw, code:code}, 260000).then(function(r){
+    done();
+    applog('tfLogin result ok=' + !!(r && r.ok) + ' need2fa=' + !!(r && r.need2fa) + ' · ' + _lshort((r && r.text) || '', 170));
+    if(r && r.ok){
+      pwEl.value = '';
+      if(codeEl) codeEl.value = '';
+      if(msg) msg.textContent = '';
+      toast(r.text || T('tfLoginOk'));
+      state.tfLoginAutoShown = false;
+      tfLoginShow(false);
+      refreshTf(true);
+      return;
+    }
+    var why = (r && r.text) || T('tfLoginBad');
+    var dbg = (r && r.debug) ? String(r.debug) : '';
+    /* The all-servers report is already the server's text; don't show it twice. */
+    if(dbg && String(why).indexOf(dbg) < 0){ why += ' ' + T('tfLoginDetail') + ' ' + dbg; }
+    if(msg){ msg.style.color = 'var(--red)'; msg.textContent = why; }
+    if(r && r.need2fa && codeEl){
+      var _num = (r.numbers && r.numbers.length) ? r.numbers.join(', ') : '';
+      var _line2 = _num ? T('tfLoginCodeSent').replace('%s', _num) : T('tfLoginNeed2fa');
+      if(msg){ msg.style.color = ''; msg.textContent = _line2; }
+      toast(_line2);
+      setTimeout(function(){ try{ codeEl.focus(); }catch(e){} }, 80);
+    }
+  }).catch(function(e){
+    done();
+    var m = T('noConnection') + (e && e.message ? (' · ' + e.message) : '');
+    applog('tfLogin failed · ' + _lshort(m, 170));
+    if(msg){ msg.style.color = 'var(--red)'; msg.textContent = m; }
+  });
+}
+function renderTf(){
+  var box = el('tfList');
+  if(!box) return;
+  var t = state.tf || {};
+  if(t.loading){
+    box.innerHTML = '<div class="okbox"><span class="spin"></span>' + esc(T('tfLoading')) + '</div>';
+    return;
+  }
+  if(t.err){
+    box.innerHTML = '<div class="errbox">' + esc(tfErrText(t)) + '</div>';
+    if(t.errCode && TF_LOGIN_CODES[t.errCode]){
+      var _lb = el('tfLoginBox');
+      var _hidden = !_lb || _lb.classList.contains('hidden');
+      if(!state.tfLoginAutoShown){
+        /* One form only: open the box at the top instead of adding a
+           second «sign in» button at the bottom of the list. */
+        state.tfLoginAutoShown = true;
+        tfLoginShow(true);
+      } else if(_hidden){
+        var jump = document.createElement('button');
+        jump.id = 'tfLoginJump';
+        jump.textContent = T('tfLoginJump');
+        jump.style.cssText = 'display:block;background:none;border:none;padding:8px 4px;margin:0;color:var(--blue);font-size:15px;font-weight:600;cursor:pointer';
+        jump.addEventListener('click', function(){ tfLoginShow(true); });
+        box.appendChild(jump);
+      }
+    }
+    return;
+  }
+  if(!t.loaded){
+    box.innerHTML = '<div class="recent">' + esc(T('tfLoadHint')) + '</div>';
+    return;
+  }
+  var q = (t.query || '').trim().toLowerCase();
+  var rows = (t.items || []).filter(function(r){
+    if((r.bucket || 'past') !== t.bucket) return false;
+    if(!q) return true;
+    return (r.name || '').toLowerCase().indexOf(q) >= 0
+      || (r.bundle || '').toLowerCase().indexOf(q) >= 0
+      || (r.developer || '').toLowerCase().indexOf(q) >= 0;
+  });
+  if(!rows.length){
+    box.innerHTML = '<div class="recent">' + esc(T('tfEmpty')) + '</div>';
+    return;
+  }
+  box.innerHTML = rows.map(tfRow).join('');
+  box.querySelectorAll('[data-tfdl]').forEach(function(b){
+    b.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      var id = b.getAttribute('data-tfdl');
+      var row = (state.tf.items || []).filter(function(r){ return String(r.id) === String(id); })[0];
+      if(!row) return;
+      b.disabled = true;
+      sapPump(180000);
+      api('tf', {action:'download', app: row}, 60000).then(function(r){
+        b.disabled = false;
+        if(!r.ok){ toast(r.text || T('failed'), true); return; }
+        toast(T('tfStarted').replace('%s', row.name || ''));
+        refreshDownloads(true);
+      }).catch(function(e){ b.disabled = false; toast(T('noConnection'), true); });
+    });
+  });
+  box.querySelectorAll('[data-tfrow]').forEach(function(elrow){
+    elrow.addEventListener('click', function(){
+      var id = elrow.getAttribute('data-tfrow');
+      var row = (state.tf.items || []).filter(function(r){ return String(r.id) === String(id); })[0];
+      if(!row) return;
+      var builds = (row.platformBuilds || []).map(function(b){
+        return '<div class="accrow"><span class="k">' + esc(String(b.platform || '').toUpperCase())
+          + '</span><span class="v">' + esc((b.shortVersion || '') + (b.buildVersion ? ' (' + b.buildVersion + ')' : ''))
+          + (b.size ? ' · ' + esc(fmtSize(b.size)) : '') + '</span></div>';
+      }).join('');
+      openSheet('<div class="sheet-title" style="font-size:18px;font-weight:700;margin-bottom:6px">' + esc(row.name) + '</div>'
+        + '<div class="recent" style="margin-bottom:10px">' + esc(row.developer || '') + (row.version ? ' · ' + esc(row.version) : '') + '</div>'
+        + (row.notes ? '<div class="note" style="color:var(--txt)">' + esc(row.notes) + '</div>' : '')
+        + (row.compatibility ? '<div class="note">' + esc(row.compatibility) + '</div>' : '')
+        + '<div class="card" style="padding:4px 14px">' + (builds || '<div class="recent">' + esc(T('tfNoBuilds')) + '</div>') + '</div>'
+        + '<div class="recent" style="margin:8px 4px">' + esc(T('tfBundle')) + ': ' + esc(row.bundle || '—') + '</div>'
+        + (row.canDownload ? '<button class="btn" id="tfSheetDl">' + esc(T('tfGet')) + '</button>' : '<div class="note">' + esc(T('tfUnavailable')) + '</div>')
+        + '<button class="btn dim" id="tfSheetClose">' + esc(T('cancel')) + '</button>');
+      el('tfSheetClose').addEventListener('click', closeSheet);
+      if(row.canDownload && el('tfSheetDl')){
+        el('tfSheetDl').addEventListener('click', function(){
+          closeSheet();
+          sapPump(180000);
+          api('tf', {action:'download', app: row}, 60000).then(function(r){
+            if(!r.ok){ toast(r.text || T('failed'), true); return; }
+            toast(T('tfStarted').replace('%s', row.name || ''));
+            refreshDownloads(true);
+          }).catch(function(){ toast(T('noConnection'), true); });
+        });
+      }
+    });
+  });
+}
+function fmtSize(n){
+  n = Number(n) || 0;
+  if(n >= 1073741824) return (n / 1073741824).toFixed(2).replace('.', ',') + T('unitGB');
+  if(n >= 1048576) return Math.round(n / 1048576) + T('unitMB');
+  if(n >= 1024) return Math.round(n / 1024) + T('unitKB');
+  return n + T('unitB');
+}
+
+/* While TestFlight works, the bot asks the page for SAP steps (proof,
+   kbsync, sign). Those arrive on the auth-status poll, so keep it
+   running for the length of the request. */
+var SAP_PUMP = {timer: null, until: 0};
+function sapPump(ms){
+  SAP_PUMP.until = Math.max(SAP_PUMP.until, Date.now() + (ms || 60000));
+  if(SAP_PUMP.timer) return;
+  SAP_PUMP.timer = setInterval(function(){
+    api('auth', {action:'status', sap: sapState(), light: 1}, 15000).then(function(r){
+      if(r && r.ok && r.auth) sapHandleTask(r.auth);
+    }).catch(function(){});
+    if(Date.now() > SAP_PUMP.until){
+      clearInterval(SAP_PUMP.timer);
+      SAP_PUMP.timer = null;
+    }
+  }, 1200);
+}
+
+function refreshTf(force){
+  state.tf = state.tf || {bucket:'active', query: el('tfq') ? el('tfq').value : '', items: [], loaded: false, err: '', loading: false};
+  state.tf.loading = true;
+  renderTf();
+  sapPump(180000);
+  var body = {action: force ? 'refresh' : 'list'};
+  return api('tf', body, 90000).then(function(r){
+    state.tf.loading = false;
+    if(!r.ok){
+      state.tf.loaded = false;
+      state.tf.err = r.text || T('failed');
+      state.tf.errCode = r.tfErr || '';
+      renderTf();
+      return;
+    }
+    state.tf.items = r.items || [];
+    state.tf.loaded = true;
+    state.tfLoaded = true;
+    state.tf.err = '';
+    state.tf.counts = r.counts || {};
+    renderTf();
+    if(el('tfAcc')) el('tfAcc').textContent = (r.active ? r.active : T('noAcc'));
+  }).catch(function(e){
+    state.tf.loading = false;
+    state.tf.loaded = false;
+    state.tf.err = T('noConnection');
+    renderTf();
+  });
+}
+(function(){
+  var seg = el('tfSeg');
+  if(seg){
+    seg.querySelectorAll('button').forEach(function(b){
+      b.addEventListener('click', function(){
+        state.tf = state.tf || {items: [], loaded: false};
+        state.tf.bucket = b.getAttribute('data-b') || 'active';
+        seg.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x === b); });
+        renderTf();
+      });
+    });
+  }
+  if(el('tfq')){
+    el('tfq').addEventListener('input', function(){
+      state.tf = state.tf || {items: [], loaded: false};
+      state.tf.query = el('tfq').value;
+      renderTf();
+    });
+  }
+  if(el('tfRefresh')) el('tfRefresh').addEventListener('click', function(){ refreshTf(true); });
+  if(el('tfLoginToggle')) el('tfLoginToggle').addEventListener('click', function(){
+    var box = el('tfLoginBox');
+    tfLoginShow(box ? box.classList.contains('hidden') : true);
+  });
+  if(el('tfLoginGo')) el('tfLoginGo').addEventListener('click', tfLoginSubmit);
+  if(el('tfLoginCode')) el('tfLoginCode').addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){ e.preventDefault(); tfLoginSubmit(); }
+  });
+})();
+
+/* ---------- install + app sheet ---------- */
+function closeSheet(){ el('sheet').classList.add('hidden'); if(el('sheetBox')) el('sheetBox').innerHTML = ''; }
+
+(function(){
+  function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+  function getNum(k, def){
+    try{ var n = parseInt(localStorage.getItem(k), 10); return isFinite(n) ? n : def; }catch(e){ return def; }
+  }
+  function applyScale(){
+    var ui = clamp(getNum('appstore_ui_scale', 100), 75, 135);
+    var tb = clamp(getNum('appstore_tab_scale', 100), 70, 140);
+    var gl = clamp(getNum('appstore_glass_op', 5), 0, 90);
+    var wrap = document.querySelector('.wrap');
+    if(wrap) wrap.style.zoom = (ui / 100);
+    var sb = el('sheetBox');
+    if(sb) sb.style.zoom = (ui / 100);
+    var tbi = document.querySelector('.tabbar .inner');
+    if(tbi){
+      tbi.style.zoom = (tb / 100);
+      var a = gl / 100;
+      tbi.style.setProperty('--glass-a', (a * 0.45).toFixed(3));
+      tbi.style.setProperty('--glass-a-top', Math.min(0.95, a * 0.90 + 0.03).toFixed(3));
+      tbi.style.setProperty('--glass-a-bot', Math.min(0.90, a * 0.65 + 0.015).toFixed(3));
+      tbi.style.setProperty('--glass-blur', Math.round(4 + (gl / 90) * 24) + 'px');
+    }
+    if(el('uiVal')) el('uiVal').textContent = ui + '%';
+    if(el('tabVal')) el('tabVal').textContent = tb + '%';
+    if(el('glassRange')) el('glassRange').value = gl;
+    if(el('glassVal')) el('glassVal').textContent = gl + '%';
+    if(window._syncTabPill) setTimeout(window._syncTabPill, 20);
+  }
+  function setScale(k, v, lo, hi){
+    try{ localStorage.setItem(k, String(clamp(v, lo, hi))); }catch(e){}
+    applyScale();
+  }
+  var glEl = el('glassRange');
+  if(glEl) glEl.addEventListener('input', function(){
+    var v = parseInt(this.value, 10);
+    setScale('appstore_glass_op', isFinite(v) ? v : 5, 0, 90);
+  });
+  var sbTop = el('goSidebotTop');
+  if(sbTop) sbTop.addEventListener('click', function(){
+    try{
+      if(window.parent && window.parent !== window){
+        window.parent.postMessage({closeAppStore: true}, '*');
+        return;
+      }
+    }catch(e){}
+    var m = (location.search || '').match(/[?&]t=([^&]+)/);
+    location.href = '/miniapp.html' + (m ? ('?t=' + m[1]) : '');
+  });
+  (function initLiquidDrag(){
+    var bar = document.querySelector('.tabbar .inner');
+    var pill = el('tabPill');
+    if(!bar || !pill) return;
+    function syncPill(targetBtn){
+      var btn = targetBtn || bar.querySelector('button.on') || bar.querySelector('button');
+      if(!btn) return;
+      pill.style.width = btn.offsetWidth + 'px';
+      pill.style.transform = 'translateX(' + btn.offsetLeft + 'px)';
+    }
+    window._syncTabPill = function(){ syncPill(); };
+    var dragging = false, startX = 0, moved = false, curIdx = 0;
+    function getButtons(){ return Array.prototype.slice.call(bar.querySelectorAll('button')); }
+    function clientX(e){ return (e.touches && e.touches[0]) ? e.touches[0].clientX : (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : e.clientX); }
+    bar.addEventListener('touchstart', function(e){
+      var btns = getButtons(); if(!btns.length) return;
+      dragging = true; moved = false; startX = clientX(e);
+      pill.classList.add('dragging');
+    }, {passive:true});
+    bar.addEventListener('touchmove', function(e){
+      if(!dragging) return;
+      var x = clientX(e);
+      if(Math.abs(x - startX) > 6) moved = true;
+      if(!moved) return;
+      var btns = getButtons();
+      var rect = bar.getBoundingClientRect();
+      var zoom = parseFloat(bar.style.zoom || '1') || 1;
+      var relX = (x - rect.left) / zoom;
+      var pw = btns[0].offsetWidth;
+      var minL = btns[0].offsetLeft;
+      var maxL = btns[btns.length - 1].offsetLeft;
+      var left = Math.max(minL, Math.min(maxL, relX - pw / 2));
+      pill.style.width = pw + 'px';
+      pill.style.transform = 'translateX(' + left + 'px) scale(1.06)';
+      var best = 0, bestD = 1e9;
+      for(var i=0;i<btns.length;i++){
+        var cx = btns[i].offsetLeft + btns[i].offsetWidth / 2;
+        var d = Math.abs(cx - relX);
+        if(d < bestD){ bestD = d; best = i; }
+      }
+      curIdx = best;
+      for(var i=0;i<btns.length;i++) btns[i].classList.toggle('on', i === curIdx);
+    }, {passive:true});
+    bar.addEventListener('touchend', function(){
+      if(!dragging) return;
+      dragging = false;
+      pill.classList.remove('dragging');
+      if(moved){
+        var btns = getButtons();
+        var b = btns[curIdx];
+        if(b) showTab(b.getAttribute('data-tab'));
+      } else {
+        syncPill();
+      }
+    }, {passive:true});
+    window.addEventListener('resize', function(){ syncPill(); });
+    setTimeout(function(){ syncPill(); }, 40);
+  })();
+  if(el('uiDec')) el('uiDec').addEventListener('click', function(){ setScale('appstore_ui_scale', getNum('appstore_ui_scale', 100) - 5, 75, 135); });
+  if(el('uiInc')) el('uiInc').addEventListener('click', function(){ setScale('appstore_ui_scale', getNum('appstore_ui_scale', 100) + 5, 75, 135); });
+  if(el('uiVal')) el('uiVal').addEventListener('click', function(){ setScale('appstore_ui_scale', 100, 75, 135); });
+  if(el('tabDec')) el('tabDec').addEventListener('click', function(){ setScale('appstore_tab_scale', getNum('appstore_tab_scale', 100) - 5, 70, 140); });
+  if(el('tabInc')) el('tabInc').addEventListener('click', function(){ setScale('appstore_tab_scale', getNum('appstore_tab_scale', 100) + 5, 70, 140); });
+  if(el('tabVal')) el('tabVal').addEventListener('click', function(){ setScale('appstore_tab_scale', 100, 70, 140); });
+  applyScale();
+})();
+el('sheet').addEventListener('click', function(e){ if(e.target === el('sheet')) closeSheet(); });
+function ipaDownloadUrl(file){
+  var u = '/appstore-api/ipa?file=' + encodeURIComponent(file || '');
+  if(API_TOKEN) u += '&t=' + encodeURIComponent(API_TOKEN);
+  return u;
+}
+function liveContainerUrl(file){
+  var base = (location.hostname === '127.0.0.1' || location.hostname === 'localhost') ? location.origin : 'http://127.0.0.1:8080';
+  var u = base + '/appstore-api/ipa?file=' + encodeURIComponent(file || '');
+  return 'livecontainer://install?url=' + encodeURIComponent(u);
+}
+function shareIpa(file){
+  var u = ipaDownloadUrl(file);
+  try{
+    var a = document.createElement('a');
+    a.href = u;
+    a.setAttribute('download', file || 'app.ipa');
+    a.setAttribute('target', '_top');
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ try{ a.remove(); }catch(e){} }, 1000);
+  }catch(e){
+    try{ (window.top || window).location.href = u; }catch(e2){ location.href = u; }
+  }
+}
+function askInstall(file){
+  var dlUrl = ipaDownloadUrl(file);
+  var _svgOta = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:7px"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>';
+  var _svgShare = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:7px"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
+  openSheet('<h3>' + T('installQ') + '</h3>'
+    + '<button class="btn" id="instOta" style="background:linear-gradient(135deg,var(--acc,#00e5ff),var(--acc2,#3b82f6));color:#04101a;font-weight:700">' + _svgOta + T('install') + ' (OTA)</button>'
+    + '<a class="btn dim" id="instShare" href="' + esc(dlUrl) + '" download="' + esc(file) + '" target="_top" style="display:flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid var(--glass-border,rgba(56,189,248,.22))">' + _svgShare + esc(T('shareIpa')) + '</a>'
+    + '<button class="btn dim" id="instNo">' + T('cancel') + '</button>');
+  el('instNo').addEventListener('click', closeSheet);
+  el('instOta').addEventListener('click', function(){
+    el('instOta').disabled = true;
+    api('install', {file: file, method: 'ota'}, 60000).then(function(r){
+      if(!r || !r.ok){ el('instOta').disabled = false; toast((r && r.text) || T('failed'), true); return; }
+      if(r.itms_url){
+        openSheet('<h3>' + _svgOta + esc(T('otaTitle')) + '</h3>'
+          + '<p class="sub">' + esc(T('otaHint')) + '</p>'
+          + '<a class="btn" id="instGo" href="' + esc(r.itms_url) + '" target="_top" style="display:flex;align-items:center;justify-content:center;text-decoration:none;background:linear-gradient(135deg,var(--acc,#00e5ff),var(--acc2,#3b82f6));color:#04101a;font-weight:700">' + _svgOta + esc(T('otaGo')) + '</a>'
+          + '<button class="btn dim" id="instClose">' + T('cancel') + '</button>');
+        el('instClose').addEventListener('click', closeSheet);
+        try{ (window.top || window).location.href = r.itms_url; }catch(e){ try{ location.href = r.itms_url; }catch(e2){} }
+      } else {
+        closeSheet();
+        toast(r.text || T('install'));
+      }
+    }).catch(function(e){ el('instOta').disabled = false; toast(T('noConnection') + (e && e.message ? ' (' + e.message + ')' : ''), true); });
+  });
+}
+function openVersions(app){
+  openSheet('<h3>' + esc(T('ver')) + ' — ' + esc(app.name || app.bundle || app.query || '') + '</h3>'
+    + '<div id="verBody"><div class="empty"><span class="spin"></span>' + T('loading') + '</div></div>'
+    + '<button class="btn dim" id="verClose" style="margin-top:10px">' + T('cancel') + '</button>');
+  el('verClose').addEventListener('click', closeSheet);
+  api('versions', {appid: app.appid || 0, bundle: app.bundle || '', query: app.query || '', country: state.country}, 35000).then(function(r){
+    var box = el('verBody');
+    if(!box) return;
+    if(!r.ok){ box.innerHTML = '<div class="empty">' + esc(r.text || T('failed')) + '</div>'; return; }
+    var vers = r.versions || [];
+    var resolvedId = r.appid || app.appid || 0;
+    var html = '<div class="field" style="margin-bottom:8px"><input id="verSearch" type="search" placeholder="' + esc(T('verSearchPh')) + '" autocomplete="off"></div>'
+      + '<div style="display:flex;gap:6px;margin-bottom:8px">'
+      + '<input id="verManualId" type="text" inputmode="numeric" placeholder="' + esc(T('verManualPh')) + '" style="flex:1;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--fg);font-size:13px">'
+      + '<button class="btn" id="verManualGo" style="width:auto;margin:0;padding:8px 12px;font-size:13px">' + esc(T('verManualGo')) + '</button>'
+      + '</div>'
+      + '<div id="verListWrap" style="max-height:46vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>'
+      + '<div class="sub" style="margin-top:8px;font-size:12px;color:var(--sub2)">' + esc(T('verHint')) + '</div>';
+    box.innerHTML = html;
+    function startVerDl(vid, vn){
+      applog('startVerDl bundle=' + (app.bundle || '') + ' appid=' + resolvedId + ' vid=' + (vid || ''));
+      api('download', {bundle: app.bundle || '', appid: resolvedId, query: app.query || '', name: app.name || '',
+                       version: vn || '', version_id: vid || '', country: state.country,
+                       icon: app.icon || '', size: app.size || 0}, 30000).then(function(dr){
+        if(dr.ok){ closeSheet(); toast(dr.text || T('downloading')); showTab('dl'); refreshDownloads(true); }
+        else toast(dr.text || T('failed'), true);
+      }).catch(function(){ toast(T('noConnection'), true); });
+    }
+    function drawVers(q){
+      var ql = (q || '').trim().toLowerCase();
+      var wrap = el('verListWrap');
+      if(!wrap) return;
+      var out = '';
+      if(!ql){
+        out += '<button class="btn" data-vpick="" data-vname="">' + esc(T('verLatest')) + (app.version ? (' (' + esc(app.version) + ')') : '') + '</button>';
+      }
+      var filtered = !ql ? vers : vers.filter(function(v){
+        return String(v.version || '').toLowerCase().indexOf(ql) >= 0 || String(v.ext || '').toLowerCase().indexOf(ql) >= 0;
+      });
+      if(!filtered.length){
+        out += '<div class="sub" style="text-align:center;padding:8px">' + esc(T('verNone')) + '</div>';
+      } else {
+        filtered.forEach(function(v, idx){
+          var dt = v.date ? (' · ' + esc(String(v.date).slice(0, 10))) : '';
+          var src = v.source ? (' · ' + esc(v.source)) : '';
+          /* Apple's own history (appExtVrsId) is the one that downloads; a
+             public-only record is shown as such and never claimed as Apple. */
+          var tag = (idx === 0 && !ql) ? '<span style="color:var(--green);font-size:11px;margin-left:6px">' + esc(T('verNewest')) + '</span>' : '';
+          out += '<button class="btn dim" data-vpick="' + esc(v.ext || '') + '" data-vname="' + esc(v.version || '') + '" style="text-align:left;display:flex;justify-content:space-between;align-items:center">'
+            + '<span>v' + esc(v.version || v.ext) + tag + '<span style="color:var(--sub2);font-size:12px">' + dt + src + '</span></span>'
+            + '<span style="color:var(--sub2);font-size:11px">appExtVrsId ' + esc(v.ext || '—') + '</span></button>';
+        });
+      }
+      wrap.innerHTML = out;
+      wrap.querySelectorAll('[data-vpick]').forEach(function(b){
+        b.addEventListener('click', function(){
+          startVerDl(b.getAttribute('data-vpick') || '', b.getAttribute('data-vname') || app.version || '');
+        });
+      });
+    }
+    drawVers('');
+    if(el('verSearch')) el('verSearch').addEventListener('input', function(){ drawVers(el('verSearch').value); });
+    if(el('verManualGo')) el('verManualGo').addEventListener('click', function(){
+      var mid = (el('verManualId') && el('verManualId').value.trim()) || '';
+      if(!mid) return;
+      startVerDl(mid, mid);
+    });
+  }).catch(function(e){
+    var box = el('verBody');
+    if(box) box.innerHTML = '<div class="empty">' + T('noConnection') + '<br><span style="font-size:12px;color:var(--sub2)">' + esc((e && e.message) || String(e || '')) + '</span></div>';
+  });
+}
+document.addEventListener('click', function(e){
+  var v = e.target.closest('[data-vers]');
+  if(v){
+    openVersions(JSON.parse(v.getAttribute('data-app')));
+    return;
+  }
+  var g = e.target.closest('[data-get]');
+  if(g){
+    var app = JSON.parse(g.getAttribute('data-app'));
+    startDownload(app);
+    return;
+  }
+  var row = e.target.closest('[data-approw]');
+  if(row && !e.target.closest('button')){
+    openAppSheet(row.getAttribute('data-approw'), row.getAttribute('data-appid'));
+  }
+});
+function openAppSheet(bundle, appid){
+  if(!bundle && !appid) return;
+  el('sheetBox').innerHTML = '<div class="empty"><span class="spin"></span>' + T('loading') + '</div>';
+  el('sheet').classList.remove('hidden');
+  api('search', {query: appid ? String(appid) : bundle, country: state.country, device: state.device, limit: 5}, 45000)
+    .then(function(r){
+      var app = null;
+      (r.items || []).forEach(function(a){
+        if(!app && ((a.bundle === bundle) || (String(a.appid) === String(appid)))) app = a;
+      });
+      if(!app){ el('sheetBox').innerHTML = '<div class="empty">' + T('emptySearch') + '</div><button class="btn dim" id="shClose">' + T('cancel') + '</button>'; el('shClose').addEventListener('click', closeSheet); return; }
+      var rating = app.ratingCount ? (IC.star + ' ' + Number(app.rating).toFixed(1) + ' · ' + app.ratingCount) : '';
+      el('sheetBox').innerHTML =
+        '<div class="apphead2">' + iconHtml(app)
+        + '<span class="meta"><span class="nm">' + esc(app.name || app.bundle) + '</span>'
+        + '<span class="sb">' + esc(app.artist || '') + '</span>'
+        + '<span class="sb">' + esc(app.category || '') + '</span></span>'
+        + '<button class="getbtn white" id="shVers" style="margin-right:6px">Version</button>'
+        + '<button class="getbtn" id="shGet" data-b="' + esc(app.bundle) + '" data-id="' + esc(app.appid || '') + '" data-n="' + esc(app.name || '') + '" data-v="' + esc(app.version || '') + '" data-i="' + esc(app.icon || '') + '" data-s="' + esc(app.size || 0) + '">' + T('get') + '</button></div>'
+        + '<div class="kv">'
+        + '<div><b>' + esc(app.sizeText || '—') + '</b><span>' + T('size') + '</span></div>'
+        + '<div><b>' + esc(app.version || '—') + '</b><span>' + T('ver') + '</span></div>'
+        + '<div><b>' + esc(app.minOs || '—') + '</b><span>' + T('minsOs') + '</span></div>'
+        + '<div><b>' + esc(rating || '—') + '</b><span>' + T('rating') + '</span></div>'
+        + '</div>'
+        + (app.description ? '<div class="sechead" style="margin-top:6px"><h2 style="font-size:17px">' + T('descL') + '</h2></div><div class="desc" id="shDesc">' + esc(app.description.slice(0, 700)) + (app.description.length > 700 ? '…' : '') + '</div>' : '')
+        + (app.releaseNotes ? '<div class="sechead" style="margin-top:10px"><h2 style="font-size:17px">' + T('relNotes') + '</h2></div><div class="desc">' + esc(app.releaseNotes.slice(0, 400)) + '</div>' : '')
+        + '<button class="btn dim" id="shClose" style="margin-top:14px">' + T('cancel') + '</button>';
+      el('shClose').addEventListener('click', closeSheet);
+      el('shVers').addEventListener('click', function(){
+        openVersions({bundle: app.bundle, appid: app.appid, name: app.name, version: app.version, icon: app.icon, size: app.size});
+      });
+      el('shGet').addEventListener('click', function(ev){
+        var t = ev.currentTarget;
+        api('download', {bundle: t.getAttribute('data-b'), appid: parseInt(t.getAttribute('data-id')) || 0,
+                         name: t.getAttribute('data-n'), version: t.getAttribute('data-v'),
+                         country: state.country, icon: t.getAttribute('data-i'), size: parseInt(t.getAttribute('data-s')) || 0}, 30000)
+          .then(function(r){
+            if(r.ok){ closeSheet(); toast(r.text || T('downloading')); showTab('dl'); refreshDownloads(true); }
+            else toast(r.text || T('failed'), true);
+          }).catch(function(){ toast(T('noConnection'), true); });
+      });
+    })
+    .catch(function(){ el('sheetBox').innerHTML = '<div class="empty">' + T('noConnection') + '</div>'; });
+}
+function openSheet(html){
+  el('sheetBox').innerHTML = html;
+  el('sheet').classList.remove('hidden');
+}
+
+/* ---------- boot ---------- */
+applyI18n();
+renderPickers();
+renderRecent();
+showTab('search');
+refreshDownloads(true);
+refreshAccount();
+</script>
+</body>
+</html>

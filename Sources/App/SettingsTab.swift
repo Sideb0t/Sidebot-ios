@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct SettingsTab: View {
     @EnvironmentObject private var model: SideBotModel
+    @Environment(\.dismiss) private var dismiss
 
     @State private var showP12Importer = false
     @State private var showPairingImporter = false
@@ -19,6 +20,7 @@ struct SettingsTab: View {
                 serverSection
                 signingSection
                 loopbackSection
+                localDevSection
                 keepAliveSection
                 liveActivitySection
                 filesSection
@@ -28,6 +30,11 @@ struct SettingsTab: View {
             .scrollContentBackground(.hidden)
             .background(Theme.background.ignoresSafeArea())
             .navigationTitle(L10n.t("Налаштування", "Settings"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.t("Закрити", "Close")) { dismiss() }
+                }
+            }
             .onAppear { serverDraft = model.serverURL }
             .onChange(of: model.pendingP12URL) { _, url in
                 guard let url else { return }
@@ -134,6 +141,23 @@ struct SettingsTab: View {
         } footer: {
             Text(L10n.t("Гостьові .ipa підписуються цим .p12 і запускаються в LiveProcess. Візьміть той самий сертифікат, яким підписано SideBot (SideStore → My Apps), інакше гостьові бібліотеки не завантажаться.",
                         "Guest .ipa files are signed with this .p12 and run in LiveProcess. Use the same certificate SideBot itself is signed with (SideStore → My Apps), or the guest libraries will not load."))
+        }
+    }
+
+    private var localDevSection: some View {
+        Section {
+            Button {
+                model.sheet = .localDev
+            } label: {
+                HStack {
+                    Label(L10n.t("Локальна мережа без VPN", "Local network without a VPN"), systemImage: "dot.radiowaves.left.and.right")
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        } footer: {
+            Text(L10n.t("mDNS/Bonjour: _apple-mobdev2, _remotepairing, _http. Паринг і керування в тій самій Wi-Fi, без тунелю.",
+                        "mDNS/Bonjour: _apple-mobdev2, _remotepairing, _http. Pairing and control on the same Wi-Fi, no tunnel."))
         }
     }
 

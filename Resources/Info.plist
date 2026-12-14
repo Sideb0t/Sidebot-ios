@@ -55,6 +55,30 @@
 	<string>SideBot keeps its container and web server reachable while it is in the background. Location keeps it alive the same way any background-capable app stays running.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>SideBot keeps its container and web server reachable in the background. Choose "Always" so the keep-alive survives when the screen is off.</string>
+	<!-- LocalDev without a VPN: the service types NWBrowser is allowed to browse. -->
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_apple-mobdev2._tcp</string>
+		<string>_remotepairing._tcp</string>
+		<string>_remotepairing-pairable-host._tcp</string>
+		<string>_http._tcp</string>
+	</array>
+	<!-- Memory the Kernarium environment asks for; the entitlements carry the same request. -->
+	<key>Kernarium</key>
+	<dict>
+		<key>kernel</key>
+		<string>6.18 LTS</string>
+		<key>userland</key>
+		<string>Alpine (aarch64)</string>
+		<key>extendedVirtualAddressing</key>
+		<true/>
+		<key>increasedMemoryLimit</key>
+		<true/>
+		<key>increasedDebuggingMemoryLimit</key>
+		<true/>
+		<key>localBackend</key>
+		<string>127.0.0.1:8080</string>
+	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>SideBot opens your local SideBot server (for example http://127.0.0.1:8080 or your sidehost address) and can reach devices on your network. Apps running inside SideBot can use the local network when you allow it.</string>
 	<!-- Live Activity / Dynamic Island -->
