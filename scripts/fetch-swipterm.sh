@@ -33,11 +33,14 @@ echo "release $TAG → binaries $BINARY_TAG"
 rm -rf "$DEST"; mkdir -p "$DEST"
 git clone --depth 1 --branch "$TAG" https://github.com/swipt-automation/SwiptermKit.git "$DEST"
 
+# The zips have the .xcframework directories at their root; Package.swift expects them under Frameworks/.
+mkdir -p "$DEST/Frameworks"
 for asset in LibSwipterm.xcframework.zip LibSwiptermKernel.xcframework.zip; do
   url="https://github.com/swipt-automation/SwiptermKit/releases/download/$BINARY_TAG/$asset"
   echo "downloading $asset"
   curl -fsSL --retry 3 -o "$DEST/$asset" "$url"
-  (cd "$DEST" && unzip -q "$asset" && rm -f "$asset")
+  unzip -q -o "$DEST/$asset" -d "$DEST/Frameworks"
+  rm -f "$DEST/$asset"
 done
 
 [ -d "$DEST/Frameworks/LibSwipterm.xcframework" ] || { echo "LibSwipterm.xcframework missing" >&2; exit 1; }
