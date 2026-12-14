@@ -10,6 +10,7 @@ struct ProjectPageTab: View {
     @StateObject private var web = PageWebController()
     @State private var note: String?
     @ObservedObject private var kernarium = KernariumRuntime.shared
+    @ObservedObject private var chrome = TabChrome.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,7 +24,7 @@ struct ProjectPageTab: View {
                         .tint(Theme.accent)
                 }
             }
-            .padding(.bottom, 74)
+            .padding(.bottom, chrome.globalBarVisible ? 74 : 34)
         }
         .background(Theme.background.ignoresSafeArea())
         .onAppear {

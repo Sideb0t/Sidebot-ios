@@ -54,6 +54,8 @@ targets:
         buildPhase: resources
       - path: Resources/WebUI/appstore.html
         buildPhase: resources
+      - path: Resources/WebUI/manifest.json
+        buildPhase: resources
       - path: Resources/WebUI/sidebot-icon.png
         buildPhase: resources
       - path: Resources/WebUI/sidestore-icon.png

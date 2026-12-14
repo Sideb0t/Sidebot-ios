@@ -209,6 +209,7 @@ struct WebViewContainer: UIViewRepresentable {
 struct WebTab: View {
     @EnvironmentObject private var model: SideBotModel
     @StateObject private var controller = WebController()
+    @ObservedObject private var chrome = TabChrome.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -239,7 +240,7 @@ struct WebTab: View {
                     .allowsHitTesting(false)
                 }
             }
-            .padding(.bottom, 74)
+            .padding(.bottom, chrome.globalBarVisible ? 74 : 34)
         }
         .ignoresSafeArea(.keyboard)
         .background(Theme.background.ignoresSafeArea())

@@ -1,0 +1,15 @@
+{
+  "name": "SideBot",
+  "short_name": "SideBot",
+  "start_url": "/sidebot.html",
+  "display": "standalone",
+  "background_color": "#06080d",
+  "theme_color": "#06080d",
+  "icons": [
+    {
+      "src": "/sidebot-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

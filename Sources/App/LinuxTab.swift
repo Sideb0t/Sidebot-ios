@@ -58,6 +58,7 @@ struct KernariumScreen: View {
     @EnvironmentObject private var model: SideBotModel
     @State private var showPackages = false
     @State private var showKernelNote = false
+    @ObservedObject private var chrome = TabChrome.shared
     @FocusState private var inputFocused: Bool
 
     var body: some View {
@@ -72,7 +73,7 @@ struct KernariumScreen: View {
                         console
                     }
                     .padding(.horizontal, 14)
-                    .padding(.bottom, 90)
+                    .padding(.bottom, chrome.globalBarVisible ? 90 : 40)
                 }
                 .onChange(of: kernarium.lines.count) { _, _ in
                     if let last = kernarium.lines.last {
@@ -285,7 +286,7 @@ struct KernariumScreen: View {
             .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke))
             .padding(.horizontal, 14)
-            .padding(.bottom, 78)
+            .padding(.bottom, chrome.globalBarVisible ? 78 : 38)
         }
         .padding(.top, 6)
         .background(Theme.background)
@@ -391,6 +392,7 @@ struct AndariumScreen: View {
     @StateObject private var probe = WebCapabilityProbe()
     @State private var address = UserDefaults.standard.string(forKey: "andariumURL") ?? "http://127.0.0.1:8734/"
     @State private var showViewer = false
+    @ObservedObject private var chrome = TabChrome.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -403,7 +405,7 @@ struct AndariumScreen: View {
                     apkCard
                 }
                 .padding(14)
-                .padding(.bottom, 90)
+                .padding(.bottom, chrome.globalBarVisible ? 90 : 40)
             }
         }
         .background(Theme.background.ignoresSafeArea())

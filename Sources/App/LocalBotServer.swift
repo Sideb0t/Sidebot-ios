@@ -246,9 +246,22 @@ final class LocalBotServer {
 
         // ---- The real sidebot.html / agent.html talk to these ----
 
-        case ("POST", "/miniapp-api/state"), ("POST", "/miniapp-api"):
+        case ("POST", "/miniapp-api/state"):
             Task { @MainActor in
                 completion(200, "application/json; charset=utf-8", statePayload())
+            }
+
+        case ("POST", "/miniapp-api"):
+            Task { @MainActor in
+                // The real page sends every command here; only get_state (and a bare ping) is answered from the
+                // native state, the rest goes through the same action router as /miniapp-api/action.
+                let action = (request.json?["action"] as? String) ?? ""
+                if action.isEmpty || action == "get_state" {
+                    completion(200, "application/json; charset=utf-8", statePayload())
+                } else {
+                    let reply = await LocalBotServer.perform(action: action, body: request.json ?? [:])
+                    completion(200, "application/json; charset=utf-8", json(reply))
+                }
             }
 
         case ("POST", "/miniapp-api/status"):
@@ -260,23 +273,8 @@ final class LocalBotServer {
         case ("POST", "/miniapp-api/action"):
             Task { @MainActor in
                 let action = (request.json?["action"] as? String) ?? ""
-                switch action {
-                case "vpn_check":
-                    let probe = LoopbackVPN.anyInstalled
-                    completion(200, "application/json; charset=utf-8",
-                               json(["ok": true, "reachable": probe, "host": "10.7.0.1"]))
-                case "pairing_delete":
-                    completion(200, "application/json; charset=utf-8",
-                               json(["ok": true, "state": ["has_pairing": false, "pairing_path": ""]]))
-                case "sign_all", "refresh_all":
-                    await SideBotModel.shared.refreshAll()
-                    completion(200, "application/json; charset=utf-8", json(["ok": true, "text": SideBotModel.shared.statusLine]))
-                case "get_state":
-                    completion(200, "application/json; charset=utf-8", statePayload())
-                default:
-                    completion(200, "application/json; charset=utf-8",
-                               json(["ok": false, "text": L10n.t("Ця дія виконується нативними вкладками SideBot (\(action)).", "This action runs in SideBot's native tabs (\(action)).")]))
-                }
+                let reply = await LocalBotServer.perform(action: action, body: request.json ?? [:])
+                completion(200, "application/json; charset=utf-8", json(reply))
             }
 
         case ("GET", "/miniapp-botlog"):
@@ -303,6 +301,40 @@ final class LocalBotServer {
                 return
             }
             completion(404, "application/json; charset=utf-8", json(["ok": false, "error": "no such endpoint"]))
+        }
+    }
+
+    /// What the page's commands do here: the ones the native tabs can answer are mapped to them, the rest say
+    /// plainly where they run.
+    @MainActor
+    static func perform(action: String, body: [String: Any]) async -> [String: Any] {
+        switch action {
+        case "vpn_check":
+            return ["ok": true, "reachable": LoopbackVPN.anyInstalled, "host": "10.7.0.1"]
+        case "pairing_delete":
+            return ["ok": true, "state": ["has_pairing": false, "pairing_path": ""]]
+        case "sign_all", "refresh_all":
+            await SideBotModel.shared.refreshAll()
+            return ["ok": true, "text": SideBotModel.shared.statusLine]
+        case "install":
+            guard let raw = body["url"] as? String, let url = URL(string: raw) else {
+                return ["ok": false, "text": "url"]
+            }
+            if let error = await SideBotModel.shared.install(remoteURL: url, nameHint: body["name"] as? String) {
+                return ["ok": false, "text": error]
+            }
+            return ["ok": true, "text": SideBotModel.shared.statusLine]
+        case "launch", "open":
+            let guest = (body["bundle"] as? String) ?? (body["guest"] as? String) ?? (body["name"] as? String) ?? ""
+            if let error = await SideBotModel.shared.launch(argument: guest, jit: (body["jit"] as? Bool) ?? false) {
+                return ["ok": false, "text": error]
+            }
+            return ["ok": true]
+        case "get_state":
+            return ["ok": true]
+        default:
+            return ["ok": false, "text": L10n.t("Ця дія виконується нативними вкладками SideBot (\(action)).",
+                                               "This action runs in SideBot's native tabs (\(action)).")]
         }
     }
 

@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// Panels opened on top of the four tabs (settings, the Android/APK screen, LocalDev, the server address).
-/// The bottom bar is the four tabs themselves; nothing else competes with them.
+/// Panels opened on top of the tabs (settings, the Android/APK screen, LocalDev, the server address).
+/// The bottom bar is the five tabs themselves; nothing else competes with them.
 enum SideBotSheet: String, Identifiable {
     case settings
     case android
@@ -12,11 +12,23 @@ enum SideBotSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// The whole screen: four native tabs, the dark-glass bar the mockup draws, and a panel layer on top.
+/// Which chrome the bottom of the screen carries. The rule from the brief: exactly one panel at a time. The global
+/// bar is up while the user is choosing a tab; picking one hides it so the section's own navigation (sidebot.html's
+/// Новини / Джерела / Огляд / Мої додатки / Налаштування) is alone at the bottom; the compact handle brings the
+/// global bar back.
+@MainActor
+final class TabChrome: ObservableObject {
+    static let shared = TabChrome()
+    @Published var globalBarVisible = true
+    private init() {}
+}
+
+/// The whole screen: five native tabs, the dark-glass bar the mockup draws, and a panel layer on top.
 struct SideBotRootView: View {
     @EnvironmentObject private var model: SideBotModel
     @ObservedObject private var android = AndroidStore.shared
     @ObservedObject private var kernarium = KernariumRuntime.shared
+    @ObservedObject private var chrome = TabChrome.shared
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -43,14 +55,27 @@ struct SideBotRootView: View {
 
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
-                SideBotTabBar(selected: model.selectedTab) { tab in
-                    // The fourth tab is a switch: first tap opens Linux, a tap on the active one flips it to
-                    // Andarium and back, and the tab takes the name and icon of what is on screen.
-                    if tab == .linux, model.selectedTab == .linux {
-                        LinuxSurfaceStore.shared.toggle()
-                    } else {
-                        model.selectedTab = tab
+                if chrome.globalBarVisible {
+                    SideBotTabBar(selected: model.selectedTab) { tab in
+                        // The fourth tab is a switch: first tap opens Linux, a tap on the active one flips it to
+                        // Andarium and back, and the tab takes the name and icon of what is on screen.
+                        if tab == .linux, model.selectedTab == .linux {
+                            LinuxSurfaceStore.shared.toggle()
+                        } else {
+                            model.selectedTab = tab
+                        }
+                        // One panel at a time: choosing a tab folds the global bar away and leaves the section
+                        // alone at the bottom.
+                        withAnimation(.easeOut(duration: 0.2)) { chrome.globalBarVisible = false }
                     }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else {
+                    CompactTabHandle(selected: model.selectedTab) {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+                            chrome.globalBarVisible = true
+                        }
+                    }
+                    .padding(.bottom, 4)
                 }
             }
         }
@@ -186,6 +211,58 @@ struct SideBotTabBar: View {
         )
         .padding(.horizontal, 10)
         .padding(.bottom, 4)
+    }
+}
+
+/// The compact handle that replaces the global bar while a section is open: a small pill with the section's icon
+/// and a chevron. One tap returns to the global `SideBot | Контейнер | App Store | Автоклікер | Linux` bar.
+struct CompactTabHandle: View {
+    let selected: SideBotTab
+    let onTap: () -> Void
+    @ObservedObject private var surface = LinuxSurfaceStore.shared
+
+    private var title: String {
+        switch selected {
+        case .sidebot: return "SideBot"
+        case .container: return L10n.t("Контейнер", "Container")
+        case .appStore: return "App Store"
+        case .autoclicker: return L10n.t("Автоклікер", "Autoclicker")
+        case .linux: return surface.surface.title
+        case .android: return "Android"
+        case .settings: return L10n.t("Налаштування", "Settings")
+        }
+    }
+
+    private var icon: VectorIcon {
+        switch selected {
+        case .sidebot: return .bot
+        case .container: return .box
+        case .appStore: return .bag
+        case .autoclicker: return .cursor
+        case .linux: return surface.surface.icon
+        case .android, .settings: return .gear
+        }
+    }
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 7) {
+                VectorIconView(icon: icon)
+                    .frame(width: 15, height: 15)
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                Image(systemName: "chevron.up")
+                    .font(.system(size: 9, weight: .bold))
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().stroke(Theme.accent.opacity(0.35)))
+            .foregroundStyle(Theme.accent)
+            .shadow(color: .black.opacity(0.45), radius: 10, y: -2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.t("Показати меню розділів", "Show the section menu"))
     }
 }
 
