@@ -97,16 +97,59 @@ final class KernariumRuntime: ObservableObject {
 
     /// The backend is the app's own: it comes up with the app so the first tab is served over HTTP (the page's
     /// absolute icon and config paths need a root) and stays up while the app runs.
-    @MainActor func autoStart() {
-        guard !botRunning else { return }
+    ///
+    /// The call is synchronous and idempotent, so the launch path can bring the listener up before the first
+    /// `WKWebView` load instead of racing it.
+    @MainActor @discardableResult func autoStart() -> Bool {
+        if LocalBotServer.shared.running { botRunning = true; return true }
         do {
             try LocalBotServer.shared.start(port: LocalBotServer.defaultPort)
             botRunning = true
             botPort = LocalBotServer.defaultPort
             refreshMemory()
+            MCPServer.shared.autoStart()
+            return true
         } catch {
             botRunning = false
+            return false
         }
+    }
+
+    /// The one-tap button in Settings and in the Linux tab: start, or restart when it is already up, and report the
+    /// state the button shows (`127.0.0.1:8080 · Працює`).
+    @MainActor @discardableResult func restartLocal() -> Bool {
+        do {
+            if LocalBotServer.shared.running {
+                try LocalBotServer.shared.restart(port: LocalBotServer.defaultPort)
+            } else {
+                try LocalBotServer.shared.start(port: LocalBotServer.defaultPort)
+            }
+            botRunning = true
+            botPort = LocalBotServer.defaultPort
+            MCPServer.shared.autoStart()
+            refreshMemory()
+            NotificationCenter.default.post(name: .sideBotServerChanged, object: nil)
+            SideBotModel.shared.statusLine = L10n.t("Локалку перезапущено · 127.0.0.1:\(botPort)",
+                                                    "Local server restarted · 127.0.0.1:\(botPort)")
+            append(L10n.t("локалку перезапущено: http://127.0.0.1:\(botPort)",
+                          "local server restarted: http://127.0.0.1:\(botPort)"), .ok)
+            return true
+        } catch {
+            botRunning = false
+            append(L10n.t("локалка не піднялася: \(error.localizedDescription)",
+                          "the local server did not start: \(error.localizedDescription)"), .err)
+            return false
+        }
+    }
+
+    /// `true` once the listener is actually accepting connections.
+    var localReady: Bool { LocalBotServer.shared.ready }
+
+    /// The line the one-tap button shows.
+    var localStatusText: String {
+        if botRunning && localReady { return L10n.t("127.0.0.1:\(botPort) · Працює", "127.0.0.1:\(botPort) · Running") }
+        if botRunning { return L10n.t("127.0.0.1:\(botPort) · Піднімається", "127.0.0.1:\(botPort) · Starting") }
+        return L10n.t("Локалка зупинена", "The local server is stopped")
     }
 
     @MainActor private func createRootFS() {
@@ -418,11 +461,15 @@ final class KernariumRuntime: ObservableObject {
     // MARK: Local bot
 
     @MainActor func startBot() async {
-        guard !botRunning else { append("бот уже працює: http://127.0.0.1:\(botPort)", .ok); return }
+        if botRunning && LocalBotServer.shared.ready {
+            append("бот уже працює: http://127.0.0.1:\(botPort)", .ok)
+            return
+        }
         do {
             try LocalBotServer.shared.start(port: LocalBotServer.defaultPort)
             botPort = LocalBotServer.defaultPort
             botRunning = true
+            MCPServer.shared.autoStart()
             let address = "http://127.0.0.1:\(botPort)"
             await MainActor.run { SideBotModel.shared.saveServerURL(address) }
             NotificationCenter.default.post(name: .sideBotServerChanged, object: nil)

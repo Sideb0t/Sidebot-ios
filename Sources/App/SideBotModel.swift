@@ -76,12 +76,20 @@ final class SideBotModel: ObservableObject {
         idroidURL = UserDefaults.standard.string(forKey: Self.idroidKey) ?? ""
         SideBotLCRuntime.prepareHost(withURLScheme: "sidebot")
         BackgroundServices.register()
-        KernariumRuntime.shared.autoStart()
         RuntimePaths.prepareDirectories()
+        // The local server comes up before the first web view load, and the MCP endpoint with it. Starting here
+        // (not in a view's onAppear) is what closes the `file://` race the live test caught.
+        KernariumRuntime.shared.autoStart()
+        MCPServer.shared.autoStart()
         CertificateStore.shared.load()
         autoPickupIncomingFiles()
         refreshInstalled()
         keeper.restore()
+        // LocalDev without a VPN is on from launch: mDNS browsing plus the device's own addresses.
+        LocalNetworkDiscovery.shared.startBrowsing()
+        DeviceAppsStore.shared.reload()
+        _ = RomStore.shared.current
+        SideBotScheduler.shared.restore()
         // Views read `model.keeper.mode`; pass the keeper's changes through so they refresh.
         keeperCancellable = keeper.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
@@ -194,6 +202,7 @@ final class SideBotModel: ObservableObject {
 
     func refreshInstalled() {
         installed = library.installedApps()
+        GuestLibraryPublisher.shared.reload()
         updateLiveActivity()
     }
 
@@ -343,10 +352,13 @@ final class SideBotModel: ObservableObject {
         }
         if let error = await library.sign(path: app.appURL.path, force: true) {
             guestStatus = .failed(error)
+            GuestNoticeStore.shared.note(bundle: app.bundleID)
             errorMessage = error
             return
         }
         launchedWithJIT = jit
+        GuestRuntimeState.shared.markRunning(bundle: app.bundleID, name: app.displayName)
+        GuestNoticeStore.shared.clear(bundle: app.bundleID)
         launchedApp = app
     }
 
@@ -372,10 +384,12 @@ final class SideBotModel: ObservableObject {
         if let error {
             guestStatus = .failed(error)
             errorMessage = error
+            if let app = launchedApp { GuestNoticeStore.shared.note(bundle: app.bundleID) }
         } else {
             guestStatus = .idle
         }
         launchedApp = nil
+        GuestRuntimeState.shared.clear()
         updateLiveActivity()
     }
 
@@ -505,6 +519,24 @@ final class SideBotModel: ObservableObject {
             }
         case .open(let tab):
             open(tab: tab)
+        case .tailcat(let config):
+            var value = config
+            value.save()
+            RemotePairingStore.shared.tailcat = value
+            RemotePairingStore.shared.refreshFromDiscovery()
+            statusLine = L10n.t("tailcat: налаштування збережено (релей \(value.relay))",
+                                "tailcat: settings saved (relay \(value.relay))")
+        case .rom(let key):
+            selectedTab = .container
+            ContainerState.shared.mode = .roms
+            guard let key, !key.isEmpty else { return }
+            if let profile = RomStore.shared.profiles.first(where: { $0.id == key || $0.name == key }) {
+                RomStore.shared.activate(profile)
+            }
+        case .localRestart:
+            KernariumRuntime.shared.restartLocal()
+        case .mcp(let on):
+            MCPServer.shared.enabled = on
         }
     }
 

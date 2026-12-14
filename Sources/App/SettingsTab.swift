@@ -8,22 +8,35 @@ struct SettingsTab: View {
 
     @State private var showP12Importer = false
     @State private var showPairingImporter = false
+    @State private var showProvisionImporter = false
+    @State private var showMobileconfigImporter = false
     @State private var password = ""
     @State private var pendingCertificate: URL?
     @State private var showPasswordSheet = false
     @State private var serverDraft = ""
     @State private var copied: String?
+    @State private var provisionInfo: String?
+
+    @ObservedObject private var scheduler = SideBotScheduler.shared
+    @ObservedObject private var roms = RomStore.shared
+    @ObservedObject private var kernarium = KernariumRuntime.shared
+    @ObservedObject private var mcp = MCPServer.shared
 
     var body: some View {
         NavigationStack {
             Form {
-                serverSection
+                languageSection
+                localServerSection
                 signingSection
+                reminderSection
+                keepAliveSection
+                deviceApps
+                filesSection
+                TweaksView()
+                romSection
                 loopbackSection
                 localDevSection
-                keepAliveSection
                 liveActivitySection
-                filesSection
                 commandsSection
                 aboutSection
             }
@@ -34,8 +47,18 @@ struct SettingsTab: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L10n.t("Закрити", "Close")) { dismiss() }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        copyLog()
+                    } label: {
+                        Label(L10n.t("Копіювати лог", "Copy the log"), systemImage: "doc.on.doc")
+                    }
+                }
             }
-            .onAppear { serverDraft = model.serverURL }
+            .onAppear {
+                serverDraft = model.serverURL
+                scheduler.restore()
+            }
             .onChange(of: model.pendingP12URL) { _, url in
                 guard let url else { return }
                 pendingCertificate = url
@@ -56,6 +79,14 @@ struct SettingsTab: View {
                     model.importPairing(fileURL: url)
                 }
             }
+            .fileImporter(isPresented: $showProvisionImporter,
+                          allowedContentTypes: [UTType(filenameExtension: "mobileprovision") ?? .data, .data]) { result in
+                if case .success(let url) = result { importProvision(url) }
+            }
+            .fileImporter(isPresented: $showMobileconfigImporter,
+                          allowedContentTypes: [UTType(filenameExtension: "mobileconfig") ?? .data, .data]) { result in
+                if case .success(let url) = result { installMobileconfig(url) }
+            }
             .sheet(isPresented: $showPasswordSheet) {
                 passwordSheet
                     .presentationDetents([.height(260)])
@@ -70,26 +101,62 @@ struct SettingsTab: View {
         }
     }
 
-    // MARK: Sections
+    // MARK: Language
 
-    private var serverSection: some View {
+    private var languageSection: some View {
         Section {
+            HStack(spacing: 8) {
+                ForEach(L10n.Language.allCases) { language in
+                    Button {
+                        L10n.setLanguage(language)
+                        model.objectWillChange.send()
+                        NotificationCenter.default.post(name: .sideBotLanguageChanged, object: nil)
+                    } label: {
+                        Text(language.short)
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(RoundedRectangle(cornerRadius: 10)
+                                .fill(L10n.language == language ? Theme.accent.opacity(0.22) : Color.white.opacity(0.05)))
+                            .overlay(RoundedRectangle(cornerRadius: 10)
+                                .stroke(L10n.language == language ? Theme.accent.opacity(0.6) : Color.clear))
+                            .foregroundStyle(L10n.language == language ? Theme.accent : Color.white.opacity(0.7))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        } header: {
+            Text(L10n.t("Мова інтерфейсу", "Interface language"))
+        } footer: {
+            Text(L10n.t("Одна мова для нативних вкладок і вшитих сторінок (sidebot.html має власні словники UK/RU/EN/DE).",
+                        "One language for the native tabs and the bundled pages (sidebot.html carries its own UK/RU/EN/DE dictionaries)."))
+        }
+    }
+
+    // MARK: Local server and MCP
+
+    private var localServerSection: some View {
+        Section {
+            LocalBotControl()
+                .padding(.vertical, 4)
             TextField("http://127.0.0.1:8080", text: $serverDraft)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
                 .font(.footnote.monospaced())
-            Button(L10n.t("Зберегти адресу", "Save address")) {
+            Button(L10n.t("Зберегти адресу", "Save the address")) {
                 model.saveServerURL(serverDraft)
                 NotificationCenter.default.post(name: .sideBotServerChanged, object: nil)
             }
         } header: {
-            Text(L10n.t("Сервер SideBot", "SideBot server"))
+            Text(L10n.t("Локальний сервер", "Local server"))
         } footer: {
-            Text(L10n.t("Локальний SideBot слухає 127.0.0.1:8080; sidehost — власна адреса.",
-                        "A local SideBot listens on 127.0.0.1:8080; a sidehost has its own address."))
+            Text(L10n.t("Локалка піднімається сама при старті застосунку. Кнопка вище запускає або перезапускає її в один тап — команди в терміналі не потрібні.",
+                        "The local server comes up with the app. The button above starts or restarts it in one tap — no terminal commands."))
         }
     }
+
+    // MARK: Signing
 
     private var signingSection: some View {
         Section {
@@ -122,7 +189,7 @@ struct SettingsTab: View {
                 Button {
                     Task { await self.model.validateCertificate() }
                 } label: {
-                    Label(L10n.t("Перевірити сертифікат", "Check certificate"), systemImage: "checkmark.shield")
+                    Label(L10n.t("Перевірити сертифікат", "Check the certificate"), systemImage: "checkmark.shield")
                 }
                 Button {
                     Task { await self.model.refreshAll() }
@@ -130,34 +197,72 @@ struct SettingsTab: View {
                     Label(L10n.t("Підписати всі додатки", "Re-sign every app"), systemImage: "signature")
                 }
                 .disabled(model.busy)
+
+                // Self-refresh: re-sign the app's own copy of its own bundle so a 7-day signature can be renewed
+                // from inside SideBot, without Minis or a Mac.
+                Button {
+                    Task {
+                        if let error = await SelfRefresh.run() {
+                            model.errorMessage = error
+                        } else {
+                            model.statusLine = L10n.t("Self-refresh: SideBot перепідписано", "Self-refresh: SideBot re-signed")
+                        }
+                    }
+                } label: {
+                    Label(L10n.t("Self-refresh (перепідписати SideBot)", "Self-refresh (re-sign SideBot)"),
+                          systemImage: "arrow.triangle.2.circlepath")
+                }
+                .disabled(model.busy)
+
+                Button {
+                    exportCertificate()
+                } label: {
+                    Label(L10n.t("Експорт .p12", "Export the .p12"), systemImage: "square.and.arrow.up")
+                }
+                Button {
+                    UIPasteboard.general.string = CertificateStore.shared.password ?? ""
+                    copied = L10n.t("пароль .p12", "the .p12 password")
+                } label: {
+                    Label(L10n.t("Скопіювати пароль .p12", "Copy the .p12 password"), systemImage: "doc.on.doc")
+                }
                 Button(role: .destructive) {
                     model.removeCertificate()
                 } label: {
-                    Label(L10n.t("Прибрати сертифікат", "Remove certificate"), systemImage: "trash")
+                    Label(L10n.t("Прибрати сертифікат", "Remove the certificate"), systemImage: "trash")
                 }
             }
         } header: {
             Text(L10n.t("Підпис", "Signing"))
         } footer: {
-            Text(L10n.t("Гостьові .ipa підписуються цим .p12 і запускаються в LiveProcess. Візьміть той самий сертифікат, яким підписано SideBot (SideStore → My Apps), інакше гостьові бібліотеки не завантажаться.",
-                        "Guest .ipa files are signed with this .p12 and run in LiveProcess. Use the same certificate SideBot itself is signed with (SideStore → My Apps), or the guest libraries will not load."))
+            Text(L10n.t("Гостьові .ipa підписуються цим .p12 і запускаються в LiveProcess. Візьміть той самий сертифікат, яким підписано SideBot (SideStore → My Apps).",
+                        "Guest .ipa files are signed with this .p12 and run in LiveProcess. Use the same certificate SideBot itself is signed with (SideStore → My Apps)."))
         }
     }
 
-    private var localDevSection: some View {
+    private var reminderSection: some View {
         Section {
-            Button {
-                model.sheet = .localDev
-            } label: {
-                HStack {
-                    Label(L10n.t("Локальна мережа без VPN", "Local network without a VPN"), systemImage: "dot.radiowaves.left.and.right")
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-                }
+            Toggle(isOn: $scheduler.enabled) {
+                Label(L10n.t("Нагадування за 7 днів", "Remind me 7 days ahead"), systemImage: "bell.badge")
             }
+            HStack {
+                Image(systemName: "calendar")
+                Text(SideBotScheduler.shared.expiryText)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+            }
+            Button {
+                showProvisionImporter = true
+            } label: {
+                Label(L10n.t("Імпорт .mobileprovision", "Import a .mobileprovision"), systemImage: "doc.badge.plus")
+            }
+            if let provisionInfo {
+                Text(provisionInfo).font(.caption2.monospaced()).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text(L10n.t("Профіль і нагадування", "Profile and reminder"))
         } footer: {
-            Text(L10n.t("mDNS/Bonjour: _apple-mobdev2, _remotepairing, _http. Паринг і керування в тій самій Wi-Fi, без тунелю.",
-                        "mDNS/Bonjour: _apple-mobdev2, _remotepairing, _http. Pairing and control on the same Wi-Fi, no tunnel."))
+            Text(L10n.t("Дата береться з embedded.mobileprovision у самому бандлі, тому працює й у віджеті без App Group. Нагадування — локальні сповіщення за 7, 3 та 1 день і в день кінця.",
+                        "The date comes from the embedded.mobileprovision inside the bundle, so the widget sees it without an App Group. Reminders are local notifications 7, 3 and 1 day before, and on the day."))
         }
     }
 
@@ -191,8 +296,95 @@ struct SettingsTab: View {
         } header: {
             Text(L10n.t("Утримання фону", "Background keep-alive"))
         } footer: {
-            Text(L10n.t("Аудіо: AVAudioSession .playback із тихим зацикленим треком нульової гучності. Локація: безперервні оновлення з allowsBackgroundLocationUpdates. Обидва режими входять у UIBackgroundModes (audio, location, fetch).",
-                        "Audio: AVAudioSession .playback with a silent looping zero-volume track. Location: continuous updates with allowsBackgroundLocationUpdates. Both are declared in UIBackgroundModes (audio, location, fetch)."))
+            Text(L10n.t("Аудіо: тихий зациклений трек. Локація: безперервні оновлення. Обидва режими входять у UIBackgroundModes.",
+                        "Audio: a silent looping track. Location: continuous updates. Both are declared in UIBackgroundModes."))
+        }
+    }
+
+    // MARK: Files
+
+    private var deviceApps: some View {
+        DeviceAppsView()
+    }
+
+    private var filesSection: some View {
+        Section {
+            Button {
+                showPairingImporter = true
+            } label: {
+                Label(L10n.t("Імпорт файлу парування", "Import a pairing file"), systemImage: "link.badge.plus")
+            }
+            ForEach(model.pairingFiles, id: \.self) { name in
+                Label(name, systemImage: "doc.text")
+                    .font(.caption.monospaced())
+            }            if !model.pairingFiles.isEmpty {
+                Button {
+                    exportPairing()
+                } label: {
+                    Label(L10n.t("Експорт парингу", "Export the pairing"), systemImage: "square.and.arrow.up")
+                }
+            }
+            Button {
+                showMobileconfigImporter = true
+            } label: {
+                Label(L10n.t("Встановити .mobileconfig", "Install a .mobileconfig"), systemImage: "doc.badge.gearshape")
+            }
+            Button {
+                exportBackup()
+            } label: {
+                Label(L10n.t("Бекап налаштувань (Export)", "Back up the settings (Export)"), systemImage: "archivebox")
+            }
+            if let pending = model.pendingPairingName {
+                Text(L10n.t("Отримано: \(pending)", "Received: \(pending)"))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            Text(L10n.t("Файли, паринг, бекап", "Files, pairing, backup"))
+        } footer: {
+            Text(L10n.t("Export відкриває системне збереження у «Файли» / Share Sheet. Бекап містить паринг, список додатків iPhone, ROM-профілі та налаштування, без самих .ipa.",
+                        "Export opens the system «Save to Files» / Share Sheet. The backup carries the pairing, the iPhone app list, ROM profiles and settings — not the .ipa files themselves."))
+        }
+    }
+
+    private var romSection: some View {
+        Section {
+            Button {
+                model.selectedTab = .container
+                ContainerState.shared.mode = .roms
+                dismiss()
+            } label: {
+                HStack {
+                    Label(L10n.t("ROM-профілі", "ROM profiles"), systemImage: "square.stack.3d.up")
+                    Spacer()
+                    Text(roms.current.name).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Text(L10n.t("\(roms.profiles.count) профілів · активний «\(roms.current.name)»",
+                        "\(roms.profiles.count) profiles · active “\(roms.current.name)”"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } header: {
+            Text(L10n.t("Контейнер", "Container"))
+        }
+    }
+
+    private var localDevSection: some View {
+        Section {
+            Button {
+                model.sheet = .localDev
+            } label: {
+                HStack {
+                    Label(L10n.t("Локальна мережа без VPN", "Local network without a VPN"),
+                          systemImage: "dot.radiowaves.left.and.right")
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        } footer: {
+            Text(L10n.t("mDNS/Bonjour: _apple-mobdev2, _remotepairing, _remotepairing-pairable-host, _http, _utm_server, _ssh, _sftp-ssh, _rfb. Пошук стартує при запуску застосунку.",
+                        "mDNS/Bonjour: _apple-mobdev2, _remotepairing, _remotepairing-pairable-host, _http, _utm_server, _ssh, _sftp-ssh, _rfb. Browsing starts with the app."))
         }
     }
 
@@ -205,17 +397,11 @@ struct SettingsTab: View {
                     Text(target.scheme).font(.caption2.monospaced()).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
-            if !LoopbackVPN.anyInstalled {
-                Text(L10n.t("Жодного з цих застосунків не встановлено — кнопка спробує кожен по черзі.",
-                            "None of these apps is installed — the button tries each in turn."))
-                    .font(.caption2)
-                    .foregroundStyle(.orange)
-            }
         } header: {
             Text(L10n.t("Loopback VPN · 10.7.0.1", "Loopback VPN · 10.7.0.1"))
         } footer: {
-            Text(L10n.t("Один тап відкриває тунель через localdevvpn://enable?scheme=sidebot, далі wireguard:// або clashmi://, і повертає вас у SideBot.",
-                        "One tap opens the tunnel via localdevvpn://enable?scheme=sidebot, then wireguard:// or clashmi://, and brings you back to SideBot."))
+            Text(L10n.t("Тунель вмикається лише тоді, коли локальної адреси не досить: за замовчуванням SideBot ходить у 127.0.0.1.",
+                        "The tunnel is only for when the loopback address is not enough: SideBot talks to 127.0.0.1 by default."))
         }
     }
 
@@ -231,30 +417,6 @@ struct SettingsTab: View {
         } footer: {
             Text(L10n.t("Показує стан SideBot, запущений додаток і дні сертифіката на екрані блокування та в Dynamic Island.",
                         "Shows SideBot's state, the running app and certificate days on the Lock Screen and in the Dynamic Island."))
-        }
-    }
-
-    private var filesSection: some View {
-        Section {
-            Button {
-                showPairingImporter = true
-            } label: {
-                Label(L10n.t("Імпорт файлу парування", "Import pairing file"), systemImage: "link.badge.plus")
-            }
-            ForEach(model.pairingFiles, id: \.self) { name in
-                Label(name, systemImage: "doc.text")
-                    .font(.caption.monospaced())
-            }
-            if let pending = model.pendingPairingName {
-                Text(L10n.t("Отримано: \(pending)", "Received: \(pending)"))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-        } header: {
-            Text(L10n.t("Файли", "Files"))
-        } footer: {
-            Text(L10n.t("Відкривайте .ipa, .p12 і .mobiledevicepairing через «Відкрити в SideBot» у Файлах або Share Sheet. Файл парування зберігається в Documents/Pairing (цей рантайм його не використовує).",
-                        "Open .ipa, .p12 and .mobiledevicepairing with “Open in SideBot” in Files or the Share Sheet. A pairing file is stored in Documents/Pairing (this runtime does not consume it)."))
         }
     }
 
@@ -287,16 +449,106 @@ struct SettingsTab: View {
 
     private var aboutSection: some View {
         Section {
-            LabeledContent("SideBot", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
+            LabeledContent("SideBot", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0")
             LabeledContent("Runtime", value: "LiveContainer · LiveProcess")
             LabeledContent("Bundle", value: Bundle.main.bundleIdentifier ?? "—")
-            Link(destination: URL(string: "https://github.com/Sideb0t/SideBot-iOS")!) {
+            LabeledContent("MCP", value: mcp.statusText)
+            LabeledContent(L10n.t("Сервер", "Server"), value: "127.0.0.1:\(kernarium.botPort)")
+            Link(destination: URL(string: "https://github.com/Sideb0t/Sidebot-ios")!) {
                 Label("GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
             }
         } header: {
             Text(L10n.t("Про додаток", "About"))
         }
     }
+
+    // MARK: Actions
+
+    private func copyLog() {
+        var lines: [String] = []
+        lines.append("SideBot \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0")")
+        lines.append("server: \(kernarium.localStatusText) ready=\(kernarium.localReady)")
+        lines.append("mcp: \(mcp.statusText)")
+        lines.append("certificate: \(model.certificateDays) d · \(model.certificate?.teamID ?? "—")")
+        lines.append("container: \(model.installed.count) apps · ROM \(roms.current.name)")
+        lines.append("device apps: \(DeviceAppsStore.shared.sourceLabel)")
+        if let provision = ProvisioningProfile.embedded() {
+            lines.append("profile: \(provision.name) · \(provision.shortRemaining)")
+        }
+        lines.append(contentsOf: kernarium.lines.suffix(80).map { $0.text })
+        if !model.statusLine.isEmpty { lines.append("status: \(model.statusLine)") }
+        UIPasteboard.general.string = lines.joined(separator: "\n")
+        copied = L10n.t("лог", "the log")
+        model.statusLine = L10n.t("Лог скопійовано", "The log is copied")
+    }
+
+    private func exportCertificate() {
+        guard let data = CertificateStore.shared.p12 else { return }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("SideBot-cert.p12")
+        try? data.write(to: url)
+        SideBotShare.present(items: [url])
+    }
+
+    private func exportPairing() {
+        let directory = RuntimePaths.documents.appendingPathComponent("Pairing", isDirectory: true)
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        guard !files.isEmpty else { return }
+        SideBotShare.present(items: files)
+    }
+
+    private func exportBackup() {
+        let fm = FileManager.default
+        let staging = fm.temporaryDirectory.appendingPathComponent("SideBot-backup-\(UUID().uuidString.prefix(6))", isDirectory: true)
+        try? fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        for name in ["DeviceApps", "Pairing", "Roms", "Profiles"] {
+            let source = RuntimePaths.documents.appendingPathComponent(name, isDirectory: true)
+            if fm.fileExists(atPath: source.path) {
+                try? fm.copyItem(at: source, to: staging.appendingPathComponent(name, isDirectory: true))
+            }
+        }
+        var settings: [String: Any] = [:]
+        settings["language"] = L10n.language.rawValue
+        settings["server"] = model.serverURL
+        settings["keepAlive"] = model.keeper.mode.rawValue
+        settings["remotePairing"] = RemotePairingStore.shared.snapshot
+        if let data = try? JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted]) {
+            try? data.write(to: staging.appendingPathComponent("settings.json"))
+        }
+        let destination = fm.temporaryDirectory.appendingPathComponent("SideBot-backup.zip")
+        try? fm.removeItem(at: destination)
+        do {
+            try fm.zipItem(at: staging, to: destination, shouldKeepParent: false, compressionMethod: .deflate)
+            SideBotShare.present(items: [destination])
+        } catch {
+            model.errorMessage = error.localizedDescription
+        }
+    }
+
+    private func importProvision(_ url: URL) {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else { return }
+        let directory = RuntimePaths.documents.appendingPathComponent("Profiles", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? data.write(to: directory.appendingPathComponent("embedded.mobileprovision"))
+        if let profile = ProvisioningProfile.parse(data) {
+            provisionInfo = "\(profile.name) · \(profile.teamID) · \(profile.shortRemaining)"
+            model.statusLine = L10n.t("Профіль імпортовано: \(profile.name)", "Profile imported: \(profile.name)")
+        } else {
+            provisionInfo = L10n.t("Не вдалося прочитати ExpirationDate", "Could not read ExpirationDate")
+        }
+        scheduler.refresh()
+    }
+
+    private func installMobileconfig(_ url: URL) {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        let copy = RuntimePaths.documents.appendingPathComponent(url.lastPathComponent)
+        try? FileManager.default.copyItem(at: url, to: copy)
+        UIApplication.shared.open(copy)
+    }
+
+    // MARK: Password sheet
 
     private var passwordSheet: some View {
         NavigationStack {
@@ -330,7 +582,6 @@ struct SettingsTab: View {
                 }
             }
             .onAppear {
-                // A .p12 that arrived through onOpenURL waits here too.
                 if pendingCertificate == nil { pendingCertificate = model.pendingP12URL }
             }
         }

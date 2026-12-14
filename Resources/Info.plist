@@ -62,6 +62,10 @@
 		<string>_remotepairing._tcp</string>
 		<string>_remotepairing-pairable-host._tcp</string>
 		<string>_http._tcp</string>
+		<string>_utm_server._tcp</string>
+		<string>_ssh._tcp</string>
+		<string>_sftp-ssh._tcp</string>
+		<string>_rfb._tcp</string>
 	</array>
 	<!-- Memory the Kernarium environment asks for; the entitlements carry the same request. -->
 	<key>Kernarium</key>
@@ -119,6 +123,8 @@
 		<string>utm</string>
 		<string>swipterm</string>
 		<string>idroid</string>
+		<string>reynard</string>
+		<string>ish</string>
 	</array>
 	<!-- Share Sheet / "Open in SideBot": .ipa, .p12 and .mobiledevicepairing. -->
 	<key>CFBundleDocumentTypes</key>
@@ -174,8 +180,41 @@
 				<string>mobiledevicepairingrecord</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Debian Package</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>org.debian.deb</string>
+				<string>public.archive</string>
+			</array>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>deb</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Provisioning Profile</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.apple.mobileprovision</string>
+			</array>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>mobileprovision</string>
+				<string>mobileconfig</string>
+			</array>
+		</dict>
 	</array>
-	<!-- Guest apps run inside this app and its LiveProcess extension: iOS reads these for their privacy prompts. -->
 	<key>NSCameraUsageDescription</key>
 	<string>Apps running inside SideBot can use the camera when they ask.</string>
 	<key>NSMicrophoneUsageDescription</key>

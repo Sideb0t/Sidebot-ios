@@ -11,6 +11,7 @@ struct ProjectPageTab: View {
     @State private var note: String?
     @ObservedObject private var kernarium = KernariumRuntime.shared
     @ObservedObject private var chrome = TabChrome.shared
+    @ObservedObject private var remote = RemotePairingStore.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,6 +45,8 @@ struct ProjectPageTab: View {
                     .lineLimit(1)
             }
             Spacer()
+            // Side by Side and the Автоклікер's Пульт drive another iPhone from here: one tap picks it.
+            RemoteDeviceChip { _ in load() }
             if let note {
                 Text(note)
                     .font(.system(size: 10, design: .rounded))
@@ -65,6 +68,12 @@ struct ProjectPageTab: View {
     }
 
     private func load() {
+        // A selected remote device wins: the page then talks to that iPhone, not to this one.
+        if let address = remote.controlURL(page: page), let url = URL(string: address) {
+            note = remote.current?.name
+            web.load(url)
+            return
+        }
         if kernarium.botRunning, let url = URL(string: "http://127.0.0.1:\(kernarium.botPort)/\(page)") {
             note = nil
             web.load(url)

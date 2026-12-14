@@ -7,6 +7,14 @@ struct SideBotApp: App {
     @StateObject private var model = SideBotModel.shared
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // The local backend and the MCP endpoint come up with the process, before the first view exists: the web
+        // tab then never sees a listener that is still starting.
+        _ = SideBotModel.shared
+        KernariumRuntime.shared.autoStart()
+        MCPServer.shared.autoStart()
+    }
+
     var body: some Scene {
         WindowGroup {
             SideBotRootView()

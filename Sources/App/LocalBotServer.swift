@@ -14,6 +14,9 @@ final class LocalBotServer {
     private var listener: NWListener?
     private let queue = DispatchQueue(label: "com.sidebot.localbot")
     private(set) var running = false
+    /// True once the listener is actually accepting connections, not merely created: the web tab waits for this
+    /// before it loads `http://127.0.0.1:8080/sidebot.html`, which is the fix for the `file://` race.
+    private(set) var ready = false
 
     private init() {}
 
@@ -29,7 +32,16 @@ final class LocalBotServer {
         listener.newConnectionHandler = { [weak self] connection in
             self?.accept(connection)
         }
-        listener.stateUpdateHandler = { state in
+        listener.stateUpdateHandler = { [weak self] state in
+            guard let self else { return }
+            switch state {
+            case .ready:
+                self.ready = true
+            case .failed, .cancelled, .waiting:
+                self.ready = false
+            default:
+                break
+            }
             if case .failed = state { self.running = false }
         }
         listener.start(queue: queue)
@@ -41,6 +53,13 @@ final class LocalBotServer {
         listener?.cancel()
         listener = nil
         running = false
+        ready = false
+    }
+
+    /// Stop and bring the listener back up on the same port; the one-tap button in Settings and the Linux tab.
+    func restart(port: UInt16 = LocalBotServer.defaultPort) throws {
+        stop()
+        try start(port: port)
     }
 
     // MARK: Connection handling
@@ -161,7 +180,10 @@ final class LocalBotServer {
                     "address": "http://127.0.0.1:\(LocalBotServer.defaultPort)",
                     "certificateDays": model.certificateDays,
                     "teamID": model.certificate?.teamID ?? "",
-                    "apps": model.installed.count,
+                    "apps": DeviceAppsStore.shared.apps.count,
+                    "containerApps": model.installed.count,
+                    "localReady": LocalBotServer.shared.ready,
+                    "mcp": MCPServer.shared.running,
                     "apk": AndroidStore.shared.entries.count,
                     "keepAlive": model.keeper.mode.rawValue,
                     "linux": [
@@ -178,10 +200,22 @@ final class LocalBotServer {
 
         case ("GET", "/api/apps"):
             Task { @MainActor in
-                let apps = SideBotModel.shared.installed.map { app -> [String: Any] in
-                    ["name": app.displayName, "bundle": app.bundleID, "version": app.version]
+                // The apps on the iPhone itself, as in «Мої додатки»; container guests have their own endpoint.
+                let apps = DeviceAppsStore.shared.apps.map { app -> [String: Any] in
+                    ["name": app.name, "bundle": app.bundleID, "version": app.version]
                 }
                 completion(200, "application/json; charset=utf-8", json(["apps": apps]))
+            }
+
+        case ("GET", "/api/container"):
+            Task { @MainActor in
+                let apps = SideBotModel.shared.installed.map { app -> [String: Any] in
+                    ["name": app.displayName, "bundle": app.bundleID, "version": app.version,
+                     "rom": RomStore.shared.romName(forApp: app) ?? RomStore.shared.current.name]
+                }
+                let roms = RomStore.shared.profiles.map { ["id": $0.id, "name": $0.name] }
+                completion(200, "application/json; charset=utf-8",
+                           json(["apps": apps, "roms": roms, "active": RomStore.shared.current.id]))
             }
 
         case ("GET", "/api/kernarium"):
@@ -291,8 +325,12 @@ final class LocalBotServer {
                 Task { @MainActor in
                     let bundle = (request.path as NSString).lastPathComponent
                         .replacingOccurrences(of: ".png", with: "")
-                    if let app = SideBotModel.shared.installed.first(where: { $0.bundleID == bundle }),
-                       let image = app.icon, let data = image.pngData() {
+                    // Icons of the apps on the iPhone (pushed by the sideloader); a container guest's icon is
+                    // served only when the phone list has no entry, so the page never mixes the two lists up.
+                    if let image = DeviceAppsStore.shared.icon(for: bundle), let data = image.pngData() {
+                        completion(200, "image/png", data)
+                    } else if let image = DeviceAppsStore.shared.icon(for: bundle + ".app"),
+                              let data = image.pngData() {
                         completion(200, "image/png", data)
                     } else {
                         completion(404, "text/plain", Data())
@@ -332,37 +370,73 @@ final class LocalBotServer {
             return ["ok": true]
         case "get_state":
             return ["ok": true]
+        case "open_tab":
+            let raw = (body["tab"] as? String) ?? "sidebot"
+            let tab = SideBotTab(rawValue: raw) ?? (raw == "appstore" ? .appStore : .sidebot)
+            SideBotModel.shared.open(tab: tab)
+            return ["ok": true, "tab": raw]
+        case "roms":
+            return ["ok": true,
+                    "active": RomStore.shared.current.name,
+                    "profiles": RomStore.shared.profiles.map { ["id": $0.id, "name": $0.name] }]
+        case "rom_switch":
+            guard let id = (body["id"] as? String) ?? (body["name"] as? String),
+                  let profile = RomStore.shared.profiles.first(where: { $0.id == id || $0.name == id }) else {
+                return ["ok": false, "text": "rom"]
+            }
+            RomStore.shared.activate(profile)
+            return ["ok": true, "active": profile.name]
+        case "mcp_status":
+            return MCPServer.shared.statusPayload
+        case "device_apps":
+            DeviceAppsStore.shared.reload()
+            return ["ok": true, "count": DeviceAppsStore.shared.apps.count,
+                    "source": DeviceAppsStore.shared.sourceLabel]
+        case "local_restart":
+            KernariumRuntime.shared.restartLocal()
+            return ["ok": true, "ready": LocalBotServer.shared.ready]
         default:
             return ["ok": false, "text": L10n.t("Ця дія виконується нативними вкладками SideBot (\(action)).",
                                                "This action runs in SideBot's native tabs (\(action)).")]
         }
     }
 
-    /// The state object the real sidebot.html applies on load: the native container's apps, the certificate and
-    /// the pairing file, so the page renders its own sections (Огляд, Мої додатки, Налаштування) with live data.
+    /// The state object the real sidebot.html applies on load.
+    ///
+    /// «Мої додатки» is the list of apps installed **on the iPhone** (`DeviceAppsStore`: InstallationProxy when a
+    /// pairing client is linked, else the sideloader's cache). The container's guest apps are deliberately not mixed
+    /// in here — they belong to the Контейнер tab and reach the page as their own `containerApps` count.
     @MainActor
     private func statePayload() -> Data {
         let model = SideBotModel.shared
         let formatter = ISO8601DateFormatter()
-        let apps: [[String: Any]] = model.installed.map { app in
+        let apps: [[String: Any]] = DeviceAppsStore.shared.apps.map { app in
             var entry: [String: Any] = [
                 "b": app.bundleID,
-                "n": app.displayName,
+                "bundle": app.bundleID,
+                "n": app.name,
+                "name": app.name,
                 "v": app.version,
-                "t": "\(app.displayName) v\(app.version)",
+                "t": "\(app.name) v\(app.version)",
                 "disabled": false,
+                "source": app.source,
             ]
-            if let expires = model.certificate?.expiresAt {
+            if let expires = app.expiresAt {
+                entry["e"] = formatter.string(from: expires)
+            } else if let expires = model.certificate?.expiresAt {
                 entry["e"] = formatter.string(from: expires)
             }
+            if let team = app.teamID { entry["team"] = team }
             return entry
         }
         let state: [String: Any] = [
             "ok": true,
-            "lang": (Locale.preferredLanguages.first ?? "en").lowercased().hasPrefix("uk") ? "uk" : "en",
+            "lang": L10n.language.rawValue,
             "backend": "local",
-            "version": "Sidebot 1.0 minis #70 (Full)",
+            "version": "SideBot.ipa 2.0 (native)",
             "apps": apps,
+            "containerApps": model.installed.count,
+            "deviceAppsSource": DeviceAppsStore.shared.sourceLabel,
             "updates": 0,
             "has_pairing": !model.pairingFiles.isEmpty,
             "pairing_path": model.pairingFiles.first ?? "",

@@ -96,6 +96,9 @@ targets:
       - sdk: ActivityKit.framework
       - sdk: AVFoundation.framework
       - sdk: CoreLocation.framework
+      - sdk: MapKit.framework
+      - sdk: LocalAuthentication.framework
+      - sdk: libz.tbd
       - target: TranslationLayer
       # Built (not linked, not embedded) together with the app, so the CI archive produces both products.
       - target: SideBotAgent

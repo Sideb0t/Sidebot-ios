@@ -1,0 +1,333 @@
+import Foundation
+import Network
+
+/// A local MCP server (Model Context Protocol, Streamable HTTP) on `http://127.0.0.1:8787/mcp`, so an AI agent
+/// running on the phone or on a laptop beside it can drive SideBot without Minis, a tunnel or an account.
+///
+/// It speaks JSON-RPC 2.0 over a single POST endpoint — the Streamable HTTP transport's JSON response mode:
+/// `initialize`, `tools/list`, `tools/call` and `ping`, answered with `application/json`. No SSE stream is offered,
+/// which the transport allows for servers whose tools answer immediately.
+///
+/// Every tool maps onto something the native tabs already do; nothing here is a separate implementation that could
+/// drift from the app.
+@MainActor
+final class MCPServer: ObservableObject {
+    static let shared = MCPServer()
+    static let defaultPort: UInt16 = 8787
+    static let endpoint = "http://127.0.0.1:8787/mcp"
+
+    @Published private(set) var running = false
+    @Published private(set) var requests = 0
+    @Published private(set) var lastError: String?
+    @Published var enabled: Bool {
+        didSet {
+            UserDefaults.standard.set(enabled, forKey: "sidebot.mcp.enabled")
+            if enabled { autoStart() } else { stop() }
+        }
+    }
+
+    private var listener: NWListener?
+    private let queue = DispatchQueue(label: "com.sidebot.mcp")
+
+    private init() {
+        enabled = UserDefaults.standard.object(forKey: "sidebot.mcp.enabled") as? Bool ?? true
+    }
+
+    // MARK: Lifecycle
+
+    func autoStart() {
+        guard enabled, !running else { return }
+        start()
+    }
+
+    func start() {
+        guard !running else { return }
+        let parameters = NWParameters.tcp
+        parameters.allowLocalEndpointReuse = true
+        parameters.requiredLocalEndpoint = NWEndpoint.hostPort(host: NWEndpoint.Host("127.0.0.1"),
+                                                               port: NWEndpoint.Port(rawValue: Self.defaultPort) ?? 8787)
+        do {
+            let listener = try NWListener(using: parameters)
+            listener.newConnectionHandler = { [weak self] connection in
+                self?.accept(connection)
+            }
+            listener.stateUpdateHandler = { [weak self] state in
+                Task { @MainActor in
+                    guard let self else { return }
+                    switch state {
+                    case .ready:
+                        self.running = true
+                        self.lastError = nil
+                    case .failed(let error):
+                        self.running = false
+                        self.lastError = error.localizedDescription
+                    case .cancelled:
+                        self.running = false
+                    default:
+                        break
+                    }
+                }
+            }
+            listener.start(queue: queue)
+            self.listener = listener
+            running = true
+        } catch {
+            running = false
+            lastError = error.localizedDescription
+        }
+    }
+
+    func stop() {
+        listener?.cancel()
+        listener = nil
+        running = false
+    }
+
+    func toggle() {
+        enabled.toggle()
+    }
+
+    var statusPayload: [String: Any] {
+        ["ok": true,
+         "enabled": enabled,
+         "running": running,
+         "endpoint": Self.endpoint,
+         "requests": requests,
+         "error": lastError ?? ""]
+    }
+
+    var statusText: String {
+        if !enabled { return L10n.t("MCP вимкнено", "MCP is off") }
+        if running { return L10n.t("MCP · 127.0.0.1:8787 · Працює", "MCP · 127.0.0.1:8787 · Running") }
+        return L10n.t("MCP · не слухає", "MCP · not listening")
+    }
+
+    // MARK: HTTP
+
+    private func accept(_ connection: NWConnection) {
+        connection.start(queue: queue)
+        receive(connection, buffer: Data())
+    }
+
+    private func receive(_ connection: NWConnection, buffer: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 256 * 1024) { [weak self] data, _, isComplete, error in
+            guard let self else { connection.cancel(); return }
+            var accumulated = buffer
+            if let data { accumulated.append(data) }
+            if let request = HTTPRequest(data: accumulated) {
+                self.respond(request, on: connection)
+                return
+            }
+            if isComplete || error != nil || accumulated.count > 512 * 1024 {
+                connection.cancel()
+                return
+            }
+            self.receive(connection, buffer: accumulated)
+        }
+    }
+
+    private func respond(_ request: HTTPRequest, on connection: NWConnection) {
+        requests += 1
+        if request.method == "GET" {
+            // The transport's optional server-to-client stream is not offered; a plain GET says where the endpoint is.
+            let body = Data("SideBot MCP endpoint: POST \(Self.endpoint)\n".utf8)
+            send(status: 200, type: "text/plain; charset=utf-8", body: body, on: connection)
+            return
+        }
+        guard request.method == "POST" else {
+            send(status: 405, type: "text/plain; charset=utf-8", body: Data("POST only\n".utf8), on: connection)
+            return
+        }
+        guard let json = request.json else {
+            let error = Self.errorResponse(id: NSNull(), code: -32700, message: "Parse error")
+            send(status: 200, type: "application/json; charset=utf-8", body: error, on: connection)
+            return
+        }
+
+        Task { @MainActor in
+            let response = await Self.handle(json)
+            if let response {
+                self.send(status: 200, type: "application/json; charset=utf-8", body: response, on: connection)
+            } else {
+                // A notification has no response body.
+                self.send(status: 202, type: "text/plain; charset=utf-8", body: Data(), on: connection)
+            }
+        }
+    }
+
+    private func send(status: Int, type: String, body: Data, on connection: NWConnection) {
+        var header = "HTTP/1.1 \(status) \(HTTPStatus.reason(status))\r\n"
+        header += "Content-Type: \(type)\r\n"
+        header += "Content-Length: \(body.count)\r\n"
+        header += "Connection: close\r\n"
+        header += "Cache-Control: no-store\r\n"
+        header += "Access-Control-Allow-Origin: *\r\n"
+        header += "Access-Control-Allow-Headers: content-type, mcp-session-id, mcp-protocol-version\r\n"
+        header += "Mcp-Session-Id: sidebot-local\r\n"
+        var data = Data(header.utf8)
+        data.append(Data("\r\n".utf8))
+        data.append(body)
+        connection.send(content: data, completion: .contentProcessed { _ in connection.cancel() })
+    }
+
+    // MARK: JSON-RPC
+
+    static func errorResponse(id: Any, code: Int, message: String) -> Data {
+        let payload: [String: Any] = ["jsonrpc": "2.0", "id": id, "error": ["code": code, "message": message]]
+        return (try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])) ?? Data("{}".utf8)
+    }
+
+    private static func result(id: Any, _ result: [String: Any]) -> Data {
+        let payload: [String: Any] = ["jsonrpc": "2.0", "id": id, "result": result]
+        return (try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])) ?? Data("{}".utf8)
+    }
+
+    /// Returns nil for notifications (no `id`), which the transport answers with 202 and no body.
+    private static func handle(_ json: [String: Any]) async -> Data? {
+        let method = (json["method"] as? String) ?? ""
+        let id = json["id"] ?? NSNull()
+        let isNotification = json["id"] == nil
+        let params = (json["params"] as? [String: Any]) ?? [:]
+
+        switch method {
+        case "initialize":
+            let result: [String: Any] = [
+                "protocolVersion": "2025-06-18",
+                "capabilities": ["tools": ["listChanged": false]],
+                "serverInfo": ["name": "sidebot-local", "version": "2.0"],
+                "instructions": "SideBot on this iPhone. Tools read and drive the app: status, the apps installed on the phone, the container, ROM profiles, installs, launches, background mode and tabs.",
+            ]
+            return isNotification ? nil : result(id: id, result)
+        case "notifications/initialized", "notifications/cancelled":
+            return nil
+        case "ping":
+            return isNotification ? nil : result(id: id, ["ok": true])
+        case "tools/list":
+            return isNotification ? nil : result(id: id, ["tools": tools])
+        case "tools/call":
+            let name = (params["name"] as? String) ?? ""
+            let arguments = (params["arguments"] as? [String: Any]) ?? [:]
+            let call = await call(name: name, arguments: arguments)
+            let text = (try? JSONSerialization.data(withJSONObject: call, options: [.prettyPrinted, .sortedKeys]))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+            let payload: [String: Any] = [
+                "content": [["type": "text", "text": text]],
+                "isError": (call["ok"] as? Bool) == false,
+            ]
+            return isNotification ? nil : result(id: id, payload)
+        default:
+            return isNotification ? nil : errorResponse(id: id, code: -32601, message: "Method not found: \(method)")
+        }
+    }
+
+    // MARK: Tools
+
+    private static var tools: [[String: Any]] {
+        [
+            tool("sidebot_status", "State of SideBot: local server, certificate, container and device app counts, MCP."),
+            tool("sidebot_apps", "Apps installed on the iPhone (Мої додатки), with the source of the list."),
+            tool("container_apps", "Guest apps inside the container, with the ROM profile each one uses."),
+            tool("rom_profiles", "ROM profiles and the active one."),
+            tool("rom_switch", "Switch the active ROM profile.", ["id": ["type": "string", "description": "Profile id or name"]]),
+            tool("sidebot_install", "Install an .ipa from a URL into the container.",
+                 ["url": ["type": "string", "description": "https address of the .ipa"],
+                  "name": ["type": "string", "description": "Optional display name"]],
+                 required: ["url"]),
+            tool("sidebot_launch", "Launch a guest app from the container.",
+                 ["guest": ["type": "string", "description": "Bundle id, folder or display name"],
+                  "jit": ["type": "boolean", "description": "Launch with the JIT flag"]],
+                 required: ["guest"]),
+            tool("sidebot_refresh_all", "Re-sign every guest app with the imported certificate."),
+            tool("sidebot_keepalive", "Set the background keep-alive mode.",
+                 ["mode": ["type": "string", "enum": ["off", "audio", "location", "both"]]],
+                 required: ["mode"]),
+            tool("sidebot_open_tab", "Open a tab.",
+                 ["tab": ["type": "string", "enum": ["sidebot", "container", "appstore", "autoclicker", "linux", "settings"]]],
+                 required: ["tab"]),
+            tool("sidebot_local_restart", "Start or restart the local server on 127.0.0.1:8080."),
+            tool("sidebot_log", "The last lines of the in-app log."),
+        ]
+    }
+
+    private static func tool(_ name: String, _ description: String,
+                             _ properties: [String: Any] = [:], required: [String] = []) -> [String: Any] {
+        var schema: [String: Any] = ["type": "object", "properties": properties]
+        if !required.isEmpty { schema["required"] = required }
+        return ["name": name, "description": description, "inputSchema": schema]
+    }
+
+    private static func call(name: String, arguments: [String: Any]) async -> [String: Any] {
+        switch name {
+        case "sidebot_status":
+            let model = SideBotModel.shared
+            return ["ok": true,
+                    "localServer": ["address": "http://127.0.0.1:\(LocalBotServer.defaultPort)",
+                                    "running": LocalBotServer.shared.running,
+                                    "ready": LocalBotServer.shared.ready],
+                    "mcp": ["endpoint": endpoint, "running": shared.running],
+                    "certificate": ["days": model.certificateDays, "team": model.certificate?.teamID ?? ""],
+                    "containerApps": model.installed.count,
+                    "deviceApps": DeviceAppsStore.shared.apps.count,
+                    "deviceAppsSource": DeviceAppsStore.shared.sourceLabel,
+                    "keepAlive": model.keeper.mode.rawValue,
+                    "activeROM": RomStore.shared.current.name]
+        case "sidebot_apps":
+            DeviceAppsStore.shared.reload()
+            return ["ok": true,
+                    "source": DeviceAppsStore.shared.sourceLabel,
+                    "installationProxy": InstallationProxy.status,
+                    "apps": DeviceAppsStore.shared.apps.map { ["bundle": $0.bundleID, "name": $0.name, "version": $0.version] }]
+        case "container_apps":
+            let apps = SideBotModel.shared.installed.map { app in
+                ["bundle": app.bundleID, "name": app.displayName, "version": app.version,
+                 "rom": RomStore.shared.romName(forApp: app) ?? RomStore.shared.current.name]
+            }
+            return ["ok": true, "apps": apps]
+        case "rom_profiles":
+            return ["ok": true,
+                    "active": RomStore.shared.current.id,
+                    "profiles": RomStore.shared.profiles.map { ["id": $0.id, "name": $0.name, "note": $0.note] }]
+        case "rom_switch":
+            let key = (arguments["id"] as? String) ?? ""
+            guard let profile = RomStore.shared.profiles.first(where: { $0.id == key || $0.name == key }) else {
+                return ["ok": false, "text": "no such ROM profile: \(key)"]
+            }
+            RomStore.shared.activate(profile)
+            return ["ok": true, "active": profile.name]
+        case "sidebot_install":
+            guard let raw = arguments["url"] as? String, let url = URL(string: raw) else {
+                return ["ok": false, "text": "url"]
+            }
+            if let error = await SideBotModel.shared.install(remoteURL: url, nameHint: arguments["name"] as? String) {
+                return ["ok": false, "text": error]
+            }
+            return ["ok": true, "text": SideBotModel.shared.statusLine]
+        case "sidebot_launch":
+            guard let guest = arguments["guest"] as? String else { return ["ok": false, "text": "guest"] }
+            if let error = await SideBotModel.shared.launch(argument: guest, jit: (arguments["jit"] as? Bool) ?? false) {
+                return ["ok": false, "text": error]
+            }
+            return ["ok": true]
+        case "sidebot_refresh_all":
+            await SideBotModel.shared.refreshAll()
+            return ["ok": true, "text": SideBotModel.shared.statusLine]
+        case "sidebot_keepalive":
+            let mode = KeepAliveMode(rawValue: (arguments["mode"] as? String) ?? "off") ?? .off
+            SideBotModel.shared.setKeepAlive(mode)
+            return ["ok": true, "mode": mode.rawValue]
+        case "sidebot_open_tab":
+            let raw = (arguments["tab"] as? String) ?? "sidebot"
+            let tab = SideBotTab(rawValue: raw) ?? (raw == "appstore" ? .appStore : .sidebot)
+            SideBotModel.shared.open(tab: tab)
+            return ["ok": true, "tab": tab.rawValue]
+        case "sidebot_local_restart":
+            KernariumRuntime.shared.restartLocal()
+            return ["ok": true, "ready": LocalBotServer.shared.ready]
+        case "sidebot_log":
+            let lines = KernariumRuntime.shared.lines.suffix(60).map { $0.text }
+            return ["ok": true, "lines": lines]
+        default:
+            return ["ok": false, "text": "unknown tool: \(name)"]
+        }
+    }
+}

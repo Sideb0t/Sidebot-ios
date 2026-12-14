@@ -26,7 +26,11 @@ final class LocalNetworkDiscovery: ObservableObject {
     static let serviceTypes = ["_apple-mobdev2._tcp",
                                "_remotepairing._tcp",
                                "_remotepairing-pairable-host._tcp",
-                               "_http._tcp"]
+                               "_http._tcp",
+                               "_utm_server._tcp",
+                               "_ssh._tcp",
+                               "_sftp-ssh._tcp",
+                               "_rfb._tcp"]
 
     private var browsers: [NWBrowser] = []
 

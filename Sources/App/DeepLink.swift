@@ -22,6 +22,10 @@ enum SideBotDeepLink: Equatable {
     case keepAlive(KeepAliveMode)
     case importCertificate(url: URL, password: String)
     case open(tab: SideBotTab)
+    case tailcat(TailcatConfig)
+    case rom(String?)
+    case localRestart
+    case mcp(Bool)
 
     static func parse(_ url: URL) -> SideBotDeepLink? {
         guard url.scheme?.lowercased() == "sidebot" else { return nil }
@@ -57,6 +61,15 @@ enum SideBotDeepLink: Equatable {
                 ?? (raw == "appstore" || raw == "store" ? .appStore : nil)
                 ?? .sidebot
             return .open(tab: tab)
+        case "tailcat":
+            guard let config = TailcatConfig.from(url: url) else { return nil }
+            return .tailcat(config)
+        case "rom":
+            return .rom(value("id") ?? value("name"))
+        case "local-restart", "localrestart", "local":
+            return .localRestart
+        case "mcp":
+            return .mcp(flag("on") || value("on") == nil)
         default:
             return nil
         }
@@ -78,5 +91,9 @@ enum DeepLinkCatalog {
         Entry(scheme: "sidebot://keep-alive?mode=audio|location|off", purpose: L10n.t("Перемкнути режим утримання фону", "Switch the background keep-alive mode")),
         Entry(scheme: "sidebot://import-cert?url=<p12>&password=<pass>", purpose: L10n.t("Імпортувати сертифікат .p12", "Import a .p12 certificate")),
         Entry(scheme: "sidebot://open?tab=sidebot|container|appstore|autoclicker|linux|settings", purpose: L10n.t("Відкрити потрібну вкладку", "Open a tab")),
+        Entry(scheme: "sidebot://local-restart", purpose: L10n.t("Запустити або перезапустити локалку 127.0.0.1:8080", "Start or restart the local server on 127.0.0.1:8080")),
+        Entry(scheme: "sidebot://rom?id=<профіль>", purpose: L10n.t("Перемкнути ROM-профіль контейнера", "Switch the container's ROM profile")),
+        Entry(scheme: "sidebot://tailcat?relay=<host>&exit=<node>&allow=<key1,key2>&on=1", purpose: L10n.t("Передати налаштування P2P-транспорту (QR)", "Hand over the P2P transport's settings (QR)")),
+        Entry(scheme: "sidebot://mcp?on=1", purpose: L10n.t("Увімкнути або вимкнути локальний MCP-сервер", "Turn the local MCP server on or off")),
     ]
 }

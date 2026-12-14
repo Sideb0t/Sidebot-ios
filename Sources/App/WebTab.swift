@@ -13,6 +13,8 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate {
     private var probedThisLaunch = false
     /// Set while the top document came from the configured server, so a failed load can fall back to the bundle.
     private var showingServer = false
+    /// Loopback retries after a failed provisional load, so a listener that is a moment late is not read as down.
+    private var localRetries = 0
 
     @Published var progress: Double = 0
     @Published var isLoading = false
@@ -113,14 +115,14 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate {
         bridge.web = self
         guard webView.url == nil else { return }
         // The real sidebot.html is served by the app's own backend, so its absolute icon and config paths
-        // resolve. Falling back to the bundled file keeps the tab alive if the server did not start.
+        // resolve. The listener is brought up before this load and the load waits for it to accept connections:
+        // that wait is what stops the live test's `file://` fallback.
         KernariumRuntime.shared.autoStart()
-        if KernariumRuntime.shared.botRunning,
-           let local = URL(string: "http://127.0.0.1:\(LocalBotServer.defaultPort)/sidebot.html") {
+        if KernariumRuntime.shared.botRunning {
             model.serverMode = "local"
             showingServer = true
             showingOffline = false
-            webView.load(URLRequest(url: local))
+            loadLocal(model: model, attempt: 0)
             return
         }
         if OfflineWebUI.indexURL != nil {
@@ -143,6 +145,30 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate {
                 model.serverMode = "offline"
                 self.bridge.event(model, ["event": "server", "alive": false, "url": address])
             }
+        }
+    }
+
+    /// Waits for the loopback listener to be ready (up to ~2 s) and only then loads it. If it never becomes ready,
+    /// the server is restarted once and the bundled interface is the honest fallback.
+    private func loadLocal(model: SideBotModel, attempt: Int) {
+        guard let local = URL(string: "http://127.0.0.1:\(LocalBotServer.defaultPort)/sidebot.html") else {
+            loadOffline()
+            return
+        }
+        if LocalBotServer.shared.ready {
+            webView.load(URLRequest(url: local))
+            return
+        }
+        if attempt == 8 {
+            KernariumRuntime.shared.restartLocal()
+        }
+        if attempt >= 16 {
+            model.serverMode = "offline"
+            loadOffline()
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            self?.loadLocal(model: model, attempt: attempt + 1)
         }
     }
 
@@ -171,6 +197,18 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         guard showingServer else { return }
+        // The loopback listener can be up but not yet accepting for a moment after launch; a short retry beats
+        // dropping to file:// while the server is alive.
+        if let failing = (error as NSError).userInfo[NSURLErrorFailingURLStringErrorKey] as? String,
+           failing.contains("127.0.0.1:\(LocalBotServer.defaultPort)"),
+           let retry = URL(string: failing),
+           localRetries < 3 {
+            localRetries += 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                self?.webView.load(URLRequest(url: retry))
+            }
+            return
+        }
         showingServer = false
         model?.serverMode = "offline"
         if let model {
