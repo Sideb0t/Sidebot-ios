@@ -135,6 +135,19 @@ EOF2
 fi
 
 # ---- 2. fakefsify, the host tool that builds the fakefs rootfs ---------------------------------
+# fakefsify converts guest paths with libarchive, and a C program only gets a UTF-8 codeset after setlocale() —
+# the environment alone does nothing. Without this, importing an Alpine rootfs dies on the first non-ASCII path.
+python3 - "$ISH_SRC/tools/fakefsify.c" <<'PATCH'
+import sys
+path = sys.argv[1]
+source = open(path).read()
+if "setlocale" not in source:
+    source = source.replace("#include <stdio.h>", "#include <stdio.h>\n#include <locale.h>", 1)
+    source = source.replace("int main(int argc, const char *argv[]) {",
+                            'int main(int argc, const char *argv[]) {\n    if (setlocale(LC_ALL, "en_US.UTF-8") == NULL) setlocale(LC_ALL, "");', 1)
+    open(path, "w").write(source)
+PATCH
+
 NATIVE="$ISH_SRC/build-native"
 (cd "$ISH_SRC" && meson setup "$NATIVE" --buildtype=release -Dlog="" -Dkernel=ish -Dengine=asbestos -Dguest_arch=arm64)
 ninja -C "$NATIVE" tools/fakefsify
