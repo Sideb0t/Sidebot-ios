@@ -71,7 +71,7 @@ echo "== fakefsify =="
 TAR="$OUT/rootfs.tar.gz"
 rm -rf "$OUT/rootfs-fakefs"
 tar -czf "$TAR" -C "$ROOTFS" .
-"$FAKEFSIFY" "$TAR" "$OUT/rootfs-fakefs"
+LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 "$FAKEFSIFY" "$TAR" "$OUT/rootfs-fakefs"
 rm -f "$TAR"
 [ -f "$OUT/rootfs-fakefs/meta.db" ] || { echo "fakefsify produced no meta.db" >&2; exit 1; }
 
