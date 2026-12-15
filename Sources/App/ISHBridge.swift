@@ -56,22 +56,28 @@ final class ISHBridge {
     @discardableResult
     func installRootfsIfNeeded() -> Bool {
         if rootInstalled { return true }
-        guard let zip = Bundle.main.url(forResource: "alpine-rootfs", withExtension: "zip") else {
-            lastError = L10n.t("alpine-rootfs.zip немає в бандлі", "alpine-rootfs.zip is not in the bundle",
-                               ru: "alpine-rootfs.zip нет в бандле", de: "alpine-rootfs.zip fehlt im Bundle")
-            return false
+        if let error = Self.prepareRootfs(root: rootPath,
+                                          zip: Bundle.main.url(forResource: "alpine-rootfs", withExtension: "zip")) {
+            lastError = error
+        }
+        return rootInstalled
+    }
+
+    /// The unzip itself, off the actor: thousands of entries and ~70 MB must not run on the main thread.
+    nonisolated private static func prepareRootfs(root: URL, zip: URL?) -> String? {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: root.appendingPathComponent("data/bin/sh").path) { return nil }
+        guard let zip else {
+            return L10n.t("alpine-rootfs.zip немає в бандлі", "alpine-rootfs.zip is not in the bundle",
+                          ru: "alpine-rootfs.zip нет в бандле", de: "alpine-rootfs.zip fehlt im Bundle")
         }
         guard let archive = try? Archive(url: zip, accessMode: .read) else {
-            lastError = L10n.t("не вдалося відкрити архів rootfs", "could not open the rootfs archive",
-                               ru: "не удалось открыть архив rootfs", de: "Rootfs-Archiv lässt sich nicht öffnen")
-            return false
+            return L10n.t("не вдалося відкрити архів rootfs", "could not open the rootfs archive",
+                          ru: "не удалось открыть архив rootfs", de: "Rootfs-Archiv lässt sich nicht öffnen")
         }
-        let fm = FileManager.default
-        extracting = true
-        defer { extracting = false }
-        try? fm.createDirectory(at: rootPath, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: root, withIntermediateDirectories: true)
         for entry in archive {
-            let destination = rootPath.appendingPathComponent(entry.path)
+            let destination = root.appendingPathComponent(entry.path)
             switch entry.type {
             case .directory:
                 try? fm.createDirectory(at: destination, withIntermediateDirectories: true)
@@ -80,7 +86,6 @@ final class ISHBridge {
                                         withIntermediateDirectories: true)
                 _ = try? archive.extract(entry, to: destination)
             case .symlink:
-                // Alpine's rootfs has absolute symlinks (/bin/sh → /usr/bin/yash); keep the target text.
                 var payload = Data()
                 _ = try? archive.extract(entry, consumer: { payload.append($0) })
                 guard let target = String(data: payload, encoding: .utf8) else { continue }
@@ -92,11 +97,11 @@ final class ISHBridge {
                 continue
             }
         }
-        if !rootInstalled {
-            lastError = L10n.t("rootfs розпаковано неповністю", "the rootfs did not unpack fully",
-                               ru: "rootfs распакован не полностью", de: "Rootfs wurde nicht vollständig entpackt")
+        guard fm.fileExists(atPath: root.appendingPathComponent("data/bin/sh").path) else {
+            return L10n.t("rootfs розпаковано неповністю", "the rootfs did not unpack fully",
+                          ru: "rootfs распакован не полностью", de: "Rootfs wurde nicht vollständig entpackt")
         }
-        return rootInstalled
+        return nil
     }
 
     /// Boots the kernel against the unpacked rootfs. Heavy (mount + unpack), so async callers get it off main.
@@ -108,7 +113,11 @@ final class ISHBridge {
                                ru: "iSH не собран в этой сборке", de: "iSH ist in diesem Build nicht enthalten")
             return false
         }
-        guard installRootfsIfNeeded() else { return false }
+        if !rootInstalled, let error = Self.prepareRootfs(root: rootPath,
+                                                        zip: Bundle.main.url(forResource: "alpine-rootfs", withExtension: "zip")) {
+            lastError = error
+            return false
+        }
 
         let sharedSelector = NSSelectorFromString("shared")
         guard let sharedMethod = class_getClassMethod(cls, sharedSelector) else { return false }
@@ -132,13 +141,22 @@ final class ISHBridge {
     /// Boots off the main thread so unpacking a 70 MB rootfs does not freeze the tab.
     func bootAsync() async -> Bool {
         if booted { return true }
-        return await withCheckedContinuation { continuation in
+        guard Self.isLinked else {
+            boot()
+            return false
+        }
+        let root = rootPath
+        let zip = Bundle.main.url(forResource: "alpine-rootfs", withExtension: "zip")
+        let failure: String? = await withCheckedContinuation { continuation in
             queue.async {
-                Task { @MainActor in
-                    continuation.resume(returning: self.boot())
-                }
+                continuation.resume(returning: Self.prepareRootfs(root: root, zip: zip))
             }
         }
+        if let failure {
+            lastError = failure
+            return false
+        }
+        return boot()
     }
 
     func setTerminalSize(columns: Int32 = 120, rows: Int32 = 40) {

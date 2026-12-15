@@ -417,8 +417,10 @@ struct FileManagerView: View {
                         running = entry
                         runOutput = L10n.t("Запускаю…", "Running…", ru: "Запускаю…", de: "Läuft…")
                         Task {
-                            let output = await ISHBridge.shared.bootAsync()
-                                ? await ISHBridge.shared.runFile(entry.url) : nil
+                            var output: String?
+                            if await ISHBridge.shared.bootAsync() {
+                                output = await ISHBridge.shared.runFile(entry.url)
+                            }
                             runOutput = output ?? ISHBridge.shared.lastError ?? "guest kernel is not available"
                         }
                     } label: {
