@@ -278,7 +278,7 @@ struct RomSettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            List {
                 generalSection
                 proxySection
                 locationSection
@@ -286,6 +286,7 @@ struct RomSettingsView: View {
                 securitySection
                 clipboardSection
             }
+            .listStyle(.insetGrouped)
             .navigationTitle(L10n.t("Налаштування ROM", "ROM Settings", ru: "Настройки ROM", de: "ROM-Einstellungen"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -469,7 +470,7 @@ struct RomCreateView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            List {
                 Section {
                     Text(L10n.t("Новий ROM", "New ROM", ru: "Новый ROM", de: "Neues ROM"))
                         .font(.caption.weight(.semibold))
@@ -507,6 +508,7 @@ struct RomCreateView: View {
                     }
                 }
             }
+            .listStyle(.insetGrouped)
             .navigationTitle(L10n.t("Створити ROM", "Create a ROM", ru: "Создать ROM", de: "ROM erstellen"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
