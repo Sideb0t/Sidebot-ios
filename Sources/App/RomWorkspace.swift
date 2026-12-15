@@ -409,22 +409,22 @@ struct RomSettingsView: View {
     }
 
     private var latitudeBinding: Binding<String> {
-        Binding(get: { String(profile.location?.latitude ?? 0) },
+        Binding<String>(get: { String(profile.location?.latitude ?? 0) },
                 set: { updateLocation($0, profile.location?.longitude, profile.location?.label) })
     }
 
     private var longitudeBinding: Binding<String> {
-        Binding(get: { String(profile.location?.longitude ?? 0) },
+        Binding<String>(get: { String(profile.location?.longitude ?? 0) },
                 set: { updateLocation(profile.location?.latitude, $0, profile.location?.label) })
     }
 
     private var labelBinding: Binding<String> {
-        Binding(get: { profile.location?.label ?? "" },
+        Binding<String>(get: { profile.location?.label ?? "" },
                 set: { updateLocation(profile.location?.latitude, profile.location?.longitude, $0) })
     }
 
     private func stringBinding(_ key: WritableKeyPath<RomProfile, String>) -> Binding<String> {
-        Binding(get: { profile[keyPath: key] },
+        Binding<String>(get: { profile[keyPath: key] },
                 set: { value in
                     var next = profile
                     next[keyPath: key] = value
@@ -433,7 +433,7 @@ struct RomSettingsView: View {
     }
 
     private func optionalBinding(_ key: WritableKeyPath<RomProfile, String?>) -> Binding<String> {
-        Binding(get: { profile[keyPath: key] ?? "" },
+        Binding<String>(get: { profile[keyPath: key] ?? "" },
                 set: { value in
                     var next = profile
                     next[keyPath: key] = value.isEmpty ? nil : value
@@ -482,9 +482,11 @@ struct RomCreateView: View {
                 Section {
                     TextField(L10n.t("Мова", "Language", ru: "Язык", de: "Sprache"), text: $language)
                     TextField(L10n.t("Регіон", "Region", ru: "Регион", de: "Region"), text: $region)
-                    Picker(L10n.t("Оформлення", "Appearance", ru: "Оформление", de: "Erscheinungsbild"), selection: $appearance) {
+                    Picker(selection: $appearance) {
                         Text(L10n.t("Темне", "Dark", ru: "Тёмное", de: "Dunkel")).tag("dark")
                         Text(L10n.t("Світле", "Light", ru: "Светлое", de: "Hell")).tag("light")
+                    } label: {
+                        Text(L10n.t("Оформлення", "Appearance", ru: "Оформление", de: "Erscheinungsbild"))
                     }
                     Toggle(L10n.t("Скопіювати дані активного", "Copy the active ROM's data", ru: "Скопировать данные активного", de: "Daten des aktiven ROM kopieren"), isOn: $copyData)
                 } header: {
