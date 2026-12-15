@@ -10,6 +10,10 @@
 # usage: scripts/fetch-alpine-rootfs.sh
 set -euo pipefail
 
+# fakefsify (libarchive) converts guest paths from UTF-8; a C locale on the runner makes it fail.
+export LANG=${LANG:-en_US.UTF-8}
+export LC_ALL=${LC_ALL:-en_US.UTF-8}
+
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT="$ROOT/vendor/ish"
 ROOTFS="$OUT/rootfs"
