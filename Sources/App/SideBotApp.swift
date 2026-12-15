@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 @main
 struct SideBotApp: App {
     @StateObject private var model = SideBotModel.shared
+    @ObservedObject private var language = LanguageStore.shared
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -18,6 +19,7 @@ struct SideBotApp: App {
     var body: some Scene {
         WindowGroup {
             SideBotRootView()
+                .id(language.revision)
                 .environmentObject(model)
                 .preferredColorScheme(.dark)
                 .tint(Theme.accent)

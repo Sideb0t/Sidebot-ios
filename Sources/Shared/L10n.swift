@@ -74,9 +74,23 @@ enum L10n {
     static func t(_ uk: String, _ en: String, ru: String? = nil, de: String? = nil) -> String {
         switch language {
         case .uk: return uk
-        case .ru: return ru ?? uk
+        case .ru: return ru ?? L10nGenerated.ru[uk] ?? uk
         case .en: return en
-        case .de: return de ?? en
+        case .de: return de ?? L10nGenerated.de[uk] ?? en
+        }
+    }
+}
+
+/// Bumped when the language changes, so the whole tree is rebuilt: SwiftUI caches the strings a view was built with,
+/// and without this only the settings sheet would redraw.
+@MainActor
+final class LanguageStore: ObservableObject {
+    static let shared = LanguageStore()
+    @Published private(set) var revision = 0
+
+    private init() {
+        NotificationCenter.default.addObserver(forName: .sideBotLanguageChanged, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.revision += 1 }
         }
     }
 }
