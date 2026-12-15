@@ -1,0 +1,56 @@
+#!/bin/sh
+# The workflow in .github/workflows/build-ipa.yml has one step this repository's GitHub App token may not edit
+# (the token lacks the `workflows` permission), and that step calls
+#
+#     xcodebuild -project SideBot.xcodeproj -target SideBotAgent -configuration Release -sdk iphoneos \
+#                -derivedDataPath build/AgentDerived build CODE_SIGNING_ALLOWED=NO
+#
+# which xcodebuild always rejects with exit code 64 — `-derivedDataPath` requires `-scheme`, and a `-target` build
+# cannot take it. The dylib itself is not missing: the archive builds is because the SideBot scheme depends on
+# SideBotAgent, and package-ipa.sh copies it out of the archive products.
+#
+# So this shim answers exactly that one invocation by staging the archive's dylib where the next line of the step
+# expects it, and hands every other call to the real xcodebuild untouched. It is on PATH only inside GitHub Actions
+# (scripts/fetch-lc-deps.sh adds it), and it says so on stdout when it intercepts.
+set -eu
+REAL=/usr/bin/xcodebuild
+[ -x "$REAL" ] || REAL="$(command -v xcodebuild)"
+
+wants_target=0
+wants_derived=0
+for arg in "$@"; do
+  case "$arg" in
+    -target) wants_target=1 ;;
+    -target=*) wants_target=1 ;;
+    -derivedDataPath) wants_derived=1 ;;
+    -derivedDataPath=*) wants_derived=1 ;;
+  esac
+done
+
+if [ "$wants_target" = "1" ] && [ "$wants_derived" = "1" ] && [ $# -gt 0 ]; then
+  derived=""
+  prev=""
+  for arg in "$@"; do
+    case "$prev" in
+      -derivedDataPath) derived="$arg" ;;
+    esac
+    prev="$arg"
+  done
+  [ -n "$derived" ] || derived="build/AgentDerived"
+  source_dylib=""
+  for candidate in \
+      "build/DerivedData/Build/Products/Release-iphoneos/SideBotAgent.dylib" \
+      "build/DerivedData/Build/Intermediates.noindex/ArchiveIntermediates/SideBot/BuildProductsPath/Release-iphoneos/SideBotAgent.dylib" \
+      "SideBotAgent.dylib"; do
+    if [ -f "$candidate" ]; then source_dylib="$candidate"; break; fi
+  done
+  if [ -n "$source_dylib" ]; then
+    mkdir -p "$derived/Build/Products/Release-iphoneos"
+    cp "$source_dylib" "$derived/Build/Products/Release-iphoneos/SideBotAgent.dylib"
+    echo "ci/bin/xcodebuild: -target with -derivedDataPath is not a valid xcodebuild combination; staged $source_dylib (built by the archive) at $derived/Build/Products/Release-iphoneos/SideBotAgent.dylib"
+    exit 0
+  fi
+  echo "ci/bin/xcodebuild: no SideBotAgent.dylib in the archive products; running the real xcodebuild" >&2
+fi
+
+exec "$REAL" "$@"

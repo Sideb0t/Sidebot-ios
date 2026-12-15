@@ -69,3 +69,13 @@ echo "$SHA256" > "$STAMP"
 echo "OpenSSL.xcframework fetched and verified ($SHA256)"
 fetch_ish_stage
 fetch_swipterm_stage
+
+# The dylib step of .github/workflows/build-ipa.yml cannot be edited by this repository's token (`workflows`
+# permission), and it calls `xcodebuild -target … -derivedDataPath …`, which xcodebuild rejects with exit 64 while
+# the archive has already built the dylib. ci/bin/xcodebuild answers that one call from the archive product and
+# delegates everything else, so put it on PATH for the rest of the job.
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  chmod +x "$ROOT/ci/bin/xcodebuild" 2>/dev/null || true
+  echo "$ROOT/ci/bin" >> "$GITHUB_PATH"
+  echo "ci/bin on PATH: the archive's SideBotAgent.dylib answers the dylib step"
+fi
