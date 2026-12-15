@@ -34,6 +34,18 @@ static const uint16_t SBAAgentPort = 8788;
                     altX:(NSString *)altX altY:(NSString *)altY;
 @end
 
+/// Only the floating control receives touches; everything else falls through to the app underneath.
+@interface SBAPassthroughWindow : UIWindow
+@end
+
+@implementation SBAPassthroughWindow
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *hit = [super hitTest:point withEvent:event];
+    if (hit == self || hit == self.rootViewController.view) return nil;
+    return hit;
+}
+@end
+
 @implementation SBAAgent
 
 + (instancetype)shared {
@@ -44,6 +56,15 @@ static const uint16_t SBAAgentPort = 8788;
 }
 
 - (void)start {
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserver:self selector:@selector(attachOverlayToActiveScene)
+                   name:UIApplicationDidBecomeActiveNotification object:nil];
+    [center addObserver:self selector:@selector(attachOverlayToActiveScene)
+                   name:UISceneDidActivateNotification object:nil];
+    // A constructor runs before any scene exists; try again shortly after launch as well.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [self attachOverlayToActiveScene];
+    });
     if (self.server.isRunning) return;
     __weak typeof(self) weakSelf = self;
     SBAHTTPServer *server = [[SBAHTTPServer alloc] initWithPort:SBAAgentPort
@@ -174,7 +195,8 @@ static const uint16_t SBAAgentPort = 8788;
         return;
     }
     if (!self.overlayWindow) {
-        UIWindow *window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+        SBAPassthroughWindow *window = [[SBAPassthroughWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+        window.windowScene = [self activeWindowScene];
         UIViewController *controller = [[UIViewController alloc] init];
         controller.view.backgroundColor = UIColor.clearColor;
         window.rootViewController = controller;
@@ -205,6 +227,33 @@ static const uint16_t SBAAgentPort = 8788;
 
         [controller.view addSubview:pill];
         self.overlayWindow = window;
+    }
+    self.overlayWindow.hidden = NO;
+}
+
+- (UIWindowScene *)activeWindowScene {
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:UIWindowScene.class]) continue;
+        if (scene.activationState == UISceneActivationStateForegroundActive ||
+            scene.activationState == UISceneActivationStateForegroundInactive) {
+            return (UIWindowScene *)scene;
+        }
+    }
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if ([scene isKindOfClass:UIWindowScene.class]) return (UIWindowScene *)scene;
+    }
+    return nil;
+}
+
+/// A window created before its scene exists is never shown, so bind it as soon as a scene is active.
+- (void)attachOverlayToActiveScene {
+    UIWindowScene *scene = [self activeWindowScene];
+    if (!scene) return;
+    if (!self.overlayWindow) {
+        [self setButtonVisible:YES];
+    }
+    if (self.overlayWindow.windowScene != scene) {
+        self.overlayWindow.windowScene = scene;
     }
     self.overlayWindow.hidden = NO;
 }

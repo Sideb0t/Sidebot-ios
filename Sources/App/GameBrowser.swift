@@ -258,7 +258,7 @@ final class GameWebController: NSObject, ObservableObject, WKNavigationDelegate 
 
     private var observations: [NSKeyValueObservation] = []
 
-    init() {
+    override init() {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
