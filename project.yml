@@ -120,14 +120,17 @@ targets:
         HEADER_SEARCH_PATHS: >-
           $(inherited) $(LC_HEADER_SEARCH_PATHS) $(PROJECT_DIR)/TranslationLayer
           $(PROJECT_DIR)/vendor/ish/include $(PROJECT_DIR)/vendor/ish/include/ish
-        LIBRARY_SEARCH_PATHS: $(inherited) $(PROJECT_DIR)/vendor/ish/libs
+          $(PROJECT_DIR)/vendor/sideloader/include
+        LIBRARY_SEARCH_PATHS: $(inherited) $(PROJECT_DIR)/vendor/ish/libs $(PROJECT_DIR)/vendor/sideloader/libs
         # The iSH headers are compiled twice: once by meson into libish.a, once here into the bridge. `struct task`
         # starts with `struct cpu_state`, whose size depends on the guest architecture, so the bridge must see the
         # same -DGUEST_* the library was built with — otherwise every field after `cpu` is off by 0x1a0 and
         # `task->files` reads NULL (the SIGSEGV at 0x8 on com.sidebot.ish.shell). See vendor/ish/bridge/ISHKernel.real.m.
         OTHER_CFLAGS: ["$(inherited)", "-DGUEST_ARM64=1", "-DENGINE_ASBESTOS=1", "-DLOG_HANDLER_NSLOG=1"]
         CLANG_CXX_LANGUAGE_STANDARD: gnu++20
-        OTHER_LDFLAGS: ["-lc++", "-lish", "-lish_emu", "-lfakefs", "-lsqlite3", "-lz", "-lresolv"]
+        # -lsideloader_ios is always present: scripts/fetch-sideloader.sh leaves the real Rust library when it can
+        # build it for aarch64-apple-ios and the C stub otherwise, so the link never depends on the Rust build.
+        OTHER_LDFLAGS: ["-lc++", "-lish", "-lish_emu", "-lfakefs", "-lsqlite3", "-lz", "-lresolv", "-lsideloader_ios"]
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks"]
 
   # ---- Vendored LiveContainer runtime (loaded by LiveProcess and by the host) ----

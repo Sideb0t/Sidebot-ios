@@ -200,11 +200,15 @@ enum InstallationProxy {
     }
 
     static var status: String {
+        if SideloaderClient.isReal {
+            return L10n.t("sideloader у застосунку (без VPN)", "in-app sideloader (no VPN)",
+                          ru: "sideloader в приложении (без VPN)", de: "sideloader in der App (ohne VPN)")
+        }
         if isLinked {
             return L10n.t("StikPairFFI підключено", "StikPairFFI is linked")
         }
-        return L10n.t("InstallationProxy недоступний: у збірці немає клієнта парування (StikPairFFI / idevice)",
-                      "InstallationProxy unavailable: this build carries no pairing client (StikPairFFI / idevice)")
+        return L10n.t("InstallationProxy недоступний: у збірці немає клієнта парування (sideloader / idevice)",
+                      "InstallationProxy unavailable: this build carries no pairing client (sideloader / idevice)")
     }
 
     static var hasPairingRecord: Bool {
@@ -213,9 +217,15 @@ enum InstallationProxy {
         return files.contains { $0.hasSuffix(".mobiledevicepairing") || $0.hasSuffix(".mobiledevicepairingrecord") }
     }
 
-    /// The real list, when a pairing client is linked. The client's C entry point is looked up by name so the app
-    /// still builds and runs without it.
+    /// The real list, when a pairing client is linked. The in-app sideloader is asked first (it needs no VPN), then
+    /// the dlopen'd client's C entry point is looked up by name so the app still builds and runs without it.
+    @MainActor
     static func availableList() -> [DeviceApp]? {
+        if SideloaderClient.isReal, let pairing = SideloaderClient.pairingFile, let wifi = wifiEndpoint {
+            for endpoint in [wifi] + SideloaderClient.defaultEndpoints {
+                if let apps = SideloaderClient.listApps(endpoint: endpoint, pairing: pairing) { return apps }
+            }
+        }
         guard isLinked, hasPairingRecord else { return nil }
         typealias ListFunction = @convention(c) () -> UnsafeMutablePointer<CChar>?
         guard let handle = linkedHandle, let symbol = dlsym(handle, "sb_device_apps_json") else { return nil }
@@ -225,5 +235,18 @@ enum InstallationProxy {
         let json = String(cString: pointer)
         guard let data = json.data(using: .utf8) else { return nil }
         return DeviceAppsStore.decode(data)
+    }
+
+    /// The phone's own Wi-Fi address with the RPPairing port, when the link has one.
+    @MainActor
+    private static var wifiEndpoint: String? {
+        let addresses = LocalNetworkDiscovery.interfaceAddresses()
+        for entry in addresses {
+            // "en0 · 192.168.68.54"
+            let parts = entry.components(separatedBy: " · ")
+            guard parts.count == 2, parts[1].contains(".") else { continue }
+            return "\(parts[1]):49152"
+        }
+        return nil
     }
 }

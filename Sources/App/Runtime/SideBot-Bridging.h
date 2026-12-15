@@ -8,3 +8,5 @@
 #import "husk-tl.h"
 // gzip for the .deb reader (TweaksInstaller); zlib ships with iOS.
 #import "SBGzip.h"
+// The in-process sideloader (vendor/sideloader): pair-verify + tunnel + InstallationProxy without LocalDevVPN.
+#import "sideloader_ios.h"

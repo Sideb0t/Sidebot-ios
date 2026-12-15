@@ -70,6 +70,10 @@ echo "OpenSSL.xcframework fetched and verified ($SHA256)"
 fetch_ish_stage
 fetch_swipterm_stage
 
+# The in-process sideloader: libsideloader_ios.a for iOS arm64. Always leaves an archive (Rust build or C stub), so
+# project.yml can link it unconditionally.
+"$ROOT/scripts/fetch-sideloader.sh" || echo "sideloader library not built — the stub keeps the app linkable"
+
 # The dylib step of .github/workflows/build-ipa.yml cannot be edited by this repository's token (`workflows`
 # permission), and it calls `xcodebuild -target … -derivedDataPath …`, which xcodebuild rejects with exit 64 while
 # the archive has already built the dylib. ci/bin/xcodebuild answers that one call from the archive product and
