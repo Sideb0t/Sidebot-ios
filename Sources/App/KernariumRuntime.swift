@@ -236,7 +236,7 @@ final class KernariumRuntime: ObservableObject {
               df | free | ps | uptime | date | env
               bot start|stop|status|url    локальний бекенд SideBot на 127.0.0.1:8080
               net                  адреси en0, loopback, знайдені сервіси
-              apk                  встановлені .apk (Andarium)
+              apk                  встановлені .apk (Android)
               docker               що потрібно для контейнерів
               clear | poweroff
             """)
@@ -394,7 +394,7 @@ final class KernariumRuntime: ObservableObject {
             }
             if AndroidStore.shared.entries.isEmpty == false {
                 append(String(format: "%5d  %-8@  %4.1f  %-5@  %@", 2000, "andarium" as NSString, 0.0, "S" as NSString,
-                              "Andarium APK store" as NSString))
+                              "Android APK store" as NSString))
             }
 
         case "uptime":
@@ -443,14 +443,14 @@ final class KernariumRuntime: ObservableObject {
 
         case "apk":
             let entries = await MainActor.run { AndroidStore.shared.entries }
-            if entries.isEmpty { append("Andarium: жодного .apk. Імпорт — у вкладці «Контейнер» → APK.", .dim); return }
+            if entries.isEmpty { append("Android: жодного .apk. Імпорт — у вкладці «Контейнер» → APK.", .dim); return }
             for entry in entries {
                 append("\(entry.name) — \(entry.subtitle)")
             }
 
         case "docker":
             append("Docker усередині застосунку потребує гостьового ядра з namespaces (UML 6.18 + JIT).", .dim)
-            append("Поки можна: `bot start` (локальний бекенд), `apk` (Andarium), термінал над rootfs.", .dim)
+            append("Поки можна: `bot start` (локальний бекенд), `apk` (Android), термінал над rootfs.", .dim)
 
         case "poweroff", "exit":
             append("Вихід не потрібен: середовище живе в застосунку. `clear` очищає консоль.", .dim)

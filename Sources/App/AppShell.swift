@@ -14,7 +14,7 @@ enum SideBotSheet: String, Identifiable {
 }
 
 /// What the first tab shows. A re-tap on the active `SideBot` tab flips it to the project's `sidebyside.html`
-/// and back, the same rule the fourth tab uses for Linux ↔ Andarium.
+/// and back, the same rule the fourth tab uses for Linux ↔ Android.
 enum HomeSurface: String {
     case sidebot
     case sideBySide
@@ -66,7 +66,7 @@ enum PanelPairAction: String, CaseIterable, Identifiable {
         case .none: return L10n.t("Нічого", "Nothing")
         case .sideBySide: return "Side by Side"
         case .roms: return L10n.t("ROM-профілі", "ROM profiles")
-        case .andarium: return "Andarium"
+        case .andarium: return "Android"
         }
     }
 }
@@ -381,7 +381,7 @@ struct BottomPanel: View {
 
     private func select(_ tab: SideBotTab) {
         if tab == selected {
-            // A second tap on the active tab runs the pair the user set for it (Side by Side, ROM profiles, Andarium).
+            // A second tap on the active tab runs the pair the user set for it (Side by Side, ROM profiles, Android).
             if chrome.performPair(for: tab) { return }
         }
         selected = tab
@@ -657,8 +657,8 @@ struct TabEditorSheet: View {
                 } header: {
                     Text(L10n.t("Подвійний тап", "Double tap"))
                 } footer: {
-                    Text(L10n.t("Повторний тап по вибраній вкладці перемикає її другий екран: SideBot ↔ Side by Side, Контейнер ↔ ROM-профілі, Linux ↔ Andarium.",
-                                "A second tap on the selected tab flips its other screen: SideBot ↔ Side by Side, Container ↔ ROM profiles, Linux ↔ Andarium."))
+                    Text(L10n.t("Повторний тап по вибраній вкладці перемикає її другий екран: SideBot ↔ Side by Side, Контейнер ↔ ROM-профілі, Linux ↔ Android.",
+                                "A second tap on the selected tab flips its other screen: SideBot ↔ Side by Side, Container ↔ ROM profiles, Linux ↔ Android."))
                 }
             }
             .navigationTitle(L10n.t("Панель", "The panel"))

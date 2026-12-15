@@ -11,7 +11,7 @@ enum LinuxSurface: String {
     var title: String {
         switch self {
         case .linux: return "Linux"
-        case .andarium: return "Andarium"
+        case .andarium: return "Android"
         }
     }
 
@@ -34,7 +34,7 @@ final class LinuxSurfaceStore: ObservableObject {
     }
 }
 
-/// The fourth tab: Linux (Kernarium) or Andarium, whichever the surface store says.
+/// The fourth tab: Linux (Kernarium) or Android, whichever the surface store says.
 struct LinuxTab: View {
     @ObservedObject private var surface = LinuxSurfaceStore.shared
 
@@ -203,7 +203,7 @@ struct KernariumScreen: View {
                 smallAction("brain", "AI") {
                     paneStore.pane = .ai
                 }
-                smallAction("square.stack.3d.up", "Andarium") {
+                smallAction("square.stack.3d.up", "Android") {
                     LinuxSurfaceStore.shared.surface = .andarium
                 }
             }
@@ -461,7 +461,7 @@ enum KernariumPackageState {
     }
 }
 
-// MARK: - Andarium
+// MARK: - Android
 
 /// The JIT question for a user-mode kernel: a UML kernel and its arm64 guest code need executable memory, which a
 /// plain sideloaded build only has while a debugger has prepared the process (the `CS_DEBUGGED` state JIT-enabling
@@ -482,11 +482,11 @@ enum JITStatus {
     }
 }
 
-/// The Andarium tab: a real image downloader and an honest engine report.
+/// The Android tab: a real image downloader and an honest engine report.
 ///
-/// The Linux-kernel engine behind Andarium is a separate CMake project that links a prebuilt UML 6.18 kernel and
+/// The Linux-kernel engine behind Android is a separate CMake project that links a prebuilt UML 6.18 kernel and
 /// needs its own runtime framework; it is not part of this binary. So this screen offers what it can actually do —
-/// download the published kernel and LineageOS image to Documents/Andarium, verify the bytes, and show whether JIT
+/// download the published kernel and LineageOS image to Documents/Android, verify the bytes, and show whether JIT
 /// is available — and says plainly that starting the machine needs the engine.
 @MainActor
 final class AndariumEngine: ObservableObject {
@@ -508,7 +508,7 @@ final class AndariumEngine: ObservableObject {
     let images: [Image] = [
         Image(id: "kernel",
               title: "Ядро Android 6.18 (arm64)",
-              detail: "~11 МБ · завантажується у Documents/Andarium",
+              detail: "~11 МБ · завантажується у Documents/Android",
               url: "https://github.com/imxieyi/Kernarium/releases/download/andarium-1.3/android-6.18-arm64-4k-20261213-k61867r2-android-arm64.tar.gz",
               bytes: 11_356_464),
         Image(id: "aot",
@@ -525,7 +525,7 @@ final class AndariumEngine: ObservableObject {
 
     var root: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Andarium", isDirectory: true)
+            .appendingPathComponent("Android", isDirectory: true)
     }
 
     /// Whether a UML runtime is part of this binary (it is not, in the current build).
@@ -633,7 +633,7 @@ struct AndariumScreen: View {
                 .frame(width: 30, height: 30)
                 .foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Andarium")
+                Text("Android")
                     .font(.headline)
                 Text("Android · arm64 · Metal (Vulkan → Metal)")
                     .font(.caption2.monospaced())
@@ -713,10 +713,10 @@ struct AndariumScreen: View {
                         .foregroundStyle(.orange)
                 }
             }
-            Text(L10n.t("Завантажуються з офіційних релізів у Documents/Andarium. Це справжні файли — розмір перевіряється після запису.",
-                        "Downloaded from the official releases into Documents/Andarium. Real files — the size is checked after writing.",
-                        ru: "Загружаются из официальных релизов в Documents/Andarium. Настоящие файлы — размер проверяется после записи.",
-                        de: "Werden aus den offiziellen Releases nach Documents/Andarium geladen. Echte Dateien — die Größe wird nach dem Schreiben geprüft."))
+            Text(L10n.t("Завантажуються з офіційних релізів у Documents/Android. Це справжні файли — розмір перевіряється після запису.",
+                        "Downloaded from the official releases into Documents/Android. Real files — the size is checked after writing.",
+                        ru: "Загружаются из официальных релизов в Documents/Android. Настоящие файлы — размер проверяется после записи.",
+                        de: "Werden aus den offiziellen Releases nach Documents/Android geladen. Echte Dateien — die Größe wird nach dem Schreiben geprüft."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             ForEach(engine.images) { image in
