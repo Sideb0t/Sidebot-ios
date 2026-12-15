@@ -28,6 +28,7 @@ struct SettingsTab: View {
             Form {
                 languageSection
                 localServerSection
+                webUpdateSection
                 signingSection
                 reminderSection
                 keepAliveSection
@@ -160,6 +161,53 @@ struct SettingsTab: View {
     }
 
     // MARK: Signing
+
+    /// One-tap update of the interface pages from the project repository, so a new page does not need a new .ipa.
+    private var webUpdateSection: some View {
+        Section {
+            HStack {
+                Text(WebResourceUpdater.shared.status.isEmpty
+                     ? L10n.t("Сторінки з репозиторію", "Pages from the repository",
+                              ru: "Страницы из репозитория", de: "Seiten aus dem Repository")
+                     : WebResourceUpdater.shared.status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if WebResourceUpdater.shared.running { ProgressView() }
+            }
+            Button {
+                Task { await WebResourceUpdater.shared.update() }
+            } label: {
+                Label(L10n.t("Оновити веб-інтерфейс", "Update the web interface",
+                             ru: "Обновить веб-интерфейс", de: "Web-Oberfläche aktualisieren"),
+                      systemImage: "arrow.triangle.2.circlepath")
+            }
+            .disabled(WebResourceUpdater.shared.running)
+            if !WebResourceUpdater.shared.installed.isEmpty {
+                ForEach(WebResourceUpdater.shared.installed.keys.sorted(), id: \.self) { name in
+                    HStack {
+                        Text(name).font(.caption2.monospaced())
+                        Spacer()
+                        Text(WebResourceUpdater.shared.installed[name] ?? "")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+                Button(role: .destructive) {
+                    WebResourceUpdater.shared.reset()
+                } label: {
+                    Text(L10n.t("Повернути вбудовані сторінки", "Restore the bundled pages",
+                                ru: "Вернуть встроенные страницы", de: "Eingebaute Seiten wiederherstellen"))
+                }
+            }
+        } header: {
+            Text(L10n.t("Оновлення сторінок", "Page updates", ru: "Обновления страниц", de: "Seiten-Updates"))
+        } footer: {
+            Text(L10n.t("Завантажує sidebot.html, agent.html, appstore.html і sidebyside.html у Documents/SideBotWebUI; локальний сервер віддає їх замість вшитих, без перевстановлення .ipa.",
+                        "Downloads sidebot.html, agent.html, appstore.html and sidebyside.html into Documents/SideBotWebUI; the local server serves them instead of the bundled copies, with no new .ipa.",
+                        ru: "Загружает sidebot.html, agent.html, appstore.html и sidebyside.html в Documents/SideBotWebUI; локальный сервер отдаёт их вместо встроенных, без переустановки .ipa.",
+                        de: "Lädt sidebot.html, agent.html, appstore.html und sidebyside.html nach Documents/SideBotWebUI; der lokale Server liefert sie statt der eingebauten, ohne neues .ipa."))
+        }
+    }
 
     private var signingSection: some View {
         Section {

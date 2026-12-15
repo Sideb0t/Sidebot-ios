@@ -22,6 +22,7 @@ enum OfflineWebUI {
 
     /// A page served next to `sidebot.html`, e.g. `agent.html`.
     static func page(_ name: String) -> URL? {
+        if let updated = WebResourceUpdater.downloadedPage(name) { return updated }
         let stem = (name as NSString).deletingPathExtension
         if let url = Bundle.main.url(forResource: stem, withExtension: "html") { return url }
         if let root = webRoot {

@@ -117,6 +117,8 @@ final class LocalBotServer {
         let isHtml = candidates.contains(name)
         let isIcon = name.hasSuffix(".png")
         guard isHtml || isIcon else { return nil }
+        // A page downloaded after the last install wins over the bundled copy.
+        if isHtml, let updated = WebResourceUpdater.downloadedPage(name) { return updated }
         let stem = (name as NSString).deletingPathExtension
         let ext = (name as NSString).pathExtension
         if let url = Bundle.main.url(forResource: stem, withExtension: ext) { return url }
