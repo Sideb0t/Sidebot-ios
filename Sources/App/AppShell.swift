@@ -650,7 +650,7 @@ struct TabEditorSheet: View {
                                 Text(action.title).tag(action)
                             }
                         } label: {
-                            Text(L10n.t("Другий тап: \(chrome.title(for: tab))", "Second tap: \(chrome.title(for: tab))"))
+                            Text(L10n.t("Другий тап: \(chrome.title(for: tab))", "Second tap: \(chrome.title(for: tab))", ru: "Второй тап: \(chrome.title(for: tab))", de: "Zweiter Tipp: \(chrome.title(for: tab))"))
                                 .font(.footnote)
                         }
                     }
@@ -674,7 +674,7 @@ struct TabEditorSheet: View {
     private func pairLine(_ tab: SideBotTab) -> String {
         let action = chrome.pair(for: tab)
         return action == .none ? L10n.t("другий тап: нічого", "second tap: nothing")
-                               : L10n.t("другий тап: \(action.title)", "second tap: \(action.title)")
+                               : L10n.t("другий тап: \(action.title)", "second tap: \(action.title)", ru: "второй тап: \(action.title)", de: "zweites Tippen: \(action.title)")
     }
 }
 

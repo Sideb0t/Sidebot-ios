@@ -119,7 +119,7 @@ struct RomProfilesView: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
             HStack(spacing: 6) {
-                Text(L10n.t("\(library.apps.count) додатків", "\(library.apps.count) apps"))
+                Text(L10n.t("\(library.apps.count) додатків", "\(library.apps.count) apps", ru: "\(library.apps.count) приложений", de: "\(library.apps.count) der Anhänge"))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                 if !roms.statusLine.isEmpty {

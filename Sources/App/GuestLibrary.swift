@@ -45,7 +45,7 @@ enum GuestLibraryError: LocalizedError {
         case .missingAppInPayload:
             return L10n.t("У Payload немає жодного .app.", "No .app inside Payload.")
         case .unsafeBundleID(let id):
-            return L10n.t("Небезпечний CFBundleIdentifier: \(id)", "Unsafe CFBundleIdentifier: \(id)")
+            return L10n.t("Небезпечний CFBundleIdentifier: \(id)", "Unsafe CFBundleIdentifier: \(id)", ru: "Опасный CFBundleIdentifier: \(id)", de: "Gefährlicher CFBundleIdentifier: \(id)")
         case .noCertificate:
             return L10n.t("Спочатку імпортуйте .p12 у Налаштуваннях: гостьові додатки підписуються вашим сертифікатом.",
                           "Import a .p12 in Settings first: guest apps are signed with your certificate.")
@@ -142,7 +142,7 @@ final class GuestLibrary {
         if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }
         try fm.moveItem(at: staging, to: destination)
 
-        progress(L10n.t("Підписую \(bundleID)…", "Signing \(bundleID)…"))
+        progress(L10n.t("Підписую \(bundleID)…", "Signing \(bundleID)…", ru: "Подписываю \(bundleID)…", de: "Ich unterschreibe \(bundleID)..."))
         if let error = await sign(path: destination.path, force: true) {
             throw NSError(domain: "SideBot.Sign", code: 1, userInfo: [NSLocalizedDescriptionKey: error])
         }
@@ -153,7 +153,7 @@ final class GuestLibrary {
         // A new app joins the active ROM profile: it gets a data folder of that profile and the container info the
         // runtime reads (keychain namespace, identity, proxy).
         await MainActor.run { RomStore.shared.activate(RomStore.shared.current) }
-        progress(L10n.t("Готово: \(installed.displayName)", "Done: \(installed.displayName)"))
+        progress(L10n.t("Готово: \(installed.displayName)", "Done: \(installed.displayName)", ru: "Готово: \(installed.displayName)", de: "Erledigt: \(installed.displayName)"))
         return installed
     }
 

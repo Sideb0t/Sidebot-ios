@@ -368,8 +368,7 @@ struct ContainerTab: View {
 
     private var footer: some View {
         VStack(spacing: 4) {
-            Text(L10n.t("\(visibleIPAApps.count + apkApps.count) додатків · ROM «\(activeROM.name)»",
-                        "\(visibleIPAApps.count + apkApps.count) apps · ROM “\(activeROM.name)”"))
+            Text(L10n.t("\(visibleIPAApps.count + apkApps.count) додатків · ROM «\(activeROM.name)»", "\(visibleIPAApps.count + apkApps.count) apps · ROM “\(activeROM.name)”", ru: "\(visibleIPAApps.count + apkApps.count) приложений · ROM «\(activeROM.name)»", de: "\(visibleIPAApps.count + apkApps.count) der Bewerbungen · ROM „\(activeROM.name)“"))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
             if !activeROM.subtitle.isEmpty {
@@ -609,7 +608,7 @@ struct ContainerTab: View {
             info["LCContainers"] = [[ "folderName": uuid, "name": romLabel(for: uuid) ?? uuid ]]
         }
         GuestLibraryPublisher.shared.reload()
-        message = L10n.t("Тека даних: \(uuid.prefix(8))…", "Data folder: \(uuid.prefix(8))…")
+        message = L10n.t("Тека даних: \(uuid.prefix(8))…", "Data folder: \(uuid.prefix(8))…", ru: "Папка данных: \(uuid.prefix(8))…", de: "Datenordner: \(uuid.prefix(8))…")
     }
 
     private func romLabel(for uuid: String) -> String? {

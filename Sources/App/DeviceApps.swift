@@ -65,7 +65,7 @@ final class DeviceAppsStore: ObservableObject {
         try? fm.createDirectory(at: iconDirectory, withIntermediateDirectories: true)
         if let response = InstallationProxy.availableList() {
             apps = response
-            sourceLabel = L10n.t("InstallationProxy · \(response.count)", "InstallationProxy · \(response.count)")
+            sourceLabel = L10n.t("InstallationProxy · \(response.count)", "InstallationProxy · \(response.count)", ru: "InstallationProxy · \(response.count)", de: "InstallationProxy · \(response.count)")
             lastError = nil
             return
         }
@@ -79,7 +79,7 @@ final class DeviceAppsStore: ObservableObject {
         apps = merged.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         sourceLabel = apps.isEmpty
             ? L10n.t("кеш sideloader порожній", "sideloader cache is empty")
-            : L10n.t("кеш sideloader · \(apps.count)", "sideloader cache · \(apps.count)")
+            : L10n.t("кеш sideloader · \(apps.count)", "sideloader cache · \(apps.count)", ru: "кэш sideloader · \(apps.count)", de: "Cache-Sideloader · \(apps.count)")
     }
 
     /// Reads an `apps.json` pushed by the sideloader (HouseArrest) or picked in Files.
@@ -105,7 +105,7 @@ final class DeviceAppsStore: ObservableObject {
             try? data.write(to: root.appendingPathComponent("apps.json"))
         }
         apps = list.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        sourceLabel = L10n.t("кеш sideloader · \(apps.count)", "sideloader cache · \(apps.count)")
+        sourceLabel = L10n.t("кеш sideloader · \(apps.count)", "sideloader cache · \(apps.count)", ru: "кэш sideloader · \(apps.count)", de: "Cache-Sideloader · \(apps.count)")
     }
 
     /// A locally stored icon the sideloader pushed beside the list.

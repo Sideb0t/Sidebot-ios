@@ -122,8 +122,7 @@ final class SideBotScheduler: ObservableObject {
             content.body = offset == 0
                 ? L10n.t("Сьогодні спливає підпис SideBot. Перепідпишіть його, щоб контейнер працював.",
                          "SideBot's signature expires today. Re-sign it to keep the container running.")
-                : L10n.t("До кінця підпису \(abs(offset)) дн. Оновіть SideBot заздалегідь.",
-                         "\(abs(offset)) day(s) left on the signature. Refresh SideBot ahead of time.")
+                : L10n.t("До кінця підпису \(abs(offset)) дн. Оновіть SideBot заздалегідь.", "\(abs(offset)) day(s) left on the signature. Refresh SideBot ahead of time.", ru: "К концу подписи \(abs(offset)) дн. Обновите SideBot заранее.", de: "Bis zum Ende der Unterschrift \(abs(offset)) d. Aktualisieren Sie SideBot im Voraus.")
             content.sound = .default
             content.userInfo = ["route": "sidebot://settings"]
             let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fire)

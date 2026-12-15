@@ -47,7 +47,7 @@ struct RomProfile: Identifiable, Codable, Hashable {
     var subtitle: String {
         var parts: [String] = []
         parts.append(keychainGroupId == 0 ? L10n.t("спільний keychain", "shared keychain")
-                                          : L10n.t("keychain #\(keychainGroupId)", "keychain #\(keychainGroupId)"))
+                                          : L10n.t("keychain #\(keychainGroupId)", "keychain #\(keychainGroupId)", ru: "keychain #\(keychainGroupId)", de: "Schlüsselanhänger #\(keychainGroupId)"))
         if !deviceModel.isEmpty { parts.append(deviceModel) }
         if !iosVersion.isEmpty { parts.append("iOS \(iosVersion)") }
         if !proxy.isEmpty { parts.append(L10n.t("проксі", "proxy")) }
@@ -127,7 +127,7 @@ final class RomStore: ObservableObject {
     func create(name: String, copying copyDataFromActive: Bool = false) -> RomProfile {
         var profile = RomStore.fallback
         profile.id = UUID().uuidString
-        profile.name = name.isEmpty ? L10n.t("ROM \(profiles.count + 1)", "ROM \(profiles.count + 1)") : name
+        profile.name = name.isEmpty ? L10n.t("ROM \(profiles.count + 1)", "ROM \(profiles.count + 1)", ru: "ROM \(profiles.count + 1)", de: "ROM \(profiles.count + 1)") : name
         profile.createdAt = Date()
         profile.keychainGroupId = profiles.count
         profile.colorHex = RomStore.palette[profiles.count % RomStore.palette.count]
@@ -179,7 +179,7 @@ final class RomStore: ObservableObject {
             }
         }
         writeAppsMap(map, for: profile)
-        statusLine = L10n.t("Активний ROM: \(profile.name)", "Active ROM: \(profile.name)")
+        statusLine = L10n.t("Активний ROM: \(profile.name)", "Active ROM: \(profile.name)", ru: "Активный ROM: \(profile.name)", de: "Aktives ROM: \(profile.name)")
         objectWillChange.send()
     }
 
@@ -250,7 +250,7 @@ final class RomStore: ObservableObject {
         let destination = folder.appendingPathComponent("\(app.bundleID)-\(stamp).zip")
         do {
             try fm.zipItem(at: source, to: destination, shouldKeepParent: false, compressionMethod: .deflate)
-            statusLine = L10n.t("Знімок \(app.displayName) збережено", "Snapshot of \(app.displayName) saved")
+            statusLine = L10n.t("Знімок \(app.displayName) збережено", "Snapshot of \(app.displayName) saved", ru: "Снимок \(app.displayName) сохранен", de: "Schnappschuss \(app.displayName) gespeichert")
             return destination
         } catch {
             statusLine = error.localizedDescription
@@ -338,7 +338,7 @@ final class RomStore: ObservableObject {
             try? fm.copyItem(at: snapshots,
                              to: directory(for: profile).appendingPathComponent("Snapshots", isDirectory: true))
         }
-        statusLine = L10n.t("ROM «\(profile.name)» імпортовано", "ROM “\(profile.name)” imported")
+        statusLine = L10n.t("ROM «\(profile.name)» імпортовано", "ROM “\(profile.name)” imported", ru: "ROM «\(profile.name)» импортирован", de: "ROM „\(profile.name)“ importiert")
         return nil
     }
 

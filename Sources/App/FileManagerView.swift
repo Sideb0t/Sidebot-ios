@@ -187,7 +187,7 @@ final class FileBrowserModel: ObservableObject {
                 return
             }
             load()
-            message = L10n.t("Розпаковано у \(folder.lastPathComponent)", "Unpacked into \(folder.lastPathComponent)")
+            message = L10n.t("Розпаковано у \(folder.lastPathComponent)", "Unpacked into \(folder.lastPathComponent)", ru: "Распаковано в \(folder.lastPathComponent)", de: "Ausgepackt in \(folder.lastPathComponent)")
         } catch {
             message = error.localizedDescription
         }

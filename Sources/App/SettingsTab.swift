@@ -172,7 +172,7 @@ struct SettingsTab: View {
                          : L10n.t("Team \(model.certificate?.teamID ?? "—")", "Team \(model.certificate?.teamID ?? "—")"))
                         .font(.subheadline.weight(.semibold))
                     if let days = model.certificate?.daysRemaining {
-                        Text(L10n.t("\(days) дн. до кінця", "\(days) days left"))
+                        Text(L10n.t("\(days) дн. до кінця", "\(days) days left", ru: "\(days) дн. до конца", de: "\(days) Tage bis zum Ende"))
                             .font(.caption)
                             .foregroundStyle(days <= 7 ? .orange : .secondary)
                     } else if model.certificate != nil {
@@ -407,7 +407,7 @@ struct SettingsTab: View {
                 Label(L10n.t("Бекап налаштувань (Export)", "Back up the settings (Export)"), systemImage: "archivebox")
             }
             if let pending = model.pendingPairingName {
-                Text(L10n.t("Отримано: \(pending)", "Received: \(pending)"))
+                Text(L10n.t("Отримано: \(pending)", "Received: \(pending)", ru: "Получено: \(pending)", de: "Eingegangen: \(pending)"))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -433,8 +433,7 @@ struct SettingsTab: View {
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Text(L10n.t("\(roms.profiles.count) профілів · активний «\(roms.current.name)»",
-                        "\(roms.profiles.count) profiles · active “\(roms.current.name)”"))
+            Text(L10n.t("\(roms.profiles.count) профілів · активний «\(roms.current.name)»", "\(roms.profiles.count) profiles · active “\(roms.current.name)”", ru: "\(roms.profiles.count) профилей · активный «\(roms.current.name)»", de: "\(roms.profiles.count) Profile · aktiv „\(roms.current.name)“"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         } header: {
@@ -515,7 +514,7 @@ struct SettingsTab: View {
             Text(copied == nil
                  ? L10n.t("Торкніться, щоб скопіювати. Ті самі дії є в застосунку «Команди».",
                           "Tap to copy. The same actions are in the Shortcuts app.")
-                 : L10n.t("Скопійовано: \(copied!)", "Copied: \(copied!)"))
+                 : L10n.t("Скопійовано: \(copied!)", "Copied: \(copied!)", ru: "Скопировано: \(copied!)", de: "Kopiert aus: \(copied!)"))
         }
     }
 
@@ -605,7 +604,7 @@ struct SettingsTab: View {
         try? data.write(to: directory.appendingPathComponent("embedded.mobileprovision"))
         if let profile = ProvisioningProfile.parse(data) {
             provisionInfo = "\(profile.name) · \(profile.teamID) · \(profile.shortRemaining)"
-            model.statusLine = L10n.t("Профіль імпортовано: \(profile.name)", "Profile imported: \(profile.name)")
+            model.statusLine = L10n.t("Профіль імпортовано: \(profile.name)", "Profile imported: \(profile.name)", ru: "Профиль импортирован: \(profile.name)", de: "Profil importiert: \(profile.name)")
         } else {
             provisionInfo = L10n.t("Не вдалося прочитати ExpirationDate", "Could not read ExpirationDate")
         }

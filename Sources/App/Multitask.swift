@@ -283,8 +283,7 @@ enum WebClip {
             "PayloadVersion": 1,
             "PayloadDisplayName": title,
             "PayloadOrganization": "SideBot",
-            "PayloadDescription": L10n.t("Ярлик \(title) на домашньому екрані: відкриває додаток у SideBot.",
-                                         "A \(title) shortcut on the Home Screen: opens the app inside SideBot."),
+            "PayloadDescription": L10n.t("Ярлик \(title) на домашньому екрані: відкриває додаток у SideBot.", "A \(title) shortcut on the Home Screen: opens the app inside SideBot.", ru: "Ярлык \(title) на домашнем экране: открывает приложение в SideBot.", de: "Verknüpfung \(title) auf dem Startbildschirm: Öffnet die Anwendung in SideBot."),
             "PayloadContent": [payload],
         ]
         return try? PropertyListSerialization.data(fromPropertyList: profile, format: .xml, options: 0)

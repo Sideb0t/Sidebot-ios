@@ -84,7 +84,7 @@ struct ProjectPageTab: View {
             web.loadFile(file)
             return
         }
-        note = L10n.t("\(page) не знайдено", "\(page) not found")
+        note = L10n.t("\(page) не знайдено", "\(page) not found", ru: "\(page) не найдено", de: "\(page) nicht gefunden")
     }
 }
 

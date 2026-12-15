@@ -83,7 +83,7 @@ final class AndroidStore: ObservableObject {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try FileManager.default.copyItem(at: url, to: folder.appendingPathComponent("base.apk"))
             try Data(name.utf8).write(to: folder.appendingPathComponent("name.txt"))
-            statusLine = L10n.t("Сканую \(name)…", "Scanning \(name)…")
+            statusLine = L10n.t("Сканую \(name)…", "Scanning \(name)…", ru: "Сканую \(name)…", de: "Scannen \(name)…")
             reload()
             if let entry = entries.first(where: { $0.id == folder.lastPathComponent }), let report = entry.report {
                 statusLine = "\(report.verdict): \(report.summary)"
@@ -298,7 +298,7 @@ struct AndroidDetailView: View {
             }
             Text(SideBotAndroidText.clean(report.summary)).font(.footnote).foregroundStyle(.secondary)
             if let engine = report.engine {
-                Text(L10n.t("Рушій: \(engine)", "Engine: \(engine)")).font(.caption2.monospaced())
+                Text(L10n.t("Рушій: \(engine)", "Engine: \(engine)", ru: "Движущий: \(engine)", de: "Fahrer: \(engine)")).font(.caption2.monospaced())
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

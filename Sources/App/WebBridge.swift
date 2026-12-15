@@ -113,8 +113,7 @@ final class SideBotWebBridge: NSObject, WKScriptMessageHandler {
         case "cataloginstall":
             guard let raw = body["url"] as? String, let remote = URL(string: raw) else { return }
             let name = (body["name"] as? String) ?? ""
-            event(model, ["event": "message", "level": "", "text": L10n.t("Завантажую \(name.isEmpty ? remote.lastPathComponent : name)…",
-                                                                          "Downloading \(name.isEmpty ? remote.lastPathComponent : name)…")])
+            event(model, ["event": "message", "level": "", "text": L10n.t("Завантажую \(name.isEmpty ? remote.lastPathComponent : name)…", "Downloading \(name.isEmpty ? remote.lastPathComponent : name)…", ru: "Загружаю \(name.isEmpty ? remote.lastPathComponent : name)…", de: "\(name.isEmpty ? remote.lastPathComponent : name) wird geladen…")])
             if let error = await model.install(remoteURL: remote) {
                 model.errorMessage = error
                 event(model, ["event": "message", "level": "err", "text": error])
@@ -160,7 +159,7 @@ final class SideBotWebBridge: NSObject, WKScriptMessageHandler {
             let id = (body["id"] as? String) ?? ""
             if let entry = AndroidStore.shared.entries.first(where: { $0.id == id }) {
                 _ = AndroidStore.shared.rescan(entry)
-                event(model, ["event": "message", "level": "", "text": L10n.t("Перескановано: \(entry.name)", "Scanned again: \(entry.name)")])
+                event(model, ["event": "message", "level": "", "text": L10n.t("Перескановано: \(entry.name)", "Scanned again: \(entry.name)", ru: "Пересканировано: \(entry.name)", de: "Gescannt: \(entry.name)")])
             }
             pushState(model)
 
@@ -258,8 +257,7 @@ final class SideBotWebBridge: NSObject, WKScriptMessageHandler {
             } else {
                 let name = url.scheme ?? raw
                 event(model, ["event": "message", "level": "err",
-                              "text": L10n.t("\(name) не встановлено. Поставте застосунок з App Store або в контейнер SideBot.",
-                                             "\(name) is not installed. Get it from the App Store or into the SideBot container.")])
+                              "text": L10n.t("\(name) не встановлено. Поставте застосунок з App Store або в контейнер SideBot.", "\(name) is not installed. Get it from the App Store or into the SideBot container.", ru: "\(name) не установлен. Поставьте приложение из App Store или в контейнер SideBot.", de: "\(name) ist nicht festgelegt. Stellen Sie die App aus dem App Store oder in einem SideBot-Container bereit.")])
             }
 
         case "exportcloudinit":
@@ -298,8 +296,7 @@ final class SideBotWebBridge: NSObject, WKScriptMessageHandler {
                 web?.load(url.absoluteString)
             } else {
                 event(model, ["event": "message", "level": "err",
-                              "text": L10n.t("На \(base) немає /terminal. Локальні команди працюють тут, у SideBot.",
-                                             "\(base) has no /terminal. Local commands still run here in SideBot.")])
+                              "text": L10n.t("На \(base) немає /terminal. Локальні команди працюють тут, у SideBot.", "\(base) has no /terminal. Local commands still run here in SideBot.", ru: "На \(base) нет /terminal. Локальные команды работают здесь, в SideBot.", de: "Auf \(base) gibt es kein /terminal. Hier bei SideBot arbeiten lokale Teams.")])
             }
 
         case "open":

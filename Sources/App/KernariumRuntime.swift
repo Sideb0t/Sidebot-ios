@@ -73,8 +73,7 @@ final class KernariumRuntime: ObservableObject {
         append("Linux 6.18 LTS · Alpine userland · aarch64 (user-mode)", .ok)
         append(L10n.t("Працює в пісочниці застосунку. Ядро гостя (UML 6.18) потребує JIT — див. `status`.",
                       "Running inside the app sandbox. The guest kernel (UML 6.18) needs JIT — see `status`."), .dim)
-        append(L10n.t("Введіть `help`, щоб побачити команди, або `bot start`, щоб підняти бекенд на 127.0.0.1:\(LocalBotServer.defaultPort).",
-                      "Type `help` for commands, or `bot start` to bring the backend up on 127.0.0.1:\(LocalBotServer.defaultPort)."), .dim)
+        append(L10n.t("Введіть `help`, щоб побачити команди, або `bot start`, щоб підняти бекенд на 127.0.0.1:\(LocalBotServer.defaultPort).", "Type `help` for commands, or `bot start` to bring the backend up on 127.0.0.1:\(LocalBotServer.defaultPort).", ru: "Введите `help`, чтобы увидеть команды, или `bot start`, чтобы поднять бэкенд на 127.0.0.1:\(LocalBotServer.defaultPort).", de: "Geben Sie „help“ ein, um Befehle anzuzeigen, oder „bot start“, um das Backend unter 127.0.0.1:\(LocalBotServer.defaultPort) aufzurufen."), .dim)
         // The real kernel, when the iSH libraries are part of this build: aarch64 Alpine in this process.
         if ISHBridge.isLinked {
             append(L10n.t("Гостьове ядро: розпаковую Alpine і завантажую…", "Guest kernel: unpacking Alpine and booting…"), .dim)
@@ -136,15 +135,12 @@ final class KernariumRuntime: ObservableObject {
             MCPServer.shared.autoStart()
             refreshMemory()
             NotificationCenter.default.post(name: .sideBotServerChanged, object: nil)
-            SideBotModel.shared.statusLine = L10n.t("Локалку перезапущено · 127.0.0.1:\(botPort)",
-                                                    "Local server restarted · 127.0.0.1:\(botPort)")
-            append(L10n.t("локалку перезапущено: http://127.0.0.1:\(botPort)",
-                          "local server restarted: http://127.0.0.1:\(botPort)"), .ok)
+            SideBotModel.shared.statusLine = L10n.t("Локалку перезапущено · 127.0.0.1:\(botPort)", "Local server restarted · 127.0.0.1:\(botPort)", ru: "Локалка перезапущена · 127.0.0.1:\(botPort)", de: "Der lokale Bereich wurde neu gestartet · 127.0.0.1:\(botPort)")
+            append(L10n.t("локалку перезапущено: http://127.0.0.1:\(botPort)", "local server restarted: http://127.0.0.1:\(botPort)", ru: "локалка перезапущена: http://127.0.0.1:\(botPort)", de: "Das Gebietsschema wurde neu gestartet: http://127.0.0.1:\(botPort)"), .ok)
             return true
         } catch {
             botRunning = false
-            append(L10n.t("локалка не піднялася: \(error.localizedDescription)",
-                          "the local server did not start: \(error.localizedDescription)"), .err)
+            append(L10n.t("локалка не піднялася: \(error.localizedDescription)", "the local server did not start: \(error.localizedDescription)", ru: "локалка не поднялась: \(error.localizedDescription)", de: "die Sperre ging nicht auf: \(error.localizedDescription)"), .err)
             return false
         }
     }
@@ -154,8 +150,8 @@ final class KernariumRuntime: ObservableObject {
 
     /// The line the one-tap button shows.
     var localStatusText: String {
-        if botRunning && localReady { return L10n.t("127.0.0.1:\(botPort) · Працює", "127.0.0.1:\(botPort) · Running") }
-        if botRunning { return L10n.t("127.0.0.1:\(botPort) · Піднімається", "127.0.0.1:\(botPort) · Starting") }
+        if botRunning && localReady { return L10n.t("127.0.0.1:\(botPort) · Працює", "127.0.0.1:\(botPort) · Running", ru: "127.0.0.1:\(botPort) · Работает", de: "127.0.0.1:\(botPort) · Funktioniert") }
+        if botRunning { return L10n.t("127.0.0.1:\(botPort) · Піднімається", "127.0.0.1:\(botPort) · Starting", ru: "127.0.0.1:\(botPort) · Поднимается", de: "127.0.0.1:\(botPort) · Steigend") }
         return L10n.t("Локалка зупинена", "The local server is stopped")
     }
 
@@ -483,7 +479,7 @@ final class KernariumRuntime: ObservableObject {
             append("бот піднято: \(address) · інтерфейс і API віддаються з бандла", .ok)
             append("перша вкладка SideBot тепер працює повністю локально, без зовнішніх серверів", .dim)
             await MainActor.run {
-                SideBotModel.shared.statusLine = L10n.t("Локальний бот: \(address)", "Local bot: \(address)")
+                SideBotModel.shared.statusLine = L10n.t("Локальний бот: \(address)", "Local bot: \(address)", ru: "Локальный бот: \(address)", de: "Lokaler Bot: \(address)")
             }
         } catch {
             append("бот не стартував: \(error.localizedDescription)", .err)

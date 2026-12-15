@@ -407,8 +407,7 @@ final class LocalBotServer {
             KernariumRuntime.shared.restartLocal()
             return ["ok": true, "ready": LocalBotServer.shared.ready]
         default:
-            return ["ok": false, "text": L10n.t("Ця дія виконується нативними вкладками SideBot (\(action)).",
-                                               "This action runs in SideBot's native tabs (\(action)).")]
+            return ["ok": false, "text": L10n.t("Ця дія виконується нативними вкладками SideBot (\(action)).", "This action runs in SideBot's native tabs (\(action)).", ru: "Это действие выполняется нативными вкладками SideBot (\(action)).", de: "Diese Aktion wird von den nativen Registerkarten von SideBot ausgeführt (\(action)).")]
         }
     }
 

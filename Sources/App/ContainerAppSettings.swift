@@ -231,7 +231,7 @@ struct ContainerAppSettings: View {
                         }
                     }
                 } label: {
-                    Label(L10n.t("Відновити зі знімка (\(saved.count))", "Restore a snapshot (\(saved.count))"),
+                    Label(L10n.t("Відновити зі знімка (\(saved.count))", "Restore a snapshot (\(saved.count))", ru: "Восстановить со снимка (\(saved.count))", de: "Aus Snapshot wiederherstellen (\(saved.count))"),
                           systemImage: "arrow.uturn.backward")
                 }
             }
@@ -375,8 +375,7 @@ struct ContainerAppSettings: View {
                 info["dontLoadTweakLoader"] = false
             }
             info = AppInfoStore.read(app.appURL)
-            model.statusLine = L10n.t("Твік встановлено у \(folder.lastPathComponent)",
-                                      "The tweak is installed in \(folder.lastPathComponent)")
+            model.statusLine = L10n.t("Твік встановлено у \(folder.lastPathComponent)", "The tweak is installed in \(folder.lastPathComponent)", ru: "Твик установлен в \(folder.lastPathComponent)", de: "Tweak-Set in \(folder.lastPathComponent)")
         } catch {
             model.errorMessage = error.localizedDescription
         }

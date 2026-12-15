@@ -20,8 +20,7 @@ enum TweaksInstaller {
             case .noDataPayload:
                 return L10n.t("У .deb немає data.tar — нема що розпаковувати.", "The .deb carries no data.tar — nothing to unpack.")
             case .unsupportedArchive(let kind):
-                return L10n.t("Стиснення \(kind) ще не підтримується: потрібен data.tar.gz або нестиснений data.tar.",
-                              "\(kind) compression is not supported yet: data.tar.gz or an uncompressed data.tar is needed.")
+                return L10n.t("Стиснення \(kind) ще не підтримується: потрібен data.tar.gz або нестиснений data.tar.", "\(kind) compression is not supported yet: data.tar.gz or an uncompressed data.tar is needed.", ru: "Сжатие \(kind) еще не поддерживается: требуется data.tar.gz или несжатый data.tar.", de: "\(kind) Komprimierung wird noch nicht unterstützt: data.tar.gz oder unkomprimiertes data.tar ist erforderlich.")
             case .emptyPayload:
                 return L10n.t("У data.tar не знайшлося жодного файлу.", "data.tar holds no files.")
             }

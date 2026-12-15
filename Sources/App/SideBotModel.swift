@@ -34,8 +34,8 @@ final class SideBotModel: ObservableObject {
         var text: String {
             switch self {
             case .idle: return L10n.t("Нічого не запущено", "Nothing is running")
-            case .starting(let name): return L10n.t("Запускаю \(name)…", "Starting \(name)…")
-            case .running(let name, let pid): return L10n.t("\(name) працює (pid \(pid))", "\(name) is running (pid \(pid))")
+            case .starting(let name): return L10n.t("Запускаю \(name)…", "Starting \(name)…", ru: "Запускаю \(name)…", de: "Ich beginne \(name)…")
+            case .running(let name, let pid): return L10n.t("\(name) працює (pid \(pid))", "\(name) is running (pid \(pid))", ru: "\(name) работает (pid \(pid))", de: "\(name) funktioniert (pid \(pid))")
             case .failed(let message): return message
             }
         }
@@ -139,8 +139,7 @@ final class SideBotModel: ObservableObject {
             let destination = destinationDirectory.appendingPathComponent(source.lastPathComponent)
             if fm.fileExists(atPath: destination.path) { continue }
             if (try? fm.copyItem(at: source, to: destination)) != nil {
-                statusLine = L10n.t("Файл парування підхоплено: \(source.lastPathComponent)",
-                                    "Pairing file picked up: \(source.lastPathComponent)")
+                statusLine = L10n.t("Файл парування підхоплено: \(source.lastPathComponent)", "Pairing file picked up: \(source.lastPathComponent)", ru: "Файл спаривания подхвачен: \(source.lastPathComponent)", de: "Pairing-Datei abgeholt: \(source.lastPathComponent)")
             }
         }
     }
@@ -228,8 +227,8 @@ final class SideBotModel: ObservableObject {
         let guest = guestStatus
         let detail: String
         switch guest {
-        case .running(let name, _): detail = L10n.t("Контейнер: \(name)", "Container: \(name)")
-        case .starting(let name): detail = L10n.t("Запуск: \(name)", "Starting: \(name)")
+        case .running(let name, _): detail = L10n.t("Контейнер: \(name)", "Container: \(name)", ru: "Контейнер: \(name)", de: "Behälter: \(name)")
+        case .starting(let name): detail = L10n.t("Запуск: \(name)", "Starting: \(name)", ru: "Запуск: \(name)", de: "Start: \(name)")
         default: detail = "\(serverURL) · \(keeper.mode.title)"
         }
         LiveActivityManager.shared.update(status: L10n.t("SideBot працює", "SideBot is running"),
@@ -291,7 +290,7 @@ final class SideBotModel: ObservableObject {
                 Task { @MainActor in self?.statusLine = line }
             }
             refreshInstalled()
-            statusLine = L10n.t("Установлено: \(app.displayName)", "Installed: \(app.displayName)")
+            statusLine = L10n.t("Установлено: \(app.displayName)", "Installed: \(app.displayName)", ru: "Установлено: \(app.displayName)", de: "Gegründet: \(app.displayName)")
             return nil
         } catch {
             return error.localizedDescription
@@ -303,10 +302,10 @@ final class SideBotModel: ObservableObject {
         busy = true
         defer { busy = false }
         do {
-            statusLine = L10n.t("Завантажую \(remoteURL.absoluteString)…", "Downloading \(remoteURL.absoluteString)…")
+            statusLine = L10n.t("Завантажую \(remoteURL.absoluteString)…", "Downloading \(remoteURL.absoluteString)…", ru: "Загружаю \(remoteURL.absoluteString)…", de: "\(remoteURL.absoluteString) wird geladen…")
             let (temp, response) = try await URLSession.shared.download(from: remoteURL)
             if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-                return L10n.t("Сервер повернув код \(http.statusCode).", "The server returned \(http.statusCode).")
+                return L10n.t("Сервер повернув код \(http.statusCode).", "The server returned \(http.statusCode).", ru: "Сервер вернул код \(http.statusCode).", de: "Der Server hat den Code \(http.statusCode) zurückgegeben.")
             }
             let name = nameHint?.isEmpty == false ? nameHint! : (bundleHint ?? "download")
             let local = RuntimePaths.imports.appendingPathComponent("\(name)-\(UUID().uuidString.prefix(8)).ipa")
@@ -335,7 +334,7 @@ final class SideBotModel: ObservableObject {
         do {
             try library.remove(app)
             refreshInstalled()
-            statusLine = L10n.t("Видалено: \(app.displayName)", "Removed: \(app.displayName)")
+            statusLine = L10n.t("Видалено: \(app.displayName)", "Removed: \(app.displayName)", ru: "Удалено: \(app.displayName)", de: "Gelöscht: \(app.displayName)")
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -372,7 +371,7 @@ final class SideBotModel: ObservableObject {
 
     func launch(argument: String, jit: Bool) async -> String? {
         guard let app = library.app(matching: argument) else {
-            return L10n.t("Не знайшов додаток «\(argument)» у контейнері.", "No installed app matches “\(argument)”.")
+            return L10n.t("Не знайшов додаток «\(argument)» у контейнері.", "No installed app matches “\(argument)”.", ru: "Не нашел приложение «\(argument)» в контейнере.", de: "Die Anwendung „\(argument)“ konnte im Container nicht gefunden werden.")
         }
         await launch(app, jit: jit)
         return nil
@@ -382,8 +381,7 @@ final class SideBotModel: ObservableObject {
         if let app = launchedApp {
             guestStatus = .running(app.displayName, pid)
             BackgroundServices.notify(title: L10n.t("Контейнер", "Container"),
-                                      body: L10n.t("\(app.displayName) запущено (pid \(pid))",
-                                                   "\(app.displayName) is running (pid \(pid))"))
+                                      body: L10n.t("\(app.displayName) запущено (pid \(pid))", "\(app.displayName) is running (pid \(pid))", ru: "\(app.displayName) запущен (pid \(pid))", de: "\(app.displayName) gestartet (pid \(pid))"))
         }
         updateLiveActivity()
     }
@@ -413,15 +411,14 @@ final class SideBotModel: ObservableObject {
         statusLine = L10n.t("Перепідписую всі додатки…", "Re-signing every app…")
         let result = await library.signAll { done, total in
             Task { @MainActor in
-                self.statusLine = L10n.t("Підписано \(done) з \(total)…", "Signed \(done) of \(total)…")
+                self.statusLine = L10n.t("Підписано \(done) з \(total)…", "Signed \(done) of \(total)…", ru: "Подписан \(done) с \(total)…", de: "Unterzeichnet \(done) mit \(total)...")
             }
         }
         refreshInstalled()
         if result.failures.isEmpty {
-            statusLine = L10n.t("Оновлено \(result.signed) додатків.", "Refreshed \(result.signed) app(s).")
+            statusLine = L10n.t("Оновлено \(result.signed) додатків.", "Refreshed \(result.signed) app(s).", ru: "Обновлены \(result.signed) приложений.", de: "\(result.signed) der Anhänge aktualisiert.")
         } else {
-            statusLine = L10n.t("Оновлено \(result.signed), з помилками \(result.failures.count).",
-                                "Refreshed \(result.signed), \(result.failures.count) failed.")
+            statusLine = L10n.t("Оновлено \(result.signed), з помилками \(result.failures.count).", "Refreshed \(result.signed), \(result.failures.count) failed.", ru: "Обновлен \(result.signed), с ошибками \(result.failures.count).", de: "\(result.signed) aktualisiert, mit Fehlern in \(result.failures.count).")
             errorMessage = result.failures.map { "\($0.0): \($0.1)" }.joined(separator: "\n")
         }
     }
@@ -431,8 +428,8 @@ final class SideBotModel: ObservableObject {
     func setKeepAlive(_ mode: KeepAliveMode) {
         keeper.setMode(mode)
         BackgroundServices.notify(title: L10n.t("Фон", "Background"),
-                                  body: L10n.t("Режим утримання: \(mode.title)", "Keep-alive mode: \(mode.title)"))
-        statusLine = L10n.t("Утримання фону: \(mode.title)", "Background keep-alive: \(mode.title)")
+                                  body: L10n.t("Режим утримання: \(mode.title)", "Keep-alive mode: \(mode.title)", ru: "Режим содержания: \(mode.title)", de: "Wartungsmodus: \(mode.title)"))
+        statusLine = L10n.t("Утримання фону: \(mode.title)", "Background keep-alive: \(mode.title)", ru: "Содержание фона: \(mode.title)", de: "Beibehaltung des Hintergrunds: \(mode.title)")
         updateLiveActivity()
     }
 
@@ -444,7 +441,7 @@ final class SideBotModel: ObservableObject {
             return
         }
         guard let link = SideBotDeepLink.parse(url) else {
-            errorMessage = L10n.t("Невідoма команда: \(url.absoluteString)", "Unknown command: \(url.absoluteString)")
+            errorMessage = L10n.t("Невідoма команда: \(url.absoluteString)", "Unknown command: \(url.absoluteString)", ru: "Неизвестная команда: \(url.absoluteString)", de: "Unbekannter Befehl: \(url.absoluteString)")
             return
         }
         Task { await self.perform(link) }
@@ -490,8 +487,7 @@ final class SideBotModel: ObservableObject {
                 try FileManager.default.removeItem(at: destination)
             }
             try FileManager.default.copyItem(at: fileURL, to: destination)
-            statusLine = L10n.t("Файл парування збережено: \(destination.lastPathComponent)",
-                                "Pairing file saved: \(destination.lastPathComponent)")
+            statusLine = L10n.t("Файл парування збережено: \(destination.lastPathComponent)", "Pairing file saved: \(destination.lastPathComponent)", ru: "Файл спаривания сохранен: \(destination.lastPathComponent)", de: "Pairing-Datei gespeichert: \(destination.lastPathComponent)")
             return destination.lastPathComponent
         } catch {
             errorMessage = error.localizedDescription
@@ -532,8 +528,7 @@ final class SideBotModel: ObservableObject {
             value.save()
             RemotePairingStore.shared.tailcat = value
             RemotePairingStore.shared.refreshFromDiscovery()
-            statusLine = L10n.t("tailcat: налаштування збережено (релей \(value.relay))",
-                                "tailcat: settings saved (relay \(value.relay))")
+            statusLine = L10n.t("tailcat: налаштування збережено (релей \(value.relay))", "tailcat: settings saved (relay \(value.relay))", ru: "tailcat: настройка сохранена (релей \(value.relay))", de: "tailcat: Einstellung gespeichert (Relais \(value.relay))")
         case .rom(let key):
             selectedTab = .container
             ContainerState.shared.mode = .roms

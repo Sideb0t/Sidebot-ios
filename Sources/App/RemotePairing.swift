@@ -102,7 +102,7 @@ final class RemotePairingStore: ObservableObject {
     func connect(_ device: RemoteDevice) {
         current = device
         UserDefaults.standard.set(device.id, forKey: "sidebot.remote.current")
-        SideBotModel.shared.statusLine = L10n.t("Підключено до \(device.name)", "Connected to \(device.name)")
+        SideBotModel.shared.statusLine = L10n.t("Підключено до \(device.name)", "Connected to \(device.name)", ru: "Подключен к \(device.name)", de: "Verbunden mit \(device.name)")
     }
 
     func disconnect() {

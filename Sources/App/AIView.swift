@@ -131,7 +131,7 @@ final class AIStore: ObservableObject {
 
     func download(_ model: AIModel) {
         guard let url = URL(string: model.url) else { return }
-        status = L10n.t("Завантажую \(model.name)…", "Downloading \(model.name)…")
+        status = L10n.t("Завантажую \(model.name)…", "Downloading \(model.name)…", ru: "Загружаю \(model.name)…", de: "\(model.name) wird geladen…")
         progress[model.id] = 0
         let downloader = ModelDownloader(model: model) { [weak self] value in
             Task { @MainActor in self?.progress[model.id] = value }
@@ -145,7 +145,7 @@ final class AIStore: ObservableObject {
                     try? FileManager.default.removeItem(at: destination)
                     do {
                         try FileManager.default.moveItem(at: temporary, to: destination)
-                        self.status = L10n.t("\(model.name) завантажено", "\(model.name) downloaded")
+                        self.status = L10n.t("\(model.name) завантажено", "\(model.name) downloaded", ru: "\(model.name) загружен", de: "\(model.name) geladen")
                         self.selectedModel = model.id
                     } catch {
                         self.status = error.localizedDescription
@@ -177,7 +177,7 @@ final class AIStore: ObservableObject {
 
     func remove(_ model: AIModel) {
         try? FileManager.default.removeItem(at: modelsDirectory.appendingPathComponent(model.fileName))
-        status = L10n.t("\(model.name) видалено", "\(model.name) removed")
+        status = L10n.t("\(model.name) видалено", "\(model.name) removed", ru: "\(model.name) удалено", de: "\(model.name) gelöscht")
     }
 
     func importModel(from url: URL) {
@@ -187,7 +187,7 @@ final class AIStore: ObservableObject {
         do {
             if FileManager.default.fileExists(atPath: destination.path) { try FileManager.default.removeItem(at: destination) }
             try FileManager.default.copyItem(at: url, to: destination)
-            status = L10n.t("Модель додано: \(url.lastPathComponent)", "Model added: \(url.lastPathComponent)")
+            status = L10n.t("Модель додано: \(url.lastPathComponent)", "Model added: \(url.lastPathComponent)", ru: "Модель добавлена: \(url.lastPathComponent)", de: "Modell hinzugefügt: \(url.lastPathComponent)")
         } catch {
             status = error.localizedDescription
         }
@@ -246,8 +246,7 @@ enum AIEngine {
                 let response = try await session.respond(to: prompt)
                 return response.content
             } catch {
-                return L10n.t("FoundationModels не відповів: \(error.localizedDescription)",
-                              "FoundationModels did not answer: \(error.localizedDescription)")
+                return L10n.t("FoundationModels не відповів: \(error.localizedDescription)", "FoundationModels did not answer: \(error.localizedDescription)", ru: "FoundationModels не ответил: \(error.localizedDescription)", de: "FoundationModels hat nicht geantwortet: \(error.localizedDescription)")
             }
         }
         #endif

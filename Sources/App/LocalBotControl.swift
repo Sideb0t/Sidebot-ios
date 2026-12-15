@@ -211,7 +211,7 @@ struct TweaksView: View {
             guard case .success(let url) = result else { return }
             do {
                 let folder = try TweaksInstaller.install(deb: url, for: nil)
-                message = L10n.t("Розпаковано у \(folder.lastPathComponent)", "Unpacked into \(folder.lastPathComponent)")
+                message = L10n.t("Розпаковано у \(folder.lastPathComponent)", "Unpacked into \(folder.lastPathComponent)", ru: "Распаковано в \(folder.lastPathComponent)", de: "Ausgepackt in \(folder.lastPathComponent)")
                 installed = TweaksInstaller.installed()
             } catch {
                 message = error.localizedDescription

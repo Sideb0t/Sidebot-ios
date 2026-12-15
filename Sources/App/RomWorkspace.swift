@@ -279,7 +279,7 @@ struct RomSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(L10n.t("Загальні", "General", ru: "Общие", de: "Allgemein")) {
+                Section(header: Text(L10n.t("Загальні", "General", ru: "Общие", de: "Allgemein"))) {
                     LabeledContent(L10n.t("Назва ROM", "ROM name", ru: "Название ROM", de: "ROM-Name"), value: profile.name)
                     LabeledContent("Device Name", value: profile.deviceName?.isEmpty == false ? profile.deviceName! : "iPhone")
                     TextField("Device Name", text: binding(\.deviceName))
@@ -294,7 +294,7 @@ struct RomSettingsView: View {
                     }
                 }
 
-                Section(L10n.t("Проксі", "Proxy", ru: "Прокси", de: "Proxy")) {
+                Section(header: Text(L10n.t("Проксі", "Proxy", ru: "Прокси", de: "Proxy"))) {
                     TextField("http://host:port", text: binding(\.proxy))
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -306,7 +306,7 @@ struct RomSettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
 
-                Section(L10n.t("Геолокація", "Location Services", ru: "Геолокация", de: "Ortungsdienste")) {
+                Section(header: Text(L10n.t("Геолокація", "Location Services", ru: "Геолокация", de: "Ortungsdienste"))) {
                     TextField(L10n.t("Широта", "Latitude", ru: "Широта", de: "Breite"),
                               text: Binding(get: { String(profile.location?.latitude ?? 0) },
                                             set: { updateLocation($0, profile.location?.longitude, profile.location?.label) }))
@@ -325,7 +325,7 @@ struct RomSettingsView: View {
                     }
                 }
 
-                Section(L10n.t("Шпалери", "Wallpaper", ru: "Обои", de: "Hintergrund")) {
+                Section(header: Text(L10n.t("Шпалери", "Wallpaper", ru: "Обои", de: "Hintergrund"))) {
                     ForEach(RomWallpaper.all) { wallpaper in
                         Button {
                             var next = profile
@@ -346,7 +346,7 @@ struct RomSettingsView: View {
                     }
                 }
 
-                Section(L10n.t("Face ID і код-пароль", "Face ID & Passcode", ru: "Face ID и код-пароль", de: "Face ID & Code")) {
+                Section(header: Text(L10n.t("Face ID і код-пароль", "Face ID & Passcode", ru: "Face ID и код-пароль", de: "Face ID & Code"))) {
                     SecureField(L10n.t("Новий код (порожньо — вимкнути)", "New code (empty to disable)",
                                        ru: "Новый код (пусто — отключить)", de: "Neuer Code (leer zum Ausschalten)"),
                                 text: $passcode)
@@ -359,7 +359,7 @@ struct RomSettingsView: View {
                     }
                 }
 
-                Section(L10n.t("Буфер обміну ROM", "ROM clipboard", ru: "Буфер обмена ROM", de: "ROM-Zwischenablage")) {
+                Section(header: Text(L10n.t("Буфер обміну ROM", "ROM clipboard", ru: "Буфер обмена ROM", de: "ROM-Zwischenablage"))) {
                     TextField(L10n.t("Текст цього ROM", "Text for this ROM", ru: "Текст этого ROM", de: "Text für dieses ROM"),
                               text: $clipboard)
                     Button(L10n.t("Зберегти", "Save", ru: "Сохранить", de: "Speichern")) {
@@ -427,7 +427,7 @@ struct RomCreateView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(L10n.t("Новий ROM", "New ROM", ru: "Новый ROM", de: "Neues ROM")) {
+                Section(header: Text(L10n.t("Новий ROM", "New ROM", ru: "Новый ROM", de: "Neues ROM"))) {
                     TextField(L10n.t("Назва", "Name", ru: "Название", de: "Name"), text: $name)
                     TextField("Device Name", text: $deviceName)
                     TextField(L10n.t("Модель", "Model", ru: "Модель", de: "Modell"), text: $deviceModel)
@@ -443,7 +443,7 @@ struct RomCreateView: View {
                 } header: {
                     Text(L10n.t("Система", "System", ru: "Система", de: "System"))
                 }
-                Section(L10n.t("Шпалери", "Wallpaper", ru: "Обои", de: "Hintergrund")) {
+                Section(header: Text(L10n.t("Шпалери", "Wallpaper", ru: "Обои", de: "Hintergrund"))) {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                         ForEach(RomWallpaper.all) { item in
                             Button { wallpaper = item.id } label: {

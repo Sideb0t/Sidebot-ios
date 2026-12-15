@@ -77,7 +77,7 @@ struct LaunchGuestAppIntent: AppIntent {
             return .result(dialog: IntentDialog(stringLiteral: error))
         }
         let name = await model.launchedApp?.displayName ?? guest
-        return .result(dialog: IntentDialog(stringLiteral: L10n.t("Запускаю \(name)", "Starting \(name)")))
+        return .result(dialog: IntentDialog(stringLiteral: L10n.t("Запускаю \(name)", "Starting \(name)", ru: "Запускаю \(name)", de: "Ich beginne \(name)")))
     }
 }
 
@@ -100,7 +100,7 @@ struct KeepAliveModeIntent: AppIntent {
         await MainActor.run {
             SideBotModel.shared.setKeepAlive(chosen)
         }
-        return .result(dialog: IntentDialog(stringLiteral: L10n.t("Фон: \(chosen.title)", "Background: \(chosen.title)")))
+        return .result(dialog: IntentDialog(stringLiteral: L10n.t("Фон: \(chosen.title)", "Background: \(chosen.title)", ru: "Фон: \(chosen.title)", de: "Hintergrund: \(chosen.title)")))
     }
 }
 
@@ -117,7 +117,7 @@ struct CheckExpiryIntent: AppIntent {
         if days < 0 {
             dialog = L10n.t("Сертифікат не імпортовано або термін невідомий.", "No certificate imported, or the expiry is unknown.")
         } else {
-            dialog = L10n.t("До кінця сертифіката \(days) дн.", "\(days) days until the certificate expires.")
+            dialog = L10n.t("До кінця сертифіката \(days) дн.", "\(days) days until the certificate expires.", ru: "К концу сертификата \(days) дн.", de: "Bis zum Ende des Zertifikats \(days) d.")
         }
         return .result(value: days, dialog: IntentDialog(stringLiteral: dialog))
     }
