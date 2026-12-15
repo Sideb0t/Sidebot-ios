@@ -279,98 +279,12 @@ struct RomSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(header: Text(L10n.t("Загальні", "General", ru: "Общие", de: "Allgemein"))) {
-                    HStack {
-                        Text(L10n.t("Назва ROM", "ROM name", ru: "Название ROM", de: "ROM-Name"))
-                        Spacer()
-                        Text(profile.name).foregroundStyle(.secondary)
-                    }
-                    TextField("Device Name", text: optionalBinding(\.deviceName))
-                    TextField(L10n.t("Модель", "Model", ru: "Модель", de: "Modell"), text: stringBinding(\.deviceModel))
-                    TextField(L10n.t("Версія iOS", "iOS version", ru: "Версия iOS", de: "iOS-Version"), text: stringBinding(\.iosVersion))
-                    TextField(L10n.t("Мова", "Language", ru: "Язык", de: "Sprache"), text: optionalBinding(\.language))
-                    TextField(L10n.t("Регіон", "Region", ru: "Регион", de: "Region"), text: optionalBinding(\.region))
-                    Picker(L10n.t("Оформлення", "Appearance", ru: "Оформление", de: "Erscheinungsbild"),
-                           selection: optionalBinding(\.appearance)) {
-                        Text(L10n.t("Темне", "Dark", ru: "Тёмное", de: "Dunkel")).tag("dark")
-                        Text(L10n.t("Світле", "Light", ru: "Светлое", de: "Hell")).tag("light")
-                    }
-                }
-
-                Section(header: Text(L10n.t("Проксі", "Proxy", ru: "Прокси", de: "Proxy"))) {
-                    TextField("http://host:port", text: stringBinding(\.proxy))
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                    Text(L10n.t("HTTP або SOCKS5 для застосунків цього ROM.",
-                                "HTTP or SOCKS5 for this ROM's apps.",
-                                ru: "HTTP или SOCKS5 для приложений этого ROM.",
-                                de: "HTTP oder SOCKS5 für die Apps dieses ROM."))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-
-                Section(header: Text(L10n.t("Геолокація", "Location Services", ru: "Геолокация", de: "Ortungsdienste"))) {
-                    TextField(L10n.t("Широта", "Latitude", ru: "Широта", de: "Breite"),
-                              text: Binding(get: { String(profile.location?.latitude ?? 0) },
-                                            set: { updateLocation($0, profile.location?.longitude, profile.location?.label) }))
-                        .keyboardType(.numbersAndPunctuation)
-                    TextField(L10n.t("Довгота", "Longitude", ru: "Долгота", de: "Länge"),
-                              text: Binding(get: { String(profile.location?.longitude ?? 0) },
-                                            set: { updateLocation(profile.location?.latitude, $0, profile.location?.label) }))
-                        .keyboardType(.numbersAndPunctuation)
-                    TextField(L10n.t("Назва точки", "Place label", ru: "Название точки", de: "Ortsname"),
-                              text: Binding(get: { profile.location?.label ?? "" },
-                                            set: { updateLocation(profile.location?.latitude, profile.location?.longitude, $0) }))
-                    Button(L10n.t("Без прив'язки до міста", "No pinned place", ru: "Без привязки к городу", de: "Kein Ort")) {
-                        var next = profile
-                        next.location = nil
-                        save(next)
-                    }
-                }
-
-                Section(header: Text(L10n.t("Шпалери", "Wallpaper", ru: "Обои", de: "Hintergrund"))) {
-                    ForEach(RomWallpaper.all) { wallpaper in
-                        Button {
-                            var next = profile
-                            next.wallpaper = wallpaper.id
-                            save(next)
-                        } label: {
-                            HStack(spacing: 10) {
-                                LinearGradient(colors: wallpaper.colors, startPoint: .top, endPoint: .bottom)
-                                    .frame(width: 34, height: 34)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                Text(wallpaper.title).foregroundStyle(.primary)
-                                Spacer()
-                                if (profile.wallpaper ?? "midnight") == wallpaper.id {
-                                    Image(systemName: "checkmark").foregroundStyle(Theme.accent)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Section(header: Text(L10n.t("Face ID і код-пароль", "Face ID & Passcode", ru: "Face ID и код-пароль", de: "Face ID & Code"))) {
-                    SecureField(L10n.t("Новий код (порожньо — вимкнути)", "New code (empty to disable)",
-                                       ru: "Новый код (пусто — отключить)", de: "Neuer Code (leer zum Ausschalten)"),
-                                text: $passcode)
-                        .keyboardType(.numberPad)
-                    Button(L10n.t("Зберегти код", "Save passcode", ru: "Сохранить код", de: "Code speichern")) {
-                        var next = profile
-                        next.faceIDPasscode = passcode.isEmpty ? nil : RomLock.hash(passcode)
-                        save(next)
-                        passcode = ""
-                    }
-                }
-
-                Section(header: Text(L10n.t("Буфер обміну ROM", "ROM clipboard", ru: "Буфер обмена ROM", de: "ROM-Zwischenablage"))) {
-                    TextField(L10n.t("Текст цього ROM", "Text for this ROM", ru: "Текст этого ROM", de: "Text für dieses ROM"),
-                              text: $clipboard)
-                    Button(L10n.t("Зберегти", "Save", ru: "Сохранить", de: "Speichern")) {
-                        var next = profile
-                        next.clipboard = clipboard
-                        save(next)
-                    }
-                }
+                generalSection
+                proxySection
+                locationSection
+                wallpaperSection
+                securitySection
+                clipboardSection
             }
             .navigationTitle(L10n.t("Налаштування ROM", "ROM Settings", ru: "Настройки ROM", de: "ROM-Einstellungen"))
             .toolbar {
@@ -380,6 +294,132 @@ struct RomSettingsView: View {
             }
             .onAppear { clipboard = profile.clipboard ?? "" }
         }
+    }
+
+    @ViewBuilder
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+    }
+
+    private var generalSection: some View {
+        Section {
+            sectionTitle(L10n.t("Загальні", "General", ru: "Общие", de: "Allgemein"))
+            HStack {
+                Text(L10n.t("Назва ROM", "ROM name", ru: "Название ROM", de: "ROM-Name"))
+                Spacer()
+                Text(profile.name).foregroundStyle(.secondary)
+            }
+            TextField("Device Name", text: optionalBinding(\.deviceName))
+            TextField(L10n.t("Модель", "Model", ru: "Модель", de: "Modell"), text: stringBinding(\.deviceModel))
+            TextField(L10n.t("Версія iOS", "iOS version", ru: "Версия iOS", de: "iOS-Version"), text: stringBinding(\.iosVersion))
+            TextField(L10n.t("Мова", "Language", ru: "Язык", de: "Sprache"), text: optionalBinding(\.language))
+            TextField(L10n.t("Регіон", "Region", ru: "Регион", de: "Region"), text: optionalBinding(\.region))
+            Picker(selection: optionalBinding(\.appearance)) {
+                Text(L10n.t("Темне", "Dark", ru: "Тёмное", de: "Dunkel")).tag("dark")
+                Text(L10n.t("Світле", "Light", ru: "Светлое", de: "Hell")).tag("light")
+            } label: {
+                Text(L10n.t("Оформлення", "Appearance", ru: "Оформление", de: "Erscheinungsbild"))
+            }
+        }
+    }
+
+    private var proxySection: some View {
+        Section {
+            sectionTitle(L10n.t("Проксі", "Proxy", ru: "Прокси", de: "Proxy"))
+            TextField("http://host:port", text: stringBinding(\.proxy))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+            Text(L10n.t("HTTP або SOCKS5 для застосунків цього ROM.",
+                        "HTTP or SOCKS5 for this ROM's apps.",
+                        ru: "HTTP или SOCKS5 для приложений этого ROM.",
+                        de: "HTTP oder SOCKS5 für die Apps dieses ROM."))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var locationSection: some View {
+        Section {
+            sectionTitle(L10n.t("Геолокація", "Location Services", ru: "Геолокация", de: "Ortungsdienste"))
+            TextField(L10n.t("Широта", "Latitude", ru: "Широта", de: "Breite"), text: latitudeBinding)
+                .keyboardType(.numbersAndPunctuation)
+            TextField(L10n.t("Довгота", "Longitude", ru: "Долгота", de: "Länge"), text: longitudeBinding)
+                .keyboardType(.numbersAndPunctuation)
+            TextField(L10n.t("Назва точки", "Place label", ru: "Название точки", de: "Ortsname"), text: labelBinding)
+            Button(L10n.t("Без прив'язки до міста", "No pinned place", ru: "Без привязки к городу", de: "Kein Ort")) {
+                var next = profile
+                next.location = nil
+                save(next)
+            }
+        }
+    }
+
+    private var wallpaperSection: some View {
+        Section {
+            sectionTitle(L10n.t("Шпалери", "Wallpaper", ru: "Обои", de: "Hintergrund"))
+            ForEach(RomWallpaper.all) { wallpaper in
+                Button {
+                    var next = profile
+                    next.wallpaper = wallpaper.id
+                    save(next)
+                } label: {
+                    HStack(spacing: 10) {
+                        LinearGradient(colors: wallpaper.colors, startPoint: .top, endPoint: .bottom)
+                            .frame(width: 34, height: 34)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                        Text(wallpaper.title).foregroundStyle(.primary)
+                        Spacer()
+                        if (profile.wallpaper ?? "midnight") == wallpaper.id {
+                            Image(systemName: "checkmark").foregroundStyle(Theme.accent)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var securitySection: some View {
+        Section {
+            sectionTitle(L10n.t("Face ID і код-пароль", "Face ID & Passcode", ru: "Face ID и код-пароль", de: "Face ID & Code"))
+            SecureField(L10n.t("Новий код (порожньо — вимкнути)", "New code (empty to disable)",
+                               ru: "Новый код (пусто — отключить)", de: "Neuer Code (leer zum Ausschalten)"),
+                        text: $passcode)
+                .keyboardType(.numberPad)
+            Button(L10n.t("Зберегти код", "Save passcode", ru: "Сохранить код", de: "Code speichern")) {
+                var next = profile
+                next.faceIDPasscode = passcode.isEmpty ? nil : RomLock.hash(passcode)
+                save(next)
+                passcode = ""
+            }
+        }
+    }
+
+    private var clipboardSection: some View {
+        Section {
+            sectionTitle(L10n.t("Буфер обміну ROM", "ROM clipboard", ru: "Буфер обмена ROM", de: "ROM-Zwischenablage"))
+            TextField(L10n.t("Текст цього ROM", "Text for this ROM", ru: "Текст этого ROM", de: "Text für dieses ROM"),
+                      text: $clipboard)
+            Button(L10n.t("Зберегти", "Save", ru: "Сохранить", de: "Speichern")) {
+                var next = profile
+                next.clipboard = clipboard
+                save(next)
+            }
+        }
+    }
+
+    private var latitudeBinding: Binding<String> {
+        Binding(get: { String(profile.location?.latitude ?? 0) },
+                set: { updateLocation($0, profile.location?.longitude, profile.location?.label) })
+    }
+
+    private var longitudeBinding: Binding<String> {
+        Binding(get: { String(profile.location?.longitude ?? 0) },
+                set: { updateLocation(profile.location?.latitude, $0, profile.location?.label) })
+    }
+
+    private var labelBinding: Binding<String> {
+        Binding(get: { profile.location?.label ?? "" },
+                set: { updateLocation(profile.location?.latitude, profile.location?.longitude, $0) })
     }
 
     private func stringBinding(_ key: WritableKeyPath<RomProfile, String>) -> Binding<String> {
@@ -430,7 +470,10 @@ struct RomCreateView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(header: Text(L10n.t("Новий ROM", "New ROM", ru: "Новый ROM", de: "Neues ROM"))) {
+                Section {
+                    Text(L10n.t("Новий ROM", "New ROM", ru: "Новый ROM", de: "Neues ROM"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
                     TextField(L10n.t("Назва", "Name", ru: "Название", de: "Name"), text: $name)
                     TextField("Device Name", text: $deviceName)
                     TextField(L10n.t("Модель", "Model", ru: "Модель", de: "Modell"), text: $deviceModel)
@@ -446,7 +489,10 @@ struct RomCreateView: View {
                 } header: {
                     Text(L10n.t("Система", "System", ru: "Система", de: "System"))
                 }
-                Section(header: Text(L10n.t("Шпалери", "Wallpaper", ru: "Обои", de: "Hintergrund"))) {
+                Section {
+                    Text(L10n.t("Шпалери", "Wallpaper", ru: "Обои", de: "Hintergrund"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                         ForEach(RomWallpaper.all) { item in
                             Button { wallpaper = item.id } label: {
