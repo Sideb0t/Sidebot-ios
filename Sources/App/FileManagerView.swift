@@ -28,8 +28,9 @@ struct FMRoot: Identifiable, Hashable {
             FMRoot(id: "container", title: L10n.t("Контейнер", "Container"), url: RuntimePaths.applications),
             FMRoot(id: "data", title: L10n.t("Дані ROM", "ROM data"), url: RuntimePaths.data),
             FMRoot(id: "tweaks", title: L10n.t("Твіки", "Tweaks"), url: RuntimePaths.tweaks),
-            FMRoot(id: "kernarium", title: "Kernarium /root",
+            FMRoot(id: "linux", title: "Linux /root",
                    url: documents.appendingPathComponent("Kernarium/root", isDirectory: true)),
+            FMRoot(id: "alpine", title: "Alpine rootfs", url: ISHBridge.shared.rootPath),
         ]
         for profile in RomStore.shared.profiles {
             roots.append(FMRoot(id: "rom-\(profile.id)", title: "ROM · \(profile.name)",
@@ -203,6 +204,8 @@ struct FileManagerView: View {
     @State private var showCreateFolder = false
     @State private var showCreateFile = false
     @State private var pendingDelete: FMEntry?
+    @State private var runOutput: String?
+    @State private var running: FMEntry?
     @ObservedObject private var chrome = TabChrome.shared
 
     var body: some View {
@@ -233,6 +236,23 @@ struct FileManagerView: View {
         .sheet(item: $preview) { entry in
             FilePreview(entry: entry) { browser.load() }
                 .presentationDetents([.large])
+        }
+        .sheet(isPresented: Binding(get: { runOutput != nil }, set: { if !$0 { runOutput = nil } })) {
+            NavigationStack {
+                ScrollView {
+                    Text(runOutput ?? "")
+                        .font(.system(size: 11.5, design: .monospaced))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .textSelection(.enabled)
+                }
+                .background(Theme.background)
+                .navigationTitle(running?.name ?? "Linux")
+                .toolbar { ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.t("Закрити", "Close", ru: "Закрыть", de: "Schließen")) { runOutput = nil }
+                } }
+            }
+            .presentationDetents([.medium, .large])
         }
         .alert(L10n.t("Нова папка", "New folder"), isPresented: $showCreateFolder) {
             TextField(L10n.t("Назва", "Name"), text: $newName)
@@ -386,6 +406,26 @@ struct FileManagerView: View {
                 Label(L10n.t("Копіювати шлях", "Copy the path"), systemImage: "doc.on.doc")
             }
             if !entry.isDirectory {
+                if Self.isTextFile(entry.url) {
+                    Button { preview = entry } label: {
+                        Label(L10n.t("Редагувати", "Edit", ru: "Редактировать", de: "Bearbeiten"),
+                              systemImage: "square.and.pencil")
+                    }
+                }
+                if ["sh", "py", "bash"].contains(entry.url.pathExtension.lowercased()) {
+                    Button {
+                        running = entry
+                        runOutput = L10n.t("Запускаю…", "Running…", ru: "Запускаю…", de: "Läuft…")
+                        Task {
+                            let output = await ISHBridge.shared.bootAsync()
+                                ? await ISHBridge.shared.runFile(entry.url) : nil
+                            runOutput = output ?? ISHBridge.shared.lastError ?? "guest kernel is not available"
+                        }
+                    } label: {
+                        Label(L10n.t("Запустити в Linux", "Run in Linux", ru: "Запустить в Linux", de: "In Linux ausführen"),
+                              systemImage: "play.circle")
+                    }
+                }
                 Button { SideBotShare.present(items: [entry.url]) } label: {
                     Label(L10n.t("Експорт", "Export"), systemImage: "square.and.arrow.up")
                 }
@@ -402,6 +442,11 @@ struct FileManagerView: View {
                 Label(L10n.t("Видалити", "Delete"), systemImage: "trash")
             }
         }
+    }
+
+    static func isTextFile(_ url: URL) -> Bool {
+        ["txt", "md", "sh", "py", "js", "json", "plist", "log", "conf", "yml", "yaml", "c", "h", "swift", "rs", "html", "css"]
+            .contains(url.pathExtension.lowercased())
     }
 
     private func symbol(for entry: FMEntry) -> String {

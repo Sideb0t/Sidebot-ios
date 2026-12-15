@@ -407,8 +407,8 @@ enum SelfRefresh {
         let fm = FileManager.default
         let source = RuntimePaths.documents.appendingPathComponent("SideBot.ipa")
         guard fm.fileExists(atPath: source.path) else {
-            return L10n.t("Self-refresh потребує SideBot.ipa у Documents (його кладе sideloader). Файлу немає — перепідпишіть SideBot через SideStore.",
-                          "Self-refresh needs SideBot.ipa in Documents (the sideloader puts it there). The file is missing — re-sign SideBot through SideStore instead.")
+            return L10n.t("Self-refresh потребує SideBot.ipa у Documents (його кладе sideloader). Файлу немає — перепідпишіть SideBot у застосунку.",
+                          "Self-refresh needs SideBot.ipa in Documents (the sideloader puts it there). The file is missing — re-sign SideBot in the app instead.")
         }
         let work = RuntimePaths.imports.appendingPathComponent("self-refresh-\(UUID().uuidString.prefix(6))", isDirectory: true)
         try? fm.createDirectory(at: work, withIntermediateDirectories: true)

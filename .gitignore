@@ -1,3 +1,12 @@
 build/
 .DS_Store
 vendor/LiveContainer/Dependencies/
+vendor/ish/libs/
+vendor/ish/include/
+vendor/ish/resources/*.zip
+vendor/ish/rootfs/
+vendor/ish/rootfs-fakefs/
+vendor/ish/bin/
+vendor/ish/bridge/ISHKernel.m
+vendor/ish/STATUS
+vendor/ish/UPSTREAM.md

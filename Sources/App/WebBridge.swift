@@ -180,8 +180,8 @@ final class SideBotWebBridge: NSObject, WKScriptMessageHandler {
         case "vpn":
             if !LoopbackVPN.enableFirstAvailable() {
                 event(model, ["event": "message", "level": "err",
-                              "text": L10n.t("Жодного застосунку тунелю не встановлено (LocalDevVPN, WireGuard, Clash Mi, sing-box).",
-                                             "No tunnel app is installed (LocalDevVPN, WireGuard, Clash Mi, sing-box).")])
+                              "text": L10n.t("Жодного застосунку тунелю не встановлено (VPN-профіль WireGuard або сумісний).",
+                                             "No tunnel app is installed (VPN-профіль WireGuard або сумісний).")])
             }
             LoopbackVPN.probe { result in
                 Task { @MainActor in
@@ -214,6 +214,12 @@ final class SideBotWebBridge: NSObject, WKScriptMessageHandler {
             if let raw = body["url"] as? String, let url = URL(string: raw) {
                 web?.load(url.absoluteString)
             }
+
+        case "game", "opengame":
+            // A game tile from the page opens the full-screen game browser, not an in-page navigation.
+            guard let raw = body["url"] as? String, let url = URL(string: raw),
+                  let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return }
+            model.gameBrowser = GameBrowserRequest(url: url)
 
         case "copy":
             if let text = body["text"] as? String {

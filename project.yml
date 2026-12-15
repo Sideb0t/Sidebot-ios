@@ -43,6 +43,10 @@ targets:
       - vendor/LiveContainer/LiveContainerSwiftUI/MultitaskSupport/UIKitHooks.m
       - vendor/LiveContainer/LiveContainerSwiftUI/MultitaskSupport/UIKitPrivate+MultitaskSupport.h
       - vendor/LiveContainer/Shim/LCAppInfoStubs.m
+      # The iSH host bridge (written by scripts/fetch-ish.sh) and the Alpine fakefs it boots.
+      - vendor/ish/bridge/ISHKernel.m
+      - path: vendor/ish/resources/alpine-rootfs.zip
+        buildPhase: resources
       - path: Resources/silence.wav
         buildPhase: resources
       - path: Resources/Assets.xcassets
@@ -92,6 +96,7 @@ targets:
       - framework: vendor/LiveContainer/Dependencies/OpenSSL.xcframework
         embed: true
       - sdk: Security.framework
+      - sdk: SystemConfiguration.framework
       - sdk: IOKit.framework
       - sdk: ActivityKit.framework
       - sdk: AVFoundation.framework
@@ -112,9 +117,12 @@ targets:
         INFOPLIST_FILE: Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         SWIFT_OBJC_BRIDGING_HEADER: Sources/App/Runtime/SideBot-Bridging.h
-        HEADER_SEARCH_PATHS: $(inherited) $(LC_HEADER_SEARCH_PATHS) $(PROJECT_DIR)/TranslationLayer
+        HEADER_SEARCH_PATHS: >-
+          $(inherited) $(LC_HEADER_SEARCH_PATHS) $(PROJECT_DIR)/TranslationLayer
+          $(PROJECT_DIR)/vendor/ish/include $(PROJECT_DIR)/vendor/ish/include/ish
+        LIBRARY_SEARCH_PATHS: $(inherited) $(PROJECT_DIR)/vendor/ish/libs
         CLANG_CXX_LANGUAGE_STANDARD: gnu++20
-        OTHER_LDFLAGS: ["-lc++"]
+        OTHER_LDFLAGS: ["-lc++", "-lish", "-lish_emu", "-lfakefs", "-lsqlite3", "-lz", "-lresolv"]
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks"]
 
   # ---- Vendored LiveContainer runtime (loaded by LiveProcess and by the host) ----

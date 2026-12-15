@@ -138,6 +138,11 @@ final class MCPServer: ObservableObject {
             send(status: 200, type: "text/plain; charset=utf-8", body: body, on: connection)
             return
         }
+        if request.method == "OPTIONS" {
+            // The in-app agent page calls this endpoint from 127.0.0.1:8080, so the preflight has to succeed.
+            send(status: 204, type: "text/plain; charset=utf-8", body: Data(), on: connection)
+            return
+        }
         guard request.method == "POST" else {
             send(status: 405, type: "text/plain; charset=utf-8", body: Data("POST only\n".utf8), on: connection)
             return
@@ -167,6 +172,7 @@ final class MCPServer: ObservableObject {
         header += "Cache-Control: no-store\r\n"
         header += "Access-Control-Allow-Origin: *\r\n"
         header += "Access-Control-Allow-Headers: content-type, mcp-session-id, mcp-protocol-version\r\n"
+        header += "Access-Control-Allow-Methods: POST, GET, OPTIONS\r\n"
         header += "Mcp-Session-Id: sidebot-local\r\n"
         var data = Data(header.utf8)
         data.append(Data("\r\n".utf8))
@@ -250,6 +256,24 @@ final class MCPServer: ObservableObject {
                  required: ["tab"]),
             tool("sidebot_local_restart", "Start or restart the local server on 127.0.0.1:8080."),
             tool("sidebot_log", "The last lines of the in-app log."),
+            tool("shell_run", "Run a shell command in the real Alpine Linux guest (iSH) on this iPhone.",
+                 ["command": ["type": "string", "description": "Command line, run through /bin/sh -c"],
+                  "timeout": ["type": "number", "description": "Seconds before the command is killed (default 120)"]],
+                 required: ["command"]),
+            tool("linux_status", "Whether the Linux guest is built, booted, and which tools it has."),
+            tool("fs_list", "List a directory under the app's Documents.",
+                 ["path": ["type": "string", "description": "Path under Documents; empty for the root"]],
+                 required: []),
+            tool("fs_read", "Read a text file under Documents.",
+                 ["path": ["type": "string", "description": "Path under Documents"]],
+                 required: ["path"]),
+            tool("fs_write", "Write a text file under Documents.",
+                 ["path": ["type": "string", "description": "Path under Documents"],
+                  "content": ["type": "string", "description": "Text to write"]],
+                 required: ["path", "content"]),
+            tool("fs_run", "Run a .sh or .py file from Documents in the Linux guest.",
+                 ["path": ["type": "string", "description": "Path under Documents"]],
+                 required: ["path"]),
         ]
     }
 
@@ -258,6 +282,17 @@ final class MCPServer: ObservableObject {
         var schema: [String: Any] = ["type": "object", "properties": properties]
         if !required.isEmpty { schema["required"] = required }
         return ["name": name, "description": description, "inputSchema": schema]
+    }
+
+    /// Paths from the agent are confined to the app's Documents; `..` cannot leave it.
+    private static func documentsURL(_ path: String?) -> URL {
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let raw = (path ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard !raw.isEmpty else { return documents }
+        let url = documents.appendingPathComponent(raw).standardizedFileURL
+        let root = documents.standardizedFileURL.path
+        guard url.path == root || url.path.hasPrefix(root + "/") else { return documents }
+        return url
     }
 
     private static func call(name: String, arguments: [String: Any]) async -> [String: Any] {
@@ -330,6 +365,71 @@ final class MCPServer: ObservableObject {
         case "sidebot_log":
             let lines = KernariumRuntime.shared.lines.suffix(60).map { $0.text }
             return ["ok": true, "lines": lines]
+        case "shell_run":
+            guard let command = arguments["command"] as? String, !command.isEmpty else {
+                return ["ok": false, "text": "command"]
+            }
+            guard await ISHBridge.shared.bootAsync() else {
+                return ["ok": false, "text": ISHBridge.shared.lastError ?? "the Linux guest is not available"]
+            }
+            let timeout = (arguments["timeout"] as? Double) ?? 120
+            let output = await ISHBridge.shared.run(command, timeout: timeout) ?? ""
+            return ["ok": true, "output": output]
+        case "linux_status":
+            let booted = await ISHBridge.shared.bootAsync()
+            var tools: [String: String] = [:]
+            if booted {
+                for name in ["sh", "bash", "apk", "python3", "pip3", "curl", "git"] {
+                    let out = await ISHBridge.shared.run("command -v \(name) || true") ?? ""
+                    tools[name] = out.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            }
+            return ["ok": true,
+                    "linked": ISHBridge.isLinked,
+                    "booted": booted,
+                    "rootfs": ISHBridge.shared.rootPath.path,
+                    "error": ISHBridge.shared.lastError ?? "",
+                    "tools": tools]
+        case "fs_list":
+            let url = Self.documentsURL(arguments["path"] as? String)
+            let fm = FileManager.default
+            guard let entries = try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey]) else {
+                return ["ok": false, "text": "no such directory: \(url.path)"]
+            }
+            let list = entries.map { entry -> [String: Any] in
+                let values = try? entry.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+                return ["name": entry.lastPathComponent,
+                        "dir": values?.isDirectory ?? false,
+                        "size": values?.fileSize ?? 0]
+            }
+            return ["ok": true, "path": url.path, "entries": list]
+        case "fs_read":
+            let url = Self.documentsURL(arguments["path"] as? String)
+            guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+                return ["ok": false, "text": "cannot read \(url.path)"]
+            }
+            return ["ok": true, "path": url.path, "content": text]
+        case "fs_write":
+            guard let content = arguments["content"] as? String else { return ["ok": false, "text": "content"] }
+            let url = Self.documentsURL(arguments["path"] as? String)
+            do {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
+                                                        withIntermediateDirectories: true)
+                try content.write(to: url, atomically: true, encoding: .utf8)
+                return ["ok": true, "path": url.path, "bytes": content.utf8.count]
+            } catch {
+                return ["ok": false, "text": error.localizedDescription]
+            }
+        case "fs_run":
+            let url = Self.documentsURL(arguments["path"] as? String)
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                return ["ok": false, "text": "no such file: \(url.path)"]
+            }
+            guard await ISHBridge.shared.bootAsync() else {
+                return ["ok": false, "text": ISHBridge.shared.lastError ?? "the Linux guest is not available"]
+            }
+            let output = await ISHBridge.shared.runFile(url) ?? ""
+            return ["ok": true, "output": output]
         default:
             return ["ok": false, "text": "unknown tool: \(name)"]
         }

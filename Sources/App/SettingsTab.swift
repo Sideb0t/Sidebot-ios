@@ -33,7 +33,6 @@ struct SettingsTab: View {
                 keepAliveSection
                 deviceApps
                 multitaskSection
-                gamesSection
                 tailcatSection
                 filesSection
                 TweaksView()
@@ -238,8 +237,8 @@ struct SettingsTab: View {
         } header: {
             Text(L10n.t("Підпис", "Signing"))
         } footer: {
-            Text(L10n.t("Гостьові .ipa підписуються цим .p12 і запускаються в LiveProcess. Візьміть той самий сертифікат, яким підписано SideBot (SideStore → My Apps).",
-                        "Guest .ipa files are signed with this .p12 and run in LiveProcess. Use the same certificate SideBot itself is signed with (SideStore → My Apps)."))
+            Text(L10n.t("Гостьові .ipa підписуються цим .p12 і запускаються в LiveProcess. Візьміть той самий сертифікат, яким підписано SideBot (розділ «Мої додатки»).",
+                        "Guest .ipa files are signed with this .p12 and run in LiveProcess. Use the same certificate SideBot itself is signed with (розділ «Мої додатки»)."))
         }
     }
 
@@ -323,29 +322,6 @@ struct SettingsTab: View {
                 .foregroundStyle(.secondary)
         } header: {
             Text(L10n.t("Мультизадачність", "Multitasking"))
-        }
-    }
-
-    private var gamesSection: some View {
-        Section {
-            TextField("https://www.crazygames.com", text: Binding(
-                get: { UserDefaults.standard.string(forKey: "sidebot.gameBrowser.url") ?? "" },
-                set: { UserDefaults.standard.set($0, forKey: "sidebot.gameBrowser.url") }))
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.URL)
-                .font(.footnote.monospaced())
-            Button {
-                model.gameBrowser = GameBrowserRequest(url: GameBrowserTarget.defaultURL)
-                dismiss()
-            } label: {
-                Label(L10n.t("Відкрити ігровий браузер", "Open the game browser"), systemImage: "gamecontroller")
-            }
-        } header: {
-            Text(L10n.t("Ігри в браузері", "Games in the browser"))
-        } footer: {
-            Text(L10n.t("Повноекранний браузер без адресного рядка й панелей; в Info.plist уже вимкнені зайві жести та ввімкнений Game Mode. Перехід у Reynard — у меню браузера.",
-                        "A full-screen browser with no address bar or panels; the plist already enables Game Mode. The hand-over to Reynard sits in the browser's menu."))
         }
     }
 
@@ -546,7 +522,7 @@ struct SettingsTab: View {
     private var aboutSection: some View {
         Section {
             LabeledContent("SideBot", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0")
-            LabeledContent("Runtime", value: "LiveContainer · LiveProcess")
+            LabeledContent("Runtime", value: L10n.t("вбудований рушій", "the embedded runtime"))
             LabeledContent("Bundle", value: Bundle.main.bundleIdentifier ?? "—")
             LabeledContent("MCP", value: mcp.statusText)
             LabeledContent(L10n.t("Сервер", "Server"), value: "127.0.0.1:\(kernarium.botPort)")

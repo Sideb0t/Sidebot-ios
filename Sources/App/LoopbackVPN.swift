@@ -16,7 +16,7 @@ enum LoopbackVPN {
     static let targets: [Target] = [
         Target(id: "localdevvpn",
                scheme: "localdevvpn://enable?scheme=sidebot",
-               title: "LocalDevVPN",
+               title: L10n.t("VPN 10.7.0.1", "VPN 10.7.0.1"),
                storeHint: L10n.t("тунель 10.7.0.1", "tunnel 10.7.0.1")),
         Target(id: "wireguard",
                scheme: "wireguard://",

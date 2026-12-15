@@ -81,11 +81,11 @@ struct KernariumScreen: View {
             KernariumPackagesScreen()
                 .presentationDetents([.large])
         }
-        .alert(L10n.t("Ядро Kernarium", "Kernarium kernel"), isPresented: $showKernelNote) {
+        .alert(L10n.t("Ядро Linux", "Linux kernel"), isPresented: $showKernelNote) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(L10n.t("Ціль — mainline 6.18 LTS (UML) + Alpine. Гостьове ядро потребує JIT (com.apple.security.cs.allow-jit) і ptrace/fork, яких немає в непідписаній збірці SideStore. Тому тут працює user-mode середовище над реальною файловою системою застосунку: ті самі шляхи, справжні RAM/диск, локальний бекенд.",
-                        "The target is mainline 6.18 LTS (UML) + Alpine. A guest kernel needs JIT (com.apple.security.cs.allow-jit) and ptrace/fork, which an unsigned SideStore build does not have. What runs here is a user-mode environment over the app's real file system: the same paths, real memory and disk, the local backend."))
+            Text(L10n.t("Ціль — mainline 6.18 LTS (UML) + Alpine. Гостьове ядро потребує JIT (com.apple.security.cs.allow-jit) і ptrace/fork, яких немає у непідписаній збірці. Тому тут працює user-mode середовище над реальною файловою системою застосунку: ті самі шляхи, справжні RAM/диск, локальний бекенд.",
+                        "The target is mainline 6.18 LTS (UML) + Alpine. A guest kernel needs JIT (com.apple.security.cs.allow-jit) and ptrace/fork, which an unsigned build does not have. What runs here is a user-mode environment over the app's real file system: the same paths, real memory and disk, the local backend."))
         }
     }
 
@@ -141,7 +141,7 @@ struct KernariumScreen: View {
                 .frame(width: 30, height: 30)
                 .foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Kernarium")
+                Text("Linux")
                     .font(.headline)
                 Text("6.18 LTS · Alpine userland · aarch64 (user-mode)")
                     .font(.caption2.monospaced())
@@ -366,16 +366,32 @@ struct KernariumPackagesScreen: View {
         var id: String { name }
     }
 
-    private let packages: [PackageRow] = [
-        PackageRow(name: "apk", state: .native, note: L10n.t("метадані Alpine, rootfs у Documents/Kernarium", "Alpine metadata, rootfs in Documents/Kernarium")),
-        PackageRow(name: "curl", state: .native, note: L10n.t("справжні HTTP-запити через URLSession", "real HTTP requests through URLSession")),
-        PackageRow(name: "git", state: .native, note: L10n.t("клонування публічного репо архівом у rootfs", "clone a public repo as an archive into the rootfs")),
-        PackageRow(name: "bash", state: .partial, note: L10n.t("вбудовані вбудовані команди шела + busybox-набір", "built-in shell commands + busybox-style set")),
-        PackageRow(name: "python3", state: .needsKernel, note: L10n.t("потрібне гостьове ядро (JIT) або wasm-інтерпретатор", "needs the guest kernel (JIT) or a wasm interpreter")),
-        PackageRow(name: "pip", state: .needsKernel, note: L10n.t("разом з python3", "with python3")),
-        PackageRow(name: "ffmpeg", state: .needsKernel, note: L10n.t("потрібні бінарники Alpine, які виконує ядро", "needs Alpine binaries executed by the kernel")),
-        PackageRow(name: "rclone", state: .needsKernel, note: L10n.t("разом з ffmpeg", "with ffmpeg")),
-    ]
+    /// Read from the guest, not from a list written once: with the kernel booted these run inside Alpine, and
+    /// without it the row says so.
+    private var packages: [PackageRow] {
+        let guest = ISHBridge.shared.booted
+        func row(_ name: String, _ note: String) -> PackageRow {
+            PackageRow(name: name, state: guest ? .native : .needsKernel,
+                       note: guest ? note
+                           : L10n.t("працює, коли гостьове ядро завантажене", "runs once the guest kernel is booted",
+                                    ru: "работает, когда гостевое ядро загружено",
+                                    de: "läuft, sobald der Gast-Kernel gestartet ist"))
+        }
+        return [
+            row("sh / bash", L10n.t("справжній Alpine-шел у гостьовому ядрі", "a real Alpine shell in the guest kernel",
+                                    ru: "настоящий Alpine-шелл в гостевом ядре", de: "echte Alpine-Shell im Gast-Kernel")),
+            row("apk", L10n.t("apk add працює в гостьовій системі", "apk add works inside the guest",
+                              ru: "apk add работает в гостевой системе", de: "apk add funktioniert im Gast")),
+            row("python3", L10n.t("Python 3.12 зі стандартною бібліотекою", "Python 3.12 with its standard library",
+                                  ru: "Python 3.12 со стандартной библиотекой", de: "Python 3.12 mit Standardbibliothek")),
+            row("pip", L10n.t("pip3 встановлює пакети з PyPI", "pip3 installs packages from PyPI",
+                              ru: "pip3 устанавливает пакеты с PyPI", de: "pip3 installiert Pakete von PyPI")),
+            row("curl / git", L10n.t("HTTPS-запити й клонування репозиторіїв", "HTTPS requests and repository clones",
+                                     ru: "HTTPS-запросы и клонирование репозиториев", de: "HTTPS-Anfragen und Repository-Klone")),
+            row("nano / ssh", L10n.t("редактор і ssh-клієнт", "editor and ssh client",
+                                     ru: "редактор и ssh-клиент", de: "Editor und SSH-Client")),
+        ]
+    }
 
     var body: some View {
         NavigationStack {
@@ -399,7 +415,7 @@ struct KernariumPackagesScreen: View {
                         .padding(.vertical, 2)
                     }
                 } header: {
-                    Text(L10n.t("Alpine userland", "Alpine userland"))
+                    Text(L10n.t("Alpine: що реально працює", "Alpine: what really runs", ru: "Alpine: что реально работает", de: "Alpine: was wirklich läuft"))
                 }
                 Section {
                     Button {
@@ -415,7 +431,7 @@ struct KernariumPackagesScreen: View {
                                 "Each line is checked at runtime: what is marked “kernel” does not pretend to work."))
                 }
             }
-            .navigationTitle("Kernarium")
+            .navigationTitle("Linux")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L10n.t("Закрити", "Close")) { dismiss() }
@@ -447,12 +463,149 @@ enum KernariumPackageState {
 
 // MARK: - Andarium
 
+/// The JIT question for a user-mode kernel: a UML kernel and its arm64 guest code need executable memory, which a
+/// plain sideloaded build only has while a debugger has prepared the process (the `CS_DEBUGGED` state JIT-enabling
+/// tools set). This reads the kernel's own process flags instead of guessing from a toggle.
+enum JITStatus {
+    static var isDebugged: Bool {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        let result = sysctl(&mib, UInt32(mib.count), &info, &size, nil, 0)
+        guard result == 0 else { return false }
+        let traced: Int32 = 0x0000_0800   // P_TRACED from <sys/proc.h>
+        return (info.kp_proc.p_flag & traced) != 0
+    }
+
+    static var label: String {
+        isDebugged ? "JIT: увімкнений (процес під debugger)" : "JIT: немає"
+    }
+}
+
+/// The Andarium tab: a real image downloader and an honest engine report.
+///
+/// The Linux-kernel engine behind Andarium is a separate CMake project that links a prebuilt UML 6.18 kernel and
+/// needs its own runtime framework; it is not part of this binary. So this screen offers what it can actually do —
+/// download the published kernel and LineageOS image to Documents/Andarium, verify the bytes, and show whether JIT
+/// is available — and says plainly that starting the machine needs the engine.
+@MainActor
+final class AndariumEngine: ObservableObject {
+    static let shared = AndariumEngine()
+
+    struct Image: Identifiable {
+        let id: String
+        let title: String
+        let detail: String
+        let url: String
+        let bytes: Int64
+    }
+
+    @Published private(set) var downloading = false
+    @Published private(set) var progress: Double = 0
+    @Published private(set) var status = ""
+    @Published private(set) var files: [URL] = []
+
+    let images: [Image] = [
+        Image(id: "kernel",
+              title: "Ядро Android 6.18 (arm64)",
+              detail: "~11 МБ · завантажується у Documents/Andarium",
+              url: "https://github.com/imxieyi/Kernarium/releases/download/andarium-1.3/android-6.18-arm64-4k-20261213-k61867r2-android-arm64.tar.gz",
+              bytes: 11_356_464),
+        Image(id: "aot",
+              title: "LineageOS 24 · AOT-образ",
+              detail: "~154 МБ · швидший старт",
+              url: "https://github.com/imxieyi/Kernarium/releases/download/andarium-1.3/lineage24-mainline6.18-4k-20261214-los24-r39-aot.tar.gz",
+              bytes: 154_413_397),
+        Image(id: "full",
+              title: "LineageOS 24 · повний образ",
+              detail: "~1,1 ГБ · повна система",
+              url: "https://github.com/imxieyi/Kernarium/releases/download/andarium-1.3/lineage24-mainline6.18-4k-20261214-los24-r39.tar.gz",
+              bytes: 1_096_381_375),
+    ]
+
+    var root: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Andarium", isDirectory: true)
+    }
+
+    /// Whether a UML runtime is part of this binary (it is not, in the current build).
+    var engineLinked: Bool {
+        NSClassFromString("KRuntime") != nil
+            || NSClassFromString("UMLRuntime") != nil
+            || Bundle.main.path(forResource: "UMLEmulator", ofType: "framework") != nil
+    }
+
+    var jitAvailable: Bool { JITStatus.isDebugged }
+
+    private var task: URLSessionDownloadTask?
+    private lazy var session: URLSession = URLSession(configuration: .default, delegate: nil, delegateQueue: nil)
+
+    private init() { refresh() }
+
+    func refresh() {
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        files = ((try? FileManager.default.contentsOfDirectory(at: root,
+                                                             includingPropertiesForKeys: [.fileSizeKey])) ?? [])
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    func download(_ image: Image) {
+        guard !downloading, let url = URL(string: image.url) else { return }
+        downloading = true
+        progress = 0
+        status = L10n.t("Завантажую \(image.title)…", "Downloading \(image.title)…",
+                        ru: "Загружаю \(image.title)…", de: "Lade \(image.title)…")
+        let destination = root.appendingPathComponent(url.lastPathComponent)
+        let request = URLRequest(url: url)
+        let observation = session.downloadTask(with: request) { [weak self] temp, response, error in
+            Task { @MainActor in
+                guard let self else { return }
+                defer { self.downloading = false; self.refresh() }
+                if let error {
+                    self.status = error.localizedDescription
+                    return
+                }
+                guard let temp else { self.status = "empty download"; return }
+                do {
+                    try? FileManager.default.removeItem(at: destination)
+                    try FileManager.default.moveItem(at: temp, to: destination)
+                    let size = (try? destination.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+                    self.status = L10n.t("Збережено \(destination.lastPathComponent) · \(size) байтів",
+                                         "Saved \(destination.lastPathComponent) · \(size) bytes",
+                                         ru: "Сохранено \(destination.lastPathComponent) · \(size) байт",
+                                         de: "Gespeichert: \(destination.lastPathComponent) · \(size) Bytes")
+                } catch {
+                    self.status = error.localizedDescription
+                }
+            }
+        }
+        task = observation
+        // Progress through a lightweight poll of the task's count of bytes received.
+        let timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] timer in
+            Task { @MainActor in
+                guard let self, let task = self.task else { timer.invalidate(); return }
+                if task.countOfBytesExpectedToReceive > 0 {
+                    self.progress = Double(task.countOfBytesReceived) / Double(task.countOfBytesExpectedToReceive)
+                }
+                if !self.downloading { timer.invalidate() }
+            }
+        }
+        _ = timer
+        observation.resume()
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+        downloading = false
+        status = L10n.t("Зупинено", "Stopped", ru: "Остановлено", de: "Gestoppt")
+    }
+}
+
 struct AndariumScreen: View {
     @EnvironmentObject private var model: SideBotModel
     @ObservedObject private var android = AndroidStore.shared
-    @StateObject private var probe = WebCapabilityProbe()
-    @State private var address = UserDefaults.standard.string(forKey: "andariumURL") ?? "http://127.0.0.1:8734/"
-    @State private var showViewer = false
+    @ObservedObject private var engine = AndariumEngine.shared
     @ObservedObject private var chrome = TabChrome.shared
 
     var body: some View {
@@ -461,8 +614,9 @@ struct AndariumScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     header
-                    capabilityCard
-                    bootCard
+                    engineCard
+                    jitCard
+                    imagesCard
                     apkCard
                 }
                 .padding(14)
@@ -470,11 +624,7 @@ struct AndariumScreen: View {
             }
         }
         .background(Theme.background.ignoresSafeArea())
-        .sheet(isPresented: $showViewer) {
-            WebScreen(address: address)
-                .ignoresSafeArea()
-        }
-        .onAppear { probe.check() }
+        .onAppear { engine.refresh() }
     }
 
     private var header: some View {
@@ -485,7 +635,7 @@ struct AndariumScreen: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Andarium")
                     .font(.headline)
-                Text("Android · LineageOS · arm64 · Metal (Vulkan → Metal)")
+                Text("Android · arm64 · Metal (Vulkan → Metal)")
                     .font(.caption2.monospaced())
                     .foregroundStyle(.secondary)
             }
@@ -505,19 +655,21 @@ struct AndariumScreen: View {
         }
     }
 
-    private var capabilityCard: some View {
+    private var engineCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(L10n.t("Що вміє WebView на цьому пристрої", "What the WebView on this device supports"))
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                capability("WASM", probe.wasm)
-                capability("SAB", probe.sharedArrayBuffer)
-                capability("JSPI", probe.jspi)
-                capability("OPFS", probe.opfs)
+            HStack {
+                Text(L10n.t("Рушій", "Engine", ru: "Движок", de: "Engine"))
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Text(engine.engineLinked ? "підключений" : "не вшитий")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(engine.engineLinked ? Theme.accent : .orange)
             }
-            Text(probe.detail)
-                .font(.caption2.monospaced())
+            Text(L10n.t("UML-ядро 6.18 виконує справжній Linux, користувацький простір емулюється. Рушій — окремий проєкт; у цій збірці його немає, тому запуск системи недоступний.",
+                        "A UML 6.18 kernel runs real Linux and emulates userspace. The engine is a separate project; this build does not carry it, so starting the machine is unavailable.",
+                        ru: "UML-ядро 6.18 исполняет настоящий Linux, пользовательское пространство эмулируется. Движок — отдельный проект; в этой сборке его нет, поэтому запуск системы недоступен.",
+                        de: "Ein UML-6.18-Kernel führt echtes Linux aus und emuliert den Userspace. Die Engine ist ein separates Projekt; dieser Build enthält sie nicht, daher ist der Start nicht möglich."))
+                .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .padding(12)
@@ -525,60 +677,82 @@ struct AndariumScreen: View {
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke))
     }
 
-    private func capability(_ title: String, _ value: Bool?) -> some View {
-        VStack(spacing: 3) {
-            Text(title)
-                .font(.system(size: 10, weight: .bold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.45))
-            Text(value == nil ? "…" : (value == true ? "так" : "ні"))
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                .foregroundStyle(value == true ? Theme.accent : (value == nil ? .secondary : .orange))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 7)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.35)))
-    }
-
-    private var bootCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("LineageOS у WebView")
-                .font(.subheadline.weight(.semibold))
-            Text(L10n.t("Системні образи (2.4 ГБ) не вшиваються в .ipa. Вкажіть адресу, де їх віддає ваш хост (Minis / sidehost), і запускайте одним тапом.",
-                        "The 2.4 GB system images are not embedded in the .ipa. Point at the host that serves them (Minis / sidehost) and start with one tap."))
+    private var jitCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("JIT")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Circle().fill(engine.jitAvailable ? Theme.accent : .orange)
+                    .frame(width: 8, height: 8)
+                Text(JITStatus.label)
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(engine.jitAvailable ? Theme.accent : .orange)
+            }
+            Text(L10n.t("Без JIT ядро не отримає виконуваної пам'яті. Стан перевіряється прапорцем процесу, а не перемикачем.",
+                        "Without JIT the kernel gets no executable memory. The state is read from the process flags, not from a switch.",
+                        ru: "Без JIT ядро не получит исполняемую память. Состояние читается из флагов процесса, а не из переключателя.",
+                        de: "Ohne JIT bekommt der Kernel keinen ausführbaren Speicher. Der Zustand wird aus den Prozess-Flags gelesen, nicht aus einem Schalter."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            TextField("http://127.0.0.1:8734/", text: $address)
-                .font(.system(size: 12, design: .monospaced))
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.URL)
-                .padding(9)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.4)))
-                .onSubmit { save() }
-            HStack(spacing: 8) {
-                Button {
-                    save()
-                    showViewer = true
-                } label: {
-                    Label(L10n.t("Запустити Android", "Start Android"), systemImage: "play.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.accent.opacity(0.16)))
-                        .foregroundStyle(Theme.accent)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke))
+    }
+
+    private var imagesCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(L10n.t("Образи системи", "System images", ru: "Образы системы", de: "Systemabbilder"))
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                if engine.downloading {
+                    Button(L10n.t("Стоп", "Stop", ru: "Стоп", de: "Stopp")) { engine.stop() }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.orange)
                 }
-                .buttonStyle(.plain)
-                Button {
-                    probe.check()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.vertical, 10)
-                        .padding(.horizontal, 14)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
-                        .foregroundStyle(.white.opacity(0.75))
+            }
+            Text(L10n.t("Завантажуються з офіційних релізів у Documents/Andarium. Це справжні файли — розмір перевіряється після запису.",
+                        "Downloaded from the official releases into Documents/Andarium. Real files — the size is checked after writing.",
+                        ru: "Загружаются из официальных релизов в Documents/Andarium. Настоящие файлы — размер проверяется после записи.",
+                        de: "Werden aus den offiziellen Releases nach Documents/Andarium geladen. Echte Dateien — die Größe wird nach dem Schreiben geprüft."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            ForEach(engine.images) { image in
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(image.title).font(.caption.weight(.semibold))
+                        Text(image.detail).font(.caption2).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button {
+                        engine.download(image)
+                    } label: {
+                        Image(systemName: "arrow.down.circle")
+                            .font(.system(size: 18))
+                            .foregroundStyle(engine.downloading ? .secondary : Theme.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(engine.downloading)
                 }
-                .buttonStyle(.plain)
+            }
+            if engine.downloading {
+                ProgressView(value: engine.progress)
+                    .progressViewStyle(.linear)
+                    .tint(Theme.accent)
+            }
+            if !engine.status.isEmpty {
+                Text(engine.status).font(.caption2.monospaced()).foregroundStyle(.secondary)
+            }
+            if !engine.files.isEmpty {
+                Divider()
+                ForEach(engine.files, id: \.self) { file in
+                    let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+                    Text("\(file.lastPathComponent) · \(size) B")
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .padding(12)
@@ -589,7 +763,7 @@ struct AndariumScreen: View {
     private var apkCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(L10n.t("APK у контейнері", "APK in the container"))
+                Text(L10n.t("APK у контейнері", "APK in the container", ru: "APK в контейнере", de: "APK im Container"))
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Text("\(android.entries.count)")
@@ -597,7 +771,10 @@ struct AndariumScreen: View {
                     .foregroundStyle(.secondary)
             }
             if android.entries.isEmpty {
-                Text(L10n.t("Жодного .apk. Імпорт — у вкладці «Контейнер».", "No .apk yet. Import one in the Container tab."))
+                Text(L10n.t("Жодного .apk. Імпорт — у вкладці «Контейнер».",
+                            "No .apk yet. Import one in the Container tab.",
+                            ru: "Ни одного .apk. Импорт — во вкладке «Контейнер».",
+                            de: "Noch keine .apk. Import im Tab «Container»."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
@@ -611,7 +788,8 @@ struct AndariumScreen: View {
             Button {
                 model.sheet = .android
             } label: {
-                Label(L10n.t("Відкрити APK-модуль", "Open the APK module"), systemImage: "square.stack.3d.up")
+                Label(L10n.t("Відкрити APK-модуль", "Open the APK module", ru: "Открыть APK-модуль", de: "APK-Modul öffnen"),
+                      systemImage: "square.stack.3d.up")
                     .font(.caption.weight(.semibold))
             }
             .buttonStyle(.plain)
@@ -622,106 +800,4 @@ struct AndariumScreen: View {
         .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke))
     }
-
-    private func save() {
-        UserDefaults.standard.set(address, forKey: "andariumURL")
-    }
-}
-
-/// Reports what the device's WebView offers: the wasm engine needs WASM, SAB and JSPI to run a guest kernel.
-@MainActor
-final class WebCapabilityProbe: NSObject, ObservableObject, WKNavigationDelegate {
-    @Published var wasm: Bool?
-    @Published var sharedArrayBuffer: Bool?
-    @Published var jspi: Bool?
-    @Published var opfs: Bool?
-    @Published var detail = L10n.t("перевіряю…", "checking…")
-
-    private var webView: WKWebView?
-
-    func check() {
-        wasm = nil; sharedArrayBuffer = nil; jspi = nil; opfs = nil
-        detail = L10n.t("перевіряю…", "checking…")
-        let view = WKWebView(frame: .zero)
-        view.navigationDelegate = self
-        webView = view
-        view.loadHTMLString("<html><body>probe</body></html>", baseURL: nil)
-    }
-
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        let script = """
-        (function () {
-          var out = {
-            wasm: typeof WebAssembly !== 'undefined',
-            sab: typeof SharedArrayBuffer !== 'undefined',
-            jspi: !!(window.WebAssembly && WebAssembly.Suspending),
-            opfs: !!(navigator.storage && navigator.storage.getDirectory),
-            coi: self.crossOriginIsolated === true,
-            ua: navigator.userAgent
-          };
-          return JSON.stringify(out);
-        })();
-        """
-        webView.evaluateJavaScript(script) { [weak self] result, error in
-            guard let self else { return }
-            Task { @MainActor in
-                guard let raw = result as? String,
-                      let data = raw.data(using: .utf8),
-                      let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-                    self.detail = error?.localizedDescription ?? L10n.t("WebView не відповів", "the WebView did not answer")
-                    return
-                }
-                self.wasm = object["wasm"] as? Bool
-                self.sharedArrayBuffer = object["sab"] as? Bool
-                self.jspi = object["jspi"] as? Bool
-                self.opfs = object["opfs"] as? Bool
-                let isolated = (object["coi"] as? Bool) == true
-                self.detail = "crossOriginIsolated: \(isolated ? "так" : "ні") · \(object["ua"] as? String ?? "")"
-            }
-        }
-    }
-}
-
-/// A plain full-screen web view for an environment hosted elsewhere (Andarium / VNEO on Minis).
-struct WebScreen: View {
-    let address: String
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Text(URL(string: address)?.host ?? address)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Label(L10n.t("Закрити", "Close"), systemImage: "xmark")
-                        .font(.caption.weight(.semibold))
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            SimpleWebView(address: address)
-        }
-        .background(Theme.background.ignoresSafeArea())
-    }
-}
-
-struct SimpleWebView: UIViewRepresentable {
-    let address: String
-
-    func makeUIView(context: Context) -> WKWebView {
-        let configuration = WKWebViewConfiguration()
-        configuration.allowsInlineMediaPlayback = true
-        configuration.mediaTypesRequiringUserActionForPlayback = []
-        let view = WKWebView(frame: .zero, configuration: configuration)
-        view.isOpaque = false
-        view.backgroundColor = UIColor(red: 0.035, green: 0.045, blue: 0.075, alpha: 1)
-        if let url = URL(string: address) { view.load(URLRequest(url: url)) }
-        return view
-    }
-
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
 }

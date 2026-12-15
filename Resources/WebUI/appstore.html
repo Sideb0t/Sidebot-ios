@@ -1612,7 +1612,7 @@ function openFolderModal(folderId){
         + '<div style="font-size:13px;font-weight:600;word-break:break-all">' + (isIpa ? IC.box : IC.doc) + ' ' + esc(f.name) + '</div>'
         + '<div style="font-size:11px;color:var(--sub)">' + esc(f.sizeText || '') + (f.mtime ? ' · ' + esc(f.mtime) : '') + '</div>'
         + '</div>'
-        + (isIpa && r.folder !== 'ota' ? '<a class="cloud" href="' + esc(liveContainerUrl(f.name)) + '" target="_top" title="LiveContainer" style="font-size:15px;text-decoration:none;display:inline-flex">' + IC.box + '</a>' : '')
+        + (isIpa && r.folder !== 'ota' ? '<a class="cloud" href="' + esc(liveContainerUrl(f.name)) + '" target="_top" title="SideBot" style="font-size:15px;text-decoration:none;display:inline-flex">' + IC.box + '</a>' : '')
         + (isIpa && r.folder !== 'ota' ? '<button class="cloud" data-fshare="' + esc(f.name) + '" style="font-size:15px;display:inline-flex">' + IC.share + '</button>' : '')
         + '<button class="cloud" data-fdel="' + esc(f.name) + '" style="color:var(--red);font-size:15px;display:inline-flex">' + IC.trash + '</button>'
         + '</div>';

@@ -22,7 +22,7 @@ final class KernariumRuntime: ObservableObject {
     static let shared = KernariumRuntime()
 
     /// What the Linux tab calls itself. The version is the kernel line the project targets.
-    static let kernelTitle = "Kernarium 6.18 LTS"
+    static let kernelTitle = "Linux 6.18 LTS"
 
     @Published private(set) var lines: [KernariumLine] = []
     @Published private(set) var cwd = "/root"
@@ -55,8 +55,8 @@ final class KernariumRuntime: ObservableObject {
 
     /// The subtitle under the Linux tile and in the tab header.
     var menuSubtitle: String {
-        L10n.t("Kernarium Linux 6.18 LTS · Макс RAM · Фон ON · Локальний бот",
-               "Kernarium Linux 6.18 LTS · Max RAM · Background ON · Local bot")
+        L10n.t("Linux 6.18 LTS · Макс RAM · Фон ON · Локальний бот",
+               "Linux 6.18 LTS · Max RAM · Background ON · Local bot")
     }
 
     var backgroundLabel: String { BackgroundKeeper.shared.isEnabled ? "ON" : "OFF" }
@@ -70,26 +70,33 @@ final class KernariumRuntime: ObservableObject {
         autoStart()
         refreshMemory()
         setBooted(true)
-        append("Kernarium 6.18 LTS · Alpine userland · aarch64 (user-mode)", .ok)
+        append("Linux 6.18 LTS · Alpine userland · aarch64 (user-mode)", .ok)
         append(L10n.t("Працює в пісочниці застосунку. Ядро гостя (UML 6.18) потребує JIT — див. `status`.",
                       "Running inside the app sandbox. The guest kernel (UML 6.18) needs JIT — see `status`."), .dim)
         append(L10n.t("Введіть `help`, щоб побачити команди, або `bot start`, щоб підняти бекенд на 127.0.0.1:\(LocalBotServer.defaultPort).",
                       "Type `help` for commands, or `bot start` to bring the backend up on 127.0.0.1:\(LocalBotServer.defaultPort)."), .dim)
         // The real kernel, when the iSH libraries are part of this build: aarch64 Alpine in this process.
         if ISHBridge.isLinked {
-            if ISHBridge.shared.boot() {
-                append("iSH-ARM64: Alpine завантажено — справжній Linux у цьому процесі", .ok)
-            } else {
-                append("iSH-ARM64: \(ISHBridge.shared.lastError ?? "не завантажився")", .err)
+            append(L10n.t("Гостьове ядро: розпаковую Alpine і завантажую…", "Guest kernel: unpacking Alpine and booting…"), .dim)
+            Task { @MainActor in
+                let ok = await ISHBridge.shared.bootAsync()
+                if ok {
+                    append("Alpine aarch64: справжній Linux у цьому процесі", .ok)
+                    if let uname = await ISHBridge.shared.run("uname -a") {
+                        append(uname.trimmingCharacters(in: .whitespacesAndNewlines), .out)
+                    }
+                } else {
+                    append("Гостьове ядро не завантажилося: \(ISHBridge.shared.lastError ?? "невідома причина")", .err)
+                }
             }
         } else {
-            append("iSH-ARM64: не зібраний у цій збірці (scripts/fetch-ish.sh) — працює user-mode шел", .dim)
+            append(L10n.t("Гостьове ядро не зібране в цій збірці — працює вбудований шел", "The guest kernel is not built into this copy — the built-in shell runs"), .dim)
         }
         if SwiptermBridge.isLinked {
             let rootState = SwiptermBridge.shared.rootInstalled ? " — root-образ є" : " — root-образ ще не встановлено"
-            append("SwiptermKit: 64-бітний ARM64 VMM підключений\(rootState)", .ok)
+            append("Linux VMM: підключений\(rootState)", .ok)
         } else {
-            append("SwiptermKit: не підключений у цій збірці", .dim)
+            append("Linux VMM: не підключений у цій збірці", .dim)
         }
     }
 
@@ -163,10 +170,10 @@ final class KernariumRuntime: ObservableObject {
         let osRelease = root.appendingPathComponent("etc/os-release")
         if !fm.fileExists(atPath: osRelease.path) {
             let text = """
-            NAME="Kernarium"
+            NAME="SideBot Linux"
             ID=kernarium
             VERSION_ID=6.18
-            PRETTY_NAME="Kernarium 6.18 LTS (Alpine userland)"
+            PRETTY_NAME="SideBot Linux 6.18 LTS (Alpine userland)"
             HOME_URL="https://github.com/Sideb0t/Sidebot-ios"
             ANSI_COLOR="0;36"
             """
@@ -174,7 +181,7 @@ final class KernariumRuntime: ObservableObject {
         }
         let motd = root.appendingPathComponent("etc/motd")
         if !fm.fileExists(atPath: motd.path) {
-            try? "Kernarium — Linux environment of SideBot.\n".write(to: motd, atomically: true, encoding: .utf8)
+            try? "SideBot Linux — Alpine userland.\n".write(to: motd, atomically: true, encoding: .utf8)
         }
         try? fm.createDirectory(at: root.appendingPathComponent("root", isDirectory: true), withIntermediateDirectories: true)
     }
@@ -259,9 +266,9 @@ final class KernariumRuntime: ObservableObject {
 
         case "uname":
             if args.contains("-a") {
-                append("Kernarium 6.18.0-kernarium #1 (user-mode) aarch64 Alpine")
+                append("Linux 6.18.0-sidebot #1 (user-mode) aarch64 Alpine")
             } else {
-                append("Kernarium")
+                append("Linux")
             }
 
         case "whoami":

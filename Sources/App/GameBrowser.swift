@@ -10,6 +10,8 @@ struct GameBrowser: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var web = GameWebController()
     @State private var hudVisible = true
+    @State private var address = ""
+    @FocusState private var addressFocused: Bool
 
     private struct QuickLink: Identifiable {
         let name: String
@@ -18,9 +20,6 @@ struct GameBrowser: View {
     }
 
     private let quickLinks: [QuickLink] = [
-        QuickLink(name: "CrazyGames", url: "https://www.crazygames.com"),
-        QuickLink(name: "Poki", url: "https://poki.com"),
-        QuickLink(name: "Friv", url: "https://www.friv.com"),
     ]
 
     var body: some View {
@@ -42,12 +41,16 @@ struct GameBrowser: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .onAppear { web.load(startURL) }
+        .onAppear {
+            if address.isEmpty { address = startURL.absoluteString }
+            web.load(startURL)
+        }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
     }
 
     private var hud: some View {
+        VStack(spacing: 6) {
         HStack(spacing: 8) {
             Button {
                 dismiss()
@@ -85,7 +88,7 @@ struct GameBrowser: View {
                     Button {
                         Reynard.open(startURL)
                     } label: {
-                        Label(L10n.t("Відкрити в Reynard", "Open in Reynard"), systemImage: "arrow.up.forward.app")
+                        Label(L10n.t("Відкрити в ігровому браузері", "Open in the game browser"), systemImage: "arrow.up.forward.app")
                     }
                 }
             } label: {
@@ -95,10 +98,48 @@ struct GameBrowser: View {
             }
             .buttonStyle(.plain)
         }
+
+        // Any address, not only the preset tiles: type a site and press Go.
+        HStack(spacing: 6) {
+            TextField("https://", text: $address)
+                .focused($addressFocused)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.12)))
+                .onSubmit { openAddress() }
+            Button {
+                openAddress()
+            } label: {
+                Text("Go")
+                    .font(.system(size: 11, weight: .bold))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Theme.accent.opacity(0.35)))
+            }
+            .buttonStyle(.plain)
+        }
+        }
         .foregroundStyle(.white)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(.ultraThinMaterial)
+    }
+
+    private func openAddress() {
+        var raw = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        if raw.isEmpty { return }
+        if !raw.lowercased().hasPrefix("http://") && !raw.lowercased().hasPrefix("https://") {
+            raw = "https://" + raw
+        }
+        guard let url = URL(string: raw) else { return }
+        address = url.absoluteString
+        web.load(url)
+        addressFocused = false
     }
 }
 

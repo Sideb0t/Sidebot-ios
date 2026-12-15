@@ -2,15 +2,15 @@ import Foundation
 import ObjectiveC
 import ZIPFoundation
 
-/// The bridge to iSH-ARM64 when it is linked into the app.
+/// The bridge to iSH-ARM64 when it is built into the app.
 ///
-/// iSH is a Linux kernel and interpreter that runs an aarch64 Alpine guest inside the app process — a real Linux
-/// (fork, exec, pipes, sockets, `apk`) that an unsigned SideStore build can host, because it emulates the guest
-/// instead of needing JIT or ptrace. `scripts/fetch-ish.sh` builds `libish.a`, `libish_emu.a` and `libfakefs.a`;
-/// once they are linked, the `ISHKernel` class exists and this bridge finds it.
+/// iSH is a Linux kernel plus interpreter that runs an aarch64 Alpine guest inside the app process — a real
+/// Linux (fork, exec, pipes, sockets, `apk`), which an unsigned sideloaded build can host because the guest is
+/// interpreted instead of needing a JIT entitlement. `scripts/fetch-ish.sh` builds `libish.a`, `libish_emu.a`
+/// and `libfakefs.a`; when they are linked, the `ISHKernel` class exists and this bridge uses it.
 ///
-/// Everything here is looked up at runtime, so this file compiles whether or not iSH is part of the build: with no
-/// `ISHKernel` class the Linux tab keeps its user-mode environment and says so.
+/// Everything is looked up at runtime, so this file compiles whether or not iSH is part of the build: with no
+/// class the Linux tab keeps its honest "kernel not built" state.
 @MainActor
 final class ISHBridge {
     static let shared = ISHBridge()
@@ -18,6 +18,9 @@ final class ISHBridge {
     private var kernel: NSObject?
     private(set) var booted = false
     private(set) var lastError: String?
+    private(set) var extracting = false
+
+    private let queue = DispatchQueue(label: "com.sidebot.ish.bridge", qos: .userInitiated)
 
     private func implementation(of selector: Selector, on object: NSObject) -> IMP? {
         guard let method = class_getInstanceMethod(type(of: object), selector) else { return nil }
@@ -33,17 +36,20 @@ final class ISHBridge {
 
     private init() {}
 
-    /// Whether the iSH kernel class is in this binary (i.e. the libraries were built and linked).
+    /// Whether the iSH kernel class is in this binary (the libraries were built and linked).
     static var isLinked: Bool { NSClassFromString("ISHKernel") != nil }
 
-    /// Where the Alpine rootfs lives once it has been unpacked.
+    /// Where the Alpine fakefs lives once it has been unpacked: `Documents/alpine-rootfs` with `data/` and
+    /// `meta.db`, the layout iSH mounts.
     var rootPath: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("alpine-rootfs", isDirectory: true)
     }
 
+    var dataPath: URL { rootPath.appendingPathComponent("data", isDirectory: true) }
+
     var rootInstalled: Bool {
-        FileManager.default.fileExists(atPath: rootPath.appendingPathComponent("bin/sh").path)
+        FileManager.default.fileExists(atPath: dataPath.appendingPathComponent("bin/sh").path)
     }
 
     /// Unpacks `alpine-rootfs.zip` from the bundle on first use.
@@ -51,39 +57,55 @@ final class ISHBridge {
     func installRootfsIfNeeded() -> Bool {
         if rootInstalled { return true }
         guard let zip = Bundle.main.url(forResource: "alpine-rootfs", withExtension: "zip") else {
-            lastError = L10n.t("alpine-rootfs.zip немає в бандлі", "alpine-rootfs.zip is not in the bundle")
+            lastError = L10n.t("alpine-rootfs.zip немає в бандлі", "alpine-rootfs.zip is not in the bundle",
+                               ru: "alpine-rootfs.zip нет в бандле", de: "alpine-rootfs.zip fehlt im Bundle")
             return false
         }
         guard let archive = try? Archive(url: zip, accessMode: .read) else {
-            lastError = L10n.t("не вдалося відкрити архів rootfs", "could not open the rootfs archive")
+            lastError = L10n.t("не вдалося відкрити архів rootfs", "could not open the rootfs archive",
+                               ru: "не удалось открыть архив rootfs", de: "Rootfs-Archiv lässt sich nicht öffnen")
             return false
         }
-        try? FileManager.default.createDirectory(at: rootPath, withIntermediateDirectories: true)
+        let fm = FileManager.default
+        extracting = true
+        defer { extracting = false }
+        try? fm.createDirectory(at: rootPath, withIntermediateDirectories: true)
         for entry in archive {
             let destination = rootPath.appendingPathComponent(entry.path)
             switch entry.type {
             case .directory:
-                try? FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+                try? fm.createDirectory(at: destination, withIntermediateDirectories: true)
             case .file:
-                try? FileManager.default.createDirectory(at: destination.deletingLastPathComponent(),
-                                                         withIntermediateDirectories: true)
+                try? fm.createDirectory(at: destination.deletingLastPathComponent(),
+                                        withIntermediateDirectories: true)
                 _ = try? archive.extract(entry, to: destination)
+            case .symlink:
+                // Alpine's rootfs has absolute symlinks (/bin/sh → /usr/bin/yash); keep the target text.
+                var payload = Data()
+                _ = try? archive.extract(entry, consumer: { payload.append($0) })
+                guard let target = String(data: payload, encoding: .utf8) else { continue }
+                try? fm.createDirectory(at: destination.deletingLastPathComponent(),
+                                        withIntermediateDirectories: true)
+                try? fm.removeItem(at: destination)
+                try? fm.createSymbolicLink(atPath: destination.path, withDestinationPath: target)
             default:
                 continue
             }
         }
         if !rootInstalled {
-            lastError = L10n.t("rootfs розпаковано неповністю", "the rootfs did not unpack fully")
+            lastError = L10n.t("rootfs розпаковано неповністю", "the rootfs did not unpack fully",
+                               ru: "rootfs распакован не полностью", de: "Rootfs wurde nicht vollständig entpackt")
         }
         return rootInstalled
     }
 
-    /// Boots the kernel against the unpacked rootfs.
+    /// Boots the kernel against the unpacked rootfs. Heavy (mount + unpack), so async callers get it off main.
     @discardableResult
     func boot() -> Bool {
         guard !booted else { return true }
         guard Self.isLinked, let cls = NSClassFromString("ISHKernel") else {
-            lastError = L10n.t("iSH не зібраний у цій збірці", "iSH is not built into this build")
+            lastError = L10n.t("iSH не зібраний у цій збірці", "iSH is not built into this build",
+                               ru: "iSH не собран в этой сборке", de: "iSH ist in diesem Build nicht enthalten")
             return false
         }
         guard installRootfsIfNeeded() else { return false }
@@ -99,8 +121,24 @@ final class ISHBridge {
         guard let bootIMP = implementation(of: bootSelector, on: kernel) else { return false }
         let result = unsafeBitCast(bootIMP, to: BootFn.self)(kernel, bootSelector, rootPath.path as NSString)
         booted = result == 0
-        if !booted { lastError = "bootWithRootPath → \(result)" }
+        if !booted {
+            lastError = "bootWithRootPath → \(result)"
+        } else {
+            lastError = nil
+        }
         return booted
+    }
+
+    /// Boots off the main thread so unpacking a 70 MB rootfs does not freeze the tab.
+    func bootAsync() async -> Bool {
+        if booted { return true }
+        return await withCheckedContinuation { continuation in
+            queue.async {
+                Task { @MainActor in
+                    continuation.resume(returning: self.boot())
+                }
+            }
+        }
     }
 
     func setTerminalSize(columns: Int32 = 120, rows: Int32 = 40) {
@@ -123,7 +161,7 @@ final class ISHBridge {
         let selector = NSSelectorFromString("executeCommandAndWait:timeout:completion:")
         guard let imp = implementation(of: selector, on: kernel) else { return nil }
         let function = unsafeBitCast(imp, to: ExecWaitFn.self)
-        return await withCheckedContinuation { continuation in
+        let value: String = await withCheckedContinuation { continuation in
             let block: @convention(block) (NSString?, NSError?) -> Void = { output, error in
                 if let output, output.length > 0 {
                     continuation.resume(returning: output as String)
@@ -135,5 +173,26 @@ final class ISHBridge {
             }
             function(kernel, selector, command as NSString, timeout, block)
         }
+        return value
+    }
+
+    /// Runs a script that lives in the app's Documents: `.sh` through `sh`, `.py` through `python3`.
+    /// The guest sees the same tree at `/root/Documents` (the PCM path is mapped through the fakefs root).
+    func runFile(_ url: URL, timeout: TimeInterval = 300) async -> String? {
+        let path = url.path
+        let escaped = path.replacingOccurrences(of: "'", with: "'\\''")
+        switch url.pathExtension.lowercased() {
+        case "py":
+            return await run("python3 '\(escaped)'", timeout: timeout)
+        case "sh", "bash":
+            return await run("sh '\(escaped)'", timeout: timeout)
+        default:
+            return nil
+        }
+    }
+
+    var versionLine: String {
+        guard booted else { return Self.isLinked ? "iSH: \(lastError ?? "не завантажено")" : "iSH: немає" }
+        return "iSH-ARM64 · Alpine aarch64"
     }
 }

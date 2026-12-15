@@ -601,16 +601,16 @@ html[data-storeview] #browseChrome{display:none!important}
       <div id="apkBox" class="hidden" style="margin-top:10px;padding:10px;border-radius:12px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.08)">
         <div id="apkMsg" style="font-size:13px;font-weight:600;line-height:1.35;margin-bottom:8px"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" id="apkInstallBtn" data-i18n="apkInstallHusk" class="btn" style="flex:1;min-width:130px;margin:0;padding:9px 10px;font-size:12px">Встановити Husk</button>
+          <button type="button" id="apkInstallBtn" data-i18n="apkInstallHusk" class="btn" style="flex:1;min-width:130px;margin:0;padding:9px 10px;font-size:12px">Встановити APK</button>
           <a id="apkSaveLink" data-i18n="apkSaveFile" class="btn" href="#" download style="flex:1;min-width:130px;margin:0;padding:9px 10px;font-size:12px;text-align:center;text-decoration:none;background:rgba(255,255,255,.12)">Зберегти .apk</a>
-          <a id="apkOpenLink" data-i18n="apkOpenHusk" class="btn" href="husk://" style="flex:1;min-width:130px;margin:0;padding:9px 10px;font-size:12px;text-align:center;text-decoration:none;background:rgba(255,255,255,.12)">Відкрити Husk</a>
+          <a id="apkOpenLink" data-i18n="apkOpenHusk" class="btn" href="husk://" style="flex:1;min-width:130px;margin:0;padding:9px 10px;font-size:12px;text-align:center;text-decoration:none;background:rgba(255,255,255,.12)">Відкрити APK</a>
         </div>
       </div>
       <div id="aiLcCertBox" class="hidden" style="margin-top:10px;padding:10px;border-radius:12px;border:1px solid rgba(56,189,248,.45);background:rgba(56,189,248,.08)">
-        <div id="aiLcCertMsg" data-i18n="lcCertPrompt" style="font-size:13px;font-weight:600;line-height:1.35;margin-bottom:8px">Збережіть сертифікат для функціонування LiveContainer та імпортуйте його (Settings → Import Certificate).</div>
+        <div id="aiLcCertMsg" data-i18n="lcCertPrompt" style="font-size:13px;font-weight:600;line-height:1.35;margin-bottom:8px">Збережіть сертифікат для функціонування SideBot та імпортуйте його (Settings → Import Certificate).</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" id="aiLcP12Btn" data-i18n="exportP12" class="btn" style="flex:1;min-width:130px;margin:0;padding:9px 10px;font-size:12px">Завантажити .p12</button>
-          <a id="aiLcOpenBtn" data-i18n="lcOpenBtn" class="btn" href="livecontainer://" style="flex:1;min-width:130px;margin:0;padding:9px 10px;font-size:12px;text-align:center;text-decoration:none;background:rgba(255,255,255,.12)">Відкрити LiveContainer</a>
+          <a id="aiLcOpenBtn" data-i18n="lcOpenBtn" class="btn" href="livecontainer://" style="flex:1;min-width:130px;margin:0;padding:9px 10px;font-size:12px;text-align:center;text-decoration:none;background:rgba(255,255,255,.12)">Відкрити SideBot</a>
         </div>
       </div>
       <div id="aiLogsWrap" class="hidden" style="margin-top:8px">
@@ -767,7 +767,7 @@ html[data-storeview] #browseChrome{display:none!important}
       <div style="margin-top:10px;display:flex;flex-direction:column;gap:12px">
         <div style="border-bottom:1px solid rgba(255,255,255,.08);padding-bottom:10px">
           <div style="font-weight:700;font-size:13px" data-i18n="toolDiagTitle">🔋 Батарея та діагностика</div>
-          <div class="meta" style="margin:3px 0 7px" data-i18n="toolDiagDesc">Показує реальне здоровʼя батареї, цикли зарядки, температуру й напругу через LocalDevVPN.</div>
+          <div class="meta" style="margin:3px 0 7px" data-i18n="toolDiagDesc">Показує реальне здоровʼя батареї, цикли зарядки, температуру й напругу через VPN.</div>
           <div style="display:flex;gap:8px">
             <button class="btn" id="tlDiagBtn" style="margin:0;flex:1" data-i18n="toolDiagBtn">Перевірити</button>
             <button class="btn ghost" id="tlRebootBtn" style="margin:0;width:auto;padding:8px 12px" data-i18n="toolRebootBtn">Ребут</button>
@@ -793,7 +793,7 @@ html[data-storeview] #browseChrome{display:none!important}
         </div>
         <div style="border-bottom:1px solid rgba(255,255,255,.08);padding-bottom:10px">
           <div style="font-weight:700;font-size:13px;display:flex;align-items:center;gap:7px"><svg class="sb-svg" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg><span data-i18n="tcTitle">P2P-тунель (Tailcat)</span></div>
-          <div class="meta" style="margin:3px 0 7px" data-i18n-html="tcDesc"><b>Web UI (:8080)</b> — відкрити SideBot у браузері ПК. <b>RSD (:49152)</b> — підключити <code>pymobiledevice3</code> з ПК (потрібен LocalDevVPN ON).</div>
+          <div class="meta" style="margin:3px 0 7px" data-i18n-html="tcDesc"><b>Web UI (:8080)</b> — відкрити SideBot у браузері ПК. <b>RSD (:49152)</b> — підключити <code>pymobiledevice3</code> з ПК (потрібен VPN ON).</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
             <button class="btn" id="tcStartBtn" style="margin:0;flex:1;min-width:120px;font-size:12px;padding:8px 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px"><svg class="sb-svg" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>Web UI (:8080)</button>
             <button class="btn ghost" id="tcRsdBtn" style="margin:0;flex:1;min-width:120px;font-size:12px;padding:8px 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px"><svg class="sb-svg" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>RSD (:49152)</button>
@@ -1155,7 +1155,7 @@ html[data-storeview] #browseChrome{display:none!important}
 <!-- Add Source sheet (2026-11-16) -->
 <div id="srcSheet" class="sheet hidden"><div class="sheetbox">
   <h3 data-i18n="addSource">+ Add Source</h3>
-  <p class="sub" data-i18n="addSourceSub">Paste a repo.json link (AltStore / SideStore format). The bot checks the file before adding it.</p>
+  <p class="sub" data-i18n="addSourceSub">Paste a repo.json link (SideBot format). The bot checks the file before adding it.</p>
   <div class="field"><label for="srcUrl" data-i18n="sourceUrl">Repository URL</label><input id="srcUrl" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://example.com/repo.json"></div>
   <div class="field"><label for="srcName" data-i18n="sourceName">Name (optional)</label><input id="srcName" type="text" maxlength="40" autocomplete="off"></div>
   <div id="srcErr" class="err hidden"></div>
@@ -1270,13 +1270,13 @@ var LANGS = [['uk','Українська'],['en','English'],['ru','Русски�
 var I18N = {
 en: {
   news:"News", sources:"Sources", browse:"Browse",appstoreOpen:"Open App Store UI", myApps:"My Apps", settings:"Settings",
-  addSource:"+ Add Source", addSourcePlain:"Add Source", addSourceSub:"Paste a repo.json link (AltStore / SideStore format). The bot checks the file before adding it.",
+  addSource:"+ Add Source", addSourcePlain:"Add Source", addSourceSub:"Paste a repo.json link (SideBot format). The bot checks the file before adding it.",
   sourceUrl:"Repository URL", sourceName:"Name (optional)",
   sourcesNote:"Tap a source to enable or disable it. The last enabled source cannot be disabled. The ✕ removes it. Changes apply right here — no need to leave the app.",
   removeSource:"Remove source", removeSourceBody:"Remove the source \"%s\" from the list? Apps already installed stay on the phone.",
   enabledSources:"Enabled sources", searchPh:"App name, developer or bundle ID…", search:"Search",
   importIpa:"+ Import IPA",
-  ipaUrlPh:"https://.../app.ipa or app.apk", installUrlBtn:"🔗 Install URL", ipaUrlBad:"Enter a valid http(s):// link to an .ipa or .apk", browseNote:"Tap Install on any app to install it right here. + IPA / APK signs an IPA from your Files, or puts an .apk straight into Husk.",
+  ipaUrlPh:"https://.../app.ipa or app.apk", installUrlBtn:"🔗 Install URL", ipaUrlBad:"Enter a valid http(s):// link to an .ipa or .apk", browseNote:"Tap Install on any app to install it right here. + IPA / APK signs an IPA from your Files, or puts an .apk straight into APK.",
   active:"Active", refreshAll:"Refresh All", noUpdates:"No Updates Available",
   updOne:"1 Update Available", updMany:"%s Updates Available",
   viewIds:"View App IDs", appIdLine:"%s of %s App IDs used · %s left",
@@ -1292,7 +1292,7 @@ en: {
   refresh:"Refresh", resign:"Re-sign", reinstallCache:"Reinstall from cache",
   reinstallSource:"Reinstall from source", infoBtn:"Info", jitBtn:"⚡ JIT",
   secToolsTitle:"iPhone Tools (Sideloader)",
-  toolDiagTitle:"🔋 Battery & Diagnostics", toolDiagDesc:"Reads real battery health, charge cycles, temperature & voltage over LocalDevVPN.", toolDiagBtn:"Check", toolRebootBtn:"Reboot",
+  toolDiagTitle:"🔋 Battery & Diagnostics", toolDiagDesc:"Reads real battery health, charge cycles, temperature & voltage over VPN.", toolDiagBtn:"Check", toolRebootBtn:"Reboot",
   toolLocTitle:"📍 GPS Spoofing", toolLocDesc:"Temporarily sets custom GPS coordinates on iPhone (maps, games) until cleared.", toolLocSet:"Set GPS", toolLocClr:"Reset",
   toolJitTitle:"⚡ Enable JIT", toolJitDesc:"Launches an installed app with debugserver attach so JIT works without a PC.", toolJitBtn:"Run JIT",
   toolDevTitle:"🔓 Developer Mode", toolDevDesc:"Reveals the Developer Mode toggle in iPhone Settings → Privacy & Security.", toolDevBtn:"Reveal",
@@ -1343,8 +1343,8 @@ en: {
   askEvery:"Ask before every install", askEveryMeta:"Browse installs open this sheet first",
   weakDylib:"Weak dylib", weakDylibMeta:"Load injected dylibs as weak (optional)",
   dylibsLabel:"Tweaks (.dylib / .deb / .zip)", addDylib:"Add tweak",
-  pushPairRow:"Push pairing / .p12 into apps", pushPairRowMeta:"LiveContainer, SideBot (cert + password + pairing), SideStore, Feather, StikDebug, StikStore, Protokolle, SparseBox, Appwright — one tap",
-  exportCertRow:"Export the certificate and pairing file", exportCertRowMeta:"Files get a .p12 for Appwright and ALTPairingFile for SideStore — for apps this phone cannot reach over HouseArrest",
+  pushPairRow:"Push pairing / .p12 into apps", pushPairRowMeta:"Certificate, password and pairing — one tap into the apps that need them",
+  exportCertRow:"Export the certificate and pairing file", exportCertRowMeta:"Files get a .p12 and ALTPairingFile — for apps this phone cannot reach over HouseArrest",
   moreRamSign:"More RAM", moreRamSignMeta:"Adds the increased-memory-limit entitlement (games and emulators)",
   ramBadge:"Maximum RAM (3 Apple entitlements)", ramBadgeMeta:"Increased Memory Limit + Extended Virtual Addressing + Increased Debugging Memory Limit, requested together at signing.",
   presetsLabel:"Tweak presets",
@@ -1378,14 +1378,14 @@ en: {
   noCatalog:"The catalog is not loaded yet. Check the Sources tab or 📦 Programs in the bot chat.",
   installBtn:"Install", sibootBtn:"🚀 SideBot", showMore:"Show more",
   importing:"Import failed", notIpa:"That file is neither an .ipa nor an .apk. Pick one from Files, or send it to the bot chat.",
-  apkInstallHusk:"Install Husk", apkSaveFile:"Keep the .apk", apkOpenHusk:"Open Husk", apkNoHuskTitle:"Husk is not installed",
+  apkInstallHusk:"Install APK", apkSaveFile:"Keep the .apk", apkOpenHusk:"Open APK", apkNoHuskTitle:"APK is not installed",
   emptyFile:"The file is empty.", uploading:"Uploading %s — %s", uploadFailed:"Upload failed (HTTP %s)",
   uploadBroke:"The upload broke — check the connection and try again, or send the IPA to the bot chat.",
   orSendChat:"— or send the IPA to the bot chat.",
   importDoneTitle:"Signed", importDoneHint:"Install options are in the bot chat — or install right here:",
   installPhone:"Install on phone", installSiboot:"🚀 Install via SideBot",
   backendDirect:"Direct (pymobiledevice3)", backendIdevice:"libimobiledevice (USB)",
-  backendRust:"⚡ install-helper (Rust)", backendSiboot:"🚀 siboot (LocalDevVPN)", backendSideloader:"🦀 Sideloader (Rust)",
+  backendRust:"⚡ install-helper (Rust)", backendSiboot:"🚀 siboot (VPN)", backendSideloader:"🦀 Sideloader (Rust)",
   confirmInstall:"Confirm App Installation", ucEnt:"Customize Entitlements", ucPlist:"Customize Info.plist",
   ucAppid:"Customize Bundle ID", ucProfile:"Customize Provisioning Profile", ucIcon:"Customize App Icon",
   ucClear:"Clear Customizations on Uninstall",
@@ -1393,7 +1393,7 @@ en: {
   vVersion:"App Version Check", vSha:"SHA-256 Check", vSize:"File Size Check", vPerms:"Permission Checks",
   onViaPlist:"(on via Info.plist)", extPrompt:"Prompt User", extRemove:"Remove All",
   extKeep:"Keep All", extMain:"Use Main Profile",
-  cellRow:"📶 Cellular Refresh & Install", cellRowMeta:"LocalDevVPN 10.7.0.1 + SideBot / rust over LTE / 5G",
+  cellRow:"📶 Cellular Refresh & Install", cellRowMeta:"VPN 10.7.0.1 + SideBot / rust over LTE / 5G",
   cellNotifyBtn:"🔔 Test notification",
   cellNoteOn:"How to set up Automation: Shortcuts › Automation › + › Notification / App: Minis › Message contains \"Installing over cellular data\" › Run Immediately › Action: Run Shortcut \"TurnOffData\".",
   cellNoteOff:"Refresh and Install are refused only when the bot can tell the phone is on mobile data. Turn this on before you leave Wi-Fi.",
@@ -1409,7 +1409,7 @@ en: {
   advRefresh:"View Refresh Attempts", advAppdata:"App Data Backup", advPairings:"Pairing File Management",
   advAnisette:"Anisette Servers", advProfiles:"Profiles Management", advCerts:"Certificate Management",
   homeScreen:"📲 Add to Home Screen", homeScreenHint:"In Safari: Share → Add to Home Screen",
-  resetConfirm:"Reset all settings to SideStore defaults?",
+  resetConfirm:"Reset all settings to SideBot defaults?",
   sourceAdded:"Source added", sourceAddFailed:"Could not add the source",
   badUrl:"Enter an https link that ends in .json.",
   loading:"Working…", jobToggleOff:"Turning cellular data off: ", jobToggleOn:"Turning cellular data on: ",
@@ -1441,7 +1441,7 @@ en: {
   haUpBtn:"⬆ Up",
   haUploadBtn:"➕ Upload",
   tcTitle:"P2P Tunnel (Tailcat)",
-  tcDesc:"<b>Web UI (:8080)</b> — open SideBot in PC browser. <b>RSD (:49152)</b> — connect <code>pymobiledevice3</code> from PC (requires LocalDevVPN ON).",
+  tcDesc:"<b>Web UI (:8080)</b> — open SideBot in PC browser. <b>RSD (:49152)</b> — connect <code>pymobiledevice3</code> from PC (requires VPN ON).",
   tcStopLbl:"Stop",
   tcCopyBtn:"Copy command for PC",
   procsTitle:"Processes & Network Simulation",
@@ -1452,8 +1452,8 @@ en: {
   tlMapQPh:"Search city or address...",
   findUdidBtn:"Find", udidNotFound:"UDID not found", udidFindErr:"UDID lookup failed",
   exportP12:"Export .p12", exportProv:"Export .mobileprovision",
-  lcCertPrompt:"Save the certificate for LiveContainer to work and import it (Settings → Import Certificate).",
-  lcOpenBtn:"Open LiveContainer", profDelAsk:"Delete?", profNewPwPh:"New password (optional)",
+  lcCertPrompt:"Save the certificate for SideBot to work and import it (Settings → Import Certificate).",
+  lcOpenBtn:"Open SideBot", profDelAsk:"Delete?", profNewPwPh:"New password (optional)",
   profSaveBtn:"Save changes", profUpdated:"✅ Profile updated",
   everyDayChip:"Daily",
   deactivateBtn:"Deactivate", reactivateBtn:"Enable",
@@ -1463,13 +1463,13 @@ en: {
 },
 uk: {
   news:"Новини", sources:"Джерела", browse:"Огляд",appstoreOpen:"Відкрити App Store UI", myApps:"Мої додатки", settings:"Налаштування",
-  addSource:"+ Додати джерело", addSourcePlain:"Додати джерело", addSourceSub:"Встав посилання на repo.json (формат AltStore / SideStore). Бот перевірить файл, перш ніж додати.",
+  addSource:"+ Додати джерело", addSourcePlain:"Додати джерело", addSourceSub:"Встав посилання на repo.json (формат SideBot / SideBot). Бот перевірить файл, перш ніж додати.",
   sourceUrl:"Адреса репозиторію", sourceName:"Назва (необовʼязково)",
   sourcesNote:"Натисни на джерело, щоб увімкнути або вимкнути його. Останнє увімкнене вимкнути не можна. ✕ видаляє джерело. Зміни діють одразу — виходити з застосунку не потрібно.",
   removeSource:"Видалити джерело", removeSourceBody:"Видалити джерело «%s» зі списку? Уже встановлені додатки лишаться на телефоні.",
   enabledSources:"Увімкнені джерела", searchPh:"Назва, розробник або bundle ID…", search:"Шукати",
   importIpa:"+ Імпорт IPA",
-  ipaUrlPh:"https://.../app.ipa або app.apk", installUrlBtn:"🔗 За URL", ipaUrlBad:"Вкажи коректне посилання http(s)://... на .ipa або .apk", browseNote:"Натисни «Встановити» на будь-якому додатку — він встановиться одразу тут. + Імпорт IPA / APK підписує IPA з твоїх Файлів або закидає .apk прямо в Husk.",
+  ipaUrlPh:"https://.../app.ipa або app.apk", installUrlBtn:"🔗 За URL", ipaUrlBad:"Вкажи коректне посилання http(s)://... на .ipa або .apk", browseNote:"Натисни «Встановити» на будь-якому додатку — він встановиться одразу тут. + Імпорт IPA / APK підписує IPA з твоїх Файлів або закидає .apk прямо в APK.",
   active:"Активні", refreshAll:"Оновити всі", noUpdates:"Оновлень немає",
   updOne:"Доступне 1 оновлення", updMany:"Доступно оновлень: %s",
   viewIds:"App IDs", appIdLine:"Використано %s з %s App IDs · лишилось %s",
@@ -1485,7 +1485,7 @@ uk: {
   refresh:"Оновити", resign:"Перепідписати", reinstallCache:"Перевстановити з кешу",
   reinstallSource:"Перевстановити з джерела", infoBtn:"Інфо", jitBtn:"⚡ JIT",
   secToolsTitle:"Інструменти iPhone (Sideloader)",
-  toolDiagTitle:"🔋 Батарея та діагностика", toolDiagDesc:"Показує реальне здоровʼя батареї, цикли зарядки, температуру й напругу через LocalDevVPN.", toolDiagBtn:"Перевірити", toolRebootBtn:"Ребут",
+  toolDiagTitle:"🔋 Батарея та діагностика", toolDiagDesc:"Показує реальне здоровʼя батареї, цикли зарядки, температуру й напругу через VPN.", toolDiagBtn:"Перевірити", toolRebootBtn:"Ребут",
   toolLocTitle:"📍 Підміна GPS", toolLocDesc:"Тимчасово задає будь-які координати на iPhone (для карт, ігор) до скидання.", toolLocSet:"Задати GPS", toolLocClr:"Скинути",
   toolJitTitle:"⚡ Запуск із JIT", toolJitDesc:"Запускає встановлений додаток із налагодженням, щоб працював JIT без ПК.", toolJitBtn:"Увімкнути JIT",
   toolDevTitle:"🔓 Режим розробника", toolDevDesc:"Відкриває перемикач Режиму розробника в Параметрах → Конфіденційність.", toolDevBtn:"Показати",
@@ -1536,8 +1536,8 @@ uk: {
   askEvery:"Питати перед кожним встановленням", askEveryMeta:"Встановлення з Огляду спершу відкриває цей лист",
   weakDylib:"Weak dylib", weakDylibMeta:"Слабке підключення dylib (не блокує запуск)",
   dylibsLabel:"Твіки (.dylib / .deb / .zip)", addDylib:"Додати твік",
-  pushPairRow:"Запушити pairing / .p12 в додатки", pushPairRowMeta:"LiveContainer, SideBot (сертификат + пароль + pairing), SideStore, Feather, StikDebug, StikStore, Protokolle, SparseBox, Appwright — одним тапом",
-  exportCertRow:"Експорт сертифіката і pairing-файла", exportCertRowMeta:"У Файли: .p12 для Appwright і ALTPairingFile для SideStore — якщо додаток недосяжний через HouseArrest",
+  pushPairRow:"Запушити pairing / .p12 у застосунки", pushPairRowMeta:"Сертифікат, пароль і pairing — одним тапом у потрібні застосунки",
+  exportCertRow:"Експорт сертифіката і pairing-файла", exportCertRowMeta:"У Файли: .p12 і ALTPairingFile — якщо додаток недосяжний через HouseArrest",
   moreRamSign:"Більше RAM", moreRamSignMeta:"Додає право increased-memory-limit (для ігор та емуляторів)",
   ramBadge:"Максимум RAM (3 права Apple)", ramBadgeMeta:"Increased Memory Limit + Extended Virtual Addressing + Increased Debugging Memory Limit — запитуються разом під час підпису.",
   presetsLabel:"Пресети",
@@ -1571,14 +1571,14 @@ uk: {
   noCatalog:"Каталог ще не завантажено. Перевір вкладку «Джерела» або 📦 Програми в чаті.",
   installBtn:"Встановити", sibootBtn:"🚀 SideBot", showMore:"Показати ще",
   importing:"Імпорт не вдався", notIpa:"Це ні .ipa, ні .apk. Вибери файл у Файлах або надішли його в чат бота.",
-  apkInstallHusk:"Встановити Husk", apkSaveFile:"Зберегти .apk", apkOpenHusk:"Відкрити Husk", apkNoHuskTitle:"Husk не встановлено",
+  apkInstallHusk:"Встановити APK", apkSaveFile:"Зберегти .apk", apkOpenHusk:"Відкрити APK", apkNoHuskTitle:"APK не встановлено",
   emptyFile:"Файл порожній.", uploading:"Завантажую %s — %s", uploadFailed:"Завантаження не вдалося (HTTP %s)",
   uploadBroke:"Завантаження обірвалося — перевір звʼязок і спробуй ще раз або надішли IPA в чат бота.",
   orSendChat:"— або надішли IPA в чат бота.",
   importDoneTitle:"Підписано", importDoneHint:"Варіанти встановлення є в чаті бота — або встанови одразу тут:",
   installPhone:"Встановити на телефон", installSiboot:"🚀 Встановити через SideBot",
   backendDirect:"Direct (pymobiledevice3)", backendIdevice:"libimobiledevice (USB)",
-  backendRust:"⚡ install-helper (Rust)", backendSiboot:"🚀 siboot (LocalDevVPN)", backendSideloader:"🦀 Sideloader (наш Rust)",
+  backendRust:"⚡ install-helper (Rust)", backendSiboot:"🚀 siboot (VPN)", backendSideloader:"🦀 Sideloader (наш Rust)",
   confirmInstall:"Підтверджувати встановлення", ucEnt:"Змінювати entitlements", ucPlist:"Змінювати Info.plist",
   ucAppid:"Змінювати Bundle ID", ucProfile:"Змінювати provisioning profile", ucIcon:"Змінювати іконку додатка",
   ucClear:"Видаляти оригінал при видаленні з бібліотеки",
@@ -1586,7 +1586,7 @@ uk: {
   vVersion:"Перевірка версії додатка", vSha:"Перевірка SHA-256", vSize:"Перевірка розміру", vPerms:"Перевірка дозволів",
   onViaPlist:"(увімкнено через Info.plist)", extPrompt:"Питати", extRemove:"Прибрати всі",
   extKeep:"Лишити всі", extMain:"З головного профілю",
-  cellRow:"📶 Мобільні дані: оновлення й встановлення", cellRowMeta:"LocalDevVPN 10.7.0.1 + SideBot / rust через LTE / 5G",
+  cellRow:"📶 Мобільні дані: оновлення й встановлення", cellRowMeta:"VPN 10.7.0.1 + SideBot / rust через LTE / 5G",
   cellNotifyBtn:"🔔 Тест сповіщення",
   cellNoteOn:"Як налаштувати автоматизацію: Команди (Shortcuts) › Автоматизація › + › Сповіщення (Програма: Minis) › Текст містить «Встановлюю через мобільні дані» › Негайний запуск › Дія: Запустити команду «TurnOffData».",
   cellNoteOff:"Оновлення й встановлення блокуються лише тоді, коли бот точно знає, що телефон на мобільних даних. Увімкни перед виходом із Wi-Fi.",
@@ -1602,7 +1602,7 @@ uk: {
   advRefresh:"Спроби оновлення", advAppdata:"Бекап даних додатків", advPairings:"Файли спарювання",
   advAnisette:"Anisette-сервери", advProfiles:"Керування профілями", advCerts:"Керування сертифікатами",
   homeScreen:"📲 Додати на головний екран", homeScreenHint:"У Safari: Поділитися → На початковий екран",
-  resetConfirm:"Скинути всі налаштування до стандартних SideStore?",
+  resetConfirm:"Скинути всі налаштування до стандартних SideBot?",
   sourceAdded:"Джерело додано", sourceAddFailed:"Не вдалося додати джерело",
   badUrl:"Введи https-посилання, що закінчується на .json.",
   loading:"Працюю…", jobToggleOff:"Вимикаю мобільні дані: ", jobToggleOn:"Вмикаю мобільні дані: ",
@@ -1634,7 +1634,7 @@ uk: {
   haUpBtn:"⬆ Назад",
   haUploadBtn:"➕ Залити",
   tcTitle:"P2P-тунель (Tailcat)",
-  tcDesc:"<b>Web UI (:8080)</b> — відкрити SideBot у браузері ПК. <b>RSD (:49152)</b> — підключити <code>pymobiledevice3</code> з ПК (потрібен LocalDevVPN ON).",
+  tcDesc:"<b>Web UI (:8080)</b> — відкрити SideBot у браузері ПК. <b>RSD (:49152)</b> — підключити <code>pymobiledevice3</code> з ПК (потрібен VPN ON).",
   tcStopLbl:"Стоп",
   tcCopyBtn:"Копіювати команду для ПК",
   procsTitle:"Процеси та симуляція мережі",
@@ -1645,8 +1645,8 @@ uk: {
   tlMapQPh:"Пошук міста або адреси...",
   findUdidBtn:"Знайти", udidNotFound:"UDID не знайдено", udidFindErr:"Помилка пошуку UDID",
   exportP12:"Експорт .p12", exportProv:"Експорт .mobileprovision",
-  lcCertPrompt:"Збережіть сертифікат для функціонування LiveContainer та імпортуйте його (Settings → Import Certificate).",
-  lcOpenBtn:"Відкрити LiveContainer", profDelAsk:"Видалити?", profNewPwPh:"Новий пароль (необовʼязково)",
+  lcCertPrompt:"Збережіть сертифікат для функціонування SideBot та імпортуйте його (Settings → Import Certificate).",
+  lcOpenBtn:"Відкрити SideBot", profDelAsk:"Видалити?", profNewPwPh:"Новий пароль (необовʼязково)",
   profSaveBtn:"Зберегти зміни", profUpdated:"✅ Профіль оновлено",
   everyDayChip:"Щодня",
   deactivateBtn:"Вимкнути", reactivateBtn:"Увімкнути",
@@ -1656,13 +1656,13 @@ uk: {
 },
 ru: {
   news:"Новости", sources:"Источники", browse:"Обзор",appstoreOpen:"Открыть App Store UI", myApps:"Мои приложения", settings:"Настройки",
-  addSource:"+ Добавить источник", addSourcePlain:"Добавить источник", addSourceSub:"Вставь ссылку на repo.json (формат AltStore / SideStore). Бот проверит файл, прежде чем добавить.",
+  addSource:"+ Добавить источник", addSourcePlain:"Добавить источник", addSourceSub:"Вставь ссылку на repo.json (формат SideBot / SideBot). Бот проверит файл, прежде чем добавить.",
   sourceUrl:"Адрес репозитория", sourceName:"Название (необязательно)",
   sourcesNote:"Нажми на источник, чтобы включить или отключить его. Последний включённый отключить нельзя. ✕ удаляет источник. Изменения действуют сразу — выходить из приложения не нужно.",
   removeSource:"Удалить источник", removeSourceBody:"Удалить источник «%s» из списка? Уже установленные приложения останутся на телефоне.",
   enabledSources:"Включённые источники", searchPh:"Название, разработчик или bundle ID…", search:"Искать",
   importIpa:"+ Импорт IPA",
-  ipaUrlPh:"https://.../app.ipa или app.apk", installUrlBtn:"🔗 По URL", ipaUrlBad:"Укажи корректную ссылку http(s)://... на .ipa или .apk", browseNote:"Нажми «Установить» на любом приложении — оно установится сразу здесь. + Импорт IPA / APK подписывает IPA из твоих Файлов или закидывает .apk прямо в Husk.",
+  ipaUrlPh:"https://.../app.ipa или app.apk", installUrlBtn:"🔗 По URL", ipaUrlBad:"Укажи корректную ссылку http(s)://... на .ipa или .apk", browseNote:"Нажми «Установить» на любом приложении — оно установится сразу здесь. + Импорт IPA / APK подписывает IPA из твоих Файлов или закидывает .apk прямо в APK.",
   active:"Активные", refreshAll:"Обновить все", noUpdates:"Обновлений нет",
   updOne:"Доступно 1 обновление", updMany:"Доступно обновлений: %s",
   viewIds:"App IDs", appIdLine:"Использовано %s из %s App IDs · осталось %s",
@@ -1678,7 +1678,7 @@ ru: {
   refresh:"Обновить", resign:"Переподписать", reinstallCache:"Переустановить из кэша",
   reinstallSource:"Переустановить из источника", infoBtn:"Инфо", jitBtn:"⚡ JIT",
   secToolsTitle:"Инструменты iPhone (Sideloader)",
-  toolDiagTitle:"🔋 Батарея и диагностика", toolDiagDesc:"Показывает реальное здоровье батареи, циклы зарядки, температуру и напряжение через LocalDevVPN.", toolDiagBtn:"Проверить", toolRebootBtn:"Ребут",
+  toolDiagTitle:"🔋 Батарея и диагностика", toolDiagDesc:"Показывает реальное здоровье батареи, циклы зарядки, температуру и напряжение через VPN.", toolDiagBtn:"Проверить", toolRebootBtn:"Ребут",
   toolLocTitle:"📍 Подмена GPS", toolLocDesc:"Временно задаёт любые координаты на iPhone (для карт, игр) до сброса.", toolLocSet:"Задать GPS", toolLocClr:"Сбросить",
   toolJitTitle:"⚡ Запуск с JIT", toolJitDesc:"Запускает установленное приложение с отладкой, чтобы работал JIT без ПК.", toolJitBtn:"Включить JIT",
   toolDevTitle:"🔓 Режим разработчика", toolDevDesc:"Открывает переключатель Режима разработчика в Настройках → Конфиденциальность.", toolDevBtn:"Показать",
@@ -1729,8 +1729,8 @@ ru: {
   askEvery:"Спрашивать перед каждой установкой", askEveryMeta:"Установки из Обзора сначала открывают этот лист",
   weakDylib:"Weak dylib", weakDylibMeta:"Слабое подключение dylib (не блокирует запуск)",
   dylibsLabel:"Твики (.dylib / .deb / .zip)", addDylib:"Добавить твик",
-  pushPairRow:"Отправить pairing / .p12 в приложения", pushPairRowMeta:"LiveContainer, SideBot (сертификат + пароль + pairing), SideStore, Feather, StikDebug, StikStore, Protokolle, SparseBox, Appwright — одним тапом",
-  exportCertRow:"Экспорт сертификата и pairing-файла", exportCertRowMeta:"В Файлы: .p12 для Appwright и ALTPairingFile для SideStore — если приложение недоступно через HouseArrest",
+  pushPairRow:"Отправить pairing / .p12 в приложения", pushPairRowMeta:"Сертификат, пароль и pairing — одним нажатием в нужные приложения",
+  exportCertRow:"Экспорт сертификата и pairing-файла", exportCertRowMeta:"В Файлы: .p12 и ALTPairingFile — если приложение недоступно через HouseArrest",
   moreRamSign:"Больше RAM", moreRamSignMeta:"Добавляет право increased-memory-limit (для игр и эмуляторов)",
   ramBadge:"Максимум RAM (3 права Apple)", ramBadgeMeta:"Increased Memory Limit + Extended Virtual Addressing + Increased Debugging Memory Limit — запрашиваются вместе при подписи.",
   presetsLabel:"Пресеты",
@@ -1764,14 +1764,14 @@ ru: {
   noCatalog:"Каталог ещё не загружен. Проверь вкладку «Источники» или 📦 Программы в чате.",
   installBtn:"Установить", sibootBtn:"🚀 SideBot", showMore:"Показать ещё",
   importing:"Импорт не удался", notIpa:"Это ни .ipa, ни .apk. Выбери файл в Файлах или пришли его в чат бота.",
-  apkInstallHusk:"Установить Husk", apkSaveFile:"Сохранить .apk", apkOpenHusk:"Открыть Husk", apkNoHuskTitle:"Husk не установлен",
+  apkInstallHusk:"Установить APK", apkSaveFile:"Сохранить .apk", apkOpenHusk:"Открыть APK", apkNoHuskTitle:"APK не установлен",
   emptyFile:"Файл пустой.", uploading:"Загружаю %s — %s", uploadFailed:"Загрузка не удалась (HTTP %s)",
   uploadBroke:"Загрузка оборвалась — проверь связь и попробуй ещё раз или пришли IPA в чат бота.",
   orSendChat:"— или пришли IPA в чат бота.",
   importDoneTitle:"Подписано", importDoneHint:"Варианты установки есть в чате бота — или установи сразу здесь:",
   installPhone:"Установить на телефон", installSiboot:"🚀 Установить через SideBot",
   backendDirect:"Direct (pymobiledevice3)", backendIdevice:"libimobiledevice (USB)",
-  backendRust:"⚡ install-helper (Rust)", backendSiboot:"🚀 siboot (LocalDevVPN)", backendSideloader:"🦀 Sideloader (наш Rust)",
+  backendRust:"⚡ install-helper (Rust)", backendSiboot:"🚀 siboot (VPN)", backendSideloader:"🦀 Sideloader (наш Rust)",
   confirmInstall:"Подтверждать установку", ucEnt:"Менять entitlements", ucPlist:"Менять Info.plist",
   ucAppid:"Менять Bundle ID", ucProfile:"Менять provisioning profile", ucIcon:"Менять иконку приложения",
   ucClear:"Удалять оригинал при удалении из библиотеки",
@@ -1779,7 +1779,7 @@ ru: {
   vVersion:"Проверка версии приложения", vSha:"Проверка SHA-256", vSize:"Проверка размера", vPerms:"Проверка разрешений",
   onViaPlist:"(включено через Info.plist)", extPrompt:"Спрашивать", extRemove:"Убрать все",
   extKeep:"Оставить все", extMain:"Из главного профиля",
-  cellRow:"📶 Мобильные данные: обновление и установка", cellRowMeta:"LocalDevVPN 10.7.0.1 + SideBot / rust через LTE / 5G",
+  cellRow:"📶 Мобильные данные: обновление и установка", cellRowMeta:"VPN 10.7.0.1 + SideBot / rust через LTE / 5G",
   cellNotifyBtn:"🔔 Тест уведомления",
   cellNoteOn:"Как настроить автоматизацию: Команды (Shortcuts) › Автоматизация › + › Уведомление (Приложение: Minis) › Текст содержит «Устанавливаю через мобильные данные» › Немедленный запуск › Действие: Запустить команду «TurnOffData».",
   cellNoteOff:"Обновление и установка блокируются только когда бот точно знает, что телефон на мобильных данных. Включи перед выходом из Wi-Fi.",
@@ -1795,7 +1795,7 @@ ru: {
   advRefresh:"Попытки обновления", advAppdata:"Бэкап данных приложений", advPairings:"Файлы спаривания",
   advAnisette:"Anisette-серверы", advProfiles:"Управление профилями", advCerts:"Управление сертификатами",
   homeScreen:"📲 Добавить на главный экран", homeScreenHint:"В Safari: Поделиться → На экран «Домой»",
-  resetConfirm:"Сбросить все настройки к стандартным SideStore?",
+  resetConfirm:"Сбросить все настройки к стандартным SideBot?",
   sourceAdded:"Источник добавлен", sourceAddFailed:"Не удалось добавить источник",
   badUrl:"Введи https-ссылку, заканчивающуюся на .json.",
   loading:"Работаю…", jobToggleOff:"Выключаю мобильные данные: ", jobToggleOn:"Включаю мобильные данные: ",
@@ -1827,7 +1827,7 @@ ru: {
   haUpBtn:"⬆ Назад",
   haUploadBtn:"➕ Загрузить",
   tcTitle:"P2P-туннель (Tailcat)",
-  tcDesc:"<b>Web UI (:8080)</b> — открыть SideBot в браузере ПК. <b>RSD (:49152)</b> — подключить <code>pymobiledevice3</code> с ПК (нужен LocalDevVPN ON).",
+  tcDesc:"<b>Web UI (:8080)</b> — открыть SideBot в браузере ПК. <b>RSD (:49152)</b> — подключить <code>pymobiledevice3</code> с ПК (нужен VPN ON).",
   tcStopLbl:"Стоп",
   tcCopyBtn:"Копировать команду для ПК",
   procsTitle:"Процессы и симуляция сети",
@@ -1838,8 +1838,8 @@ ru: {
   tlMapQPh:"Поиск города или адреса...",
   findUdidBtn:"Найти", udidNotFound:"UDID не найден", udidFindErr:"Ошибка поиска UDID",
   exportP12:"Экспорт .p12", exportProv:"Экспорт .mobileprovision",
-  lcCertPrompt:"Сохраните сертификат для работы LiveContainer и импортируйте его (Settings → Import Certificate).",
-  lcOpenBtn:"Открыть LiveContainer", profDelAsk:"Удалить?", profNewPwPh:"Новый пароль (необязательно)",
+  lcCertPrompt:"Сохраните сертификат для работы SideBot и импортируйте его (Settings → Import Certificate).",
+  lcOpenBtn:"Открыть SideBot", profDelAsk:"Удалить?", profNewPwPh:"Новый пароль (необязательно)",
   profSaveBtn:"Сохранить изменения", profUpdated:"✅ Профиль обновлён",
   everyDayChip:"Ежедневно",
   deactivateBtn:"Выключить", reactivateBtn:"Включить",
@@ -1849,13 +1849,13 @@ ru: {
 },
 de: {
   news:"News", sources:"Quellen", browse:"Stöbern",appstoreOpen:"App Store UI öffnen", myApps:"Meine Apps", settings:"Einstellungen",
-  addSource:"+ Quelle hinzufügen", addSourcePlain:"Quelle hinzufügen", addSourceSub:"Füge einen repo.json-Link ein (AltStore-/SideStore-Format). Der Bot prüft die Datei vor dem Hinzufügen.",
+  addSource:"+ Quelle hinzufügen", addSourcePlain:"Quelle hinzufügen", addSourceSub:"Füge einen repo.json-Link ein (SideBot-Format). Der Bot prüft die Datei vor dem Hinzufügen.",
   sourceUrl:"Repository-URL", sourceName:"Name (optional)",
   sourcesNote:"Tippe eine Quelle an, um sie ein- oder auszuschalten. Die letzte aktive Quelle lässt sich nicht abschalten. ✕ entfernt sie. Änderungen gelten sofort — die App muss nicht verlassen werden.",
   removeSource:"Quelle entfernen", removeSourceBody:"Quelle „%s“ aus der Liste entfernen? Bereits installierte Apps bleiben auf dem Telefon.",
   enabledSources:"Aktive Quellen", searchPh:"App-Name, Entwickler oder Bundle-ID…", search:"Suchen",
   importIpa:"+ IPA importieren",
-  ipaUrlPh:"https://.../app.ipa oder app.apk", installUrlBtn:"🔗 Per URL", ipaUrlBad:"Gib eine gültige http(s)://-URL zu einer .ipa oder .apk ein", browseNote:"Tippe bei einer App auf Installieren — sie wird direkt hier installiert. + IPA / APK importieren signiert eine IPA aus deinen Dateien oder legt eine .apk direkt in Husk ab.",
+  ipaUrlPh:"https://.../app.ipa oder app.apk", installUrlBtn:"🔗 Per URL", ipaUrlBad:"Gib eine gültige http(s)://-URL zu einer .ipa oder .apk ein", browseNote:"Tippe bei einer App auf Installieren — sie wird direkt hier installiert. + IPA / APK importieren signiert eine IPA aus deinen Dateien oder legt eine .apk direkt in APK ab.",
   active:"Aktiv", refreshAll:"Alle erneuern", noUpdates:"Keine Updates verfügbar",
   updOne:"1 Update verfügbar", updMany:"%s Updates verfügbar",
   viewIds:"App-IDs", appIdLine:"%s von %s App-IDs benutzt · %s übrig",
@@ -1871,7 +1871,7 @@ de: {
   refresh:"Erneuern", resign:"Neu signieren", reinstallCache:"Aus Cache neu installieren",
   reinstallSource:"Aus Quelle neu installieren", infoBtn:"Info", jitBtn:"⚡ JIT",
   secToolsTitle:"iPhone-Tools (Sideloader)",
-  toolDiagTitle:"🔋 Akku & Diagnose", toolDiagDesc:"Zeigt Akkuzustand, Ladezyklen, Temperatur und Spannung über LocalDevVPN.", toolDiagBtn:"Prüfen", toolRebootBtn:"Neustart",
+  toolDiagTitle:"🔋 Akku & Diagnose", toolDiagDesc:"Zeigt Akkuzustand, Ladezyklen, Temperatur und Spannung über VPN.", toolDiagBtn:"Prüfen", toolRebootBtn:"Neustart",
   toolLocTitle:"📍 GPS-Simulation", toolLocDesc:"Setzt temporär beliebige GPS-Koordinaten auf dem iPhone bis zum Zurücksetzen.", toolLocSet:"Setzen", toolLocClr:"Zurücksetzen",
   toolJitTitle:"⚡ JIT aktivieren", toolJitDesc:"Startet eine App mit Debugger-Attach, damit JIT ohne PC funktioniert.", toolJitBtn:"JIT starten",
   toolDevTitle:"🔓 Entwicklermodus", toolDevDesc:"Blendet den Entwicklermodus in Einstellungen → Datenschutz ein.", toolDevBtn:"Anzeigen",
@@ -1922,8 +1922,8 @@ de: {
   askEvery:"Vor jeder Installation fragen", askEveryMeta:"Installationen aus Stöbern öffnen zuerst dieses Blatt",
   weakDylib:"Weak-Dylib", weakDylibMeta:"Injizierte Dylibs schwach verknüpfen",
   dylibsLabel:"Tweaks (.dylib / .deb / .zip)", addDylib:"Tweak hinzufügen",
-  pushPairRow:"Pairing / .p12 in Apps schreiben", pushPairRowMeta:"LiveContainer, SideBot (Zertifikat + Passwort + Pairing), SideStore, Feather, StikDebug, StikStore, Protokolle, SparseBox, Appwright — mit einem Tipp",
-  exportCertRow:"Zertifikat und Pairing-Datei exportieren", exportCertRowMeta:"In die Dateien: .p12 für Appwright und ALTPairingFile für SideStore — wenn die App über HouseArrest nicht erreichbar ist",
+  pushPairRow:"Pairing / .p12 in Apps schreiben", pushPairRowMeta:"Zertifikat, Passwort und Pairing — mit einem Tipp in die gewünschten Apps",
+  exportCertRow:"Zertifikat und Pairing-Datei exportieren", exportCertRowMeta:"In die Dateien: .p12 und ALTPairingFile — wenn die App über HouseArrest nicht erreichbar ist",
   moreRamSign:"Mehr RAM", moreRamSignMeta:"Fügt die Berechtigung increased-memory-limit hinzu (Spiele und Emulatoren)",
   ramBadge:"Maximaler RAM (3 Apple-Rechte)", ramBadgeMeta:"Increased Memory Limit + Extended Virtual Addressing + Increased Debugging Memory Limit — beim Signieren zusammen angefragt.",
   presetsLabel:"Presets",
@@ -1957,14 +1957,14 @@ de: {
   noCatalog:"Der Katalog ist noch nicht geladen. Prüfe den Tab Quellen oder 📦 Programme im Bot-Chat.",
   installBtn:"Installieren", sibootBtn:"🚀 SideBot", showMore:"Mehr anzeigen",
   importing:"Import fehlgeschlagen", notIpa:"Das ist weder eine .ipa noch eine .apk. Wähle eine Datei in Dateien oder schick sie in den Bot-Chat.",
-  apkInstallHusk:"Husk installieren", apkSaveFile:".apk behalten", apkOpenHusk:"Husk öffnen", apkNoHuskTitle:"Husk ist nicht installiert",
+  apkInstallHusk:"APK installieren", apkSaveFile:".apk behalten", apkOpenHusk:"APK öffnen", apkNoHuskTitle:"APK ist nicht installiert",
   emptyFile:"Die Datei ist leer.", uploading:"Lade %s hoch — %s", uploadFailed:"Upload fehlgeschlagen (HTTP %s)",
   uploadBroke:"Der Upload brach ab — prüfe die Verbindung und versuch es erneut, oder schick die IPA in den Bot-Chat.",
   orSendChat:"— oder schick die IPA in den Bot-Chat.",
   importDoneTitle:"Signiert", importDoneHint:"Die Installationsoptionen stehen im Bot-Chat — oder installiere direkt hier:",
   installPhone:"Auf dem Telefon installieren", installSiboot:"🚀 Über SideBot installieren",
   backendDirect:"Direct (pymobiledevice3)", backendIdevice:"libimobiledevice (USB)",
-  backendRust:"idevice (Rust)", backendSiboot:"🚀 SideBot (LocalDevVPN)",
+  backendRust:"idevice (Rust)", backendSiboot:"🚀 SideBot (VPN)",
   confirmInstall:"Installation bestätigen", ucEnt:"Entitlements anpassen", ucPlist:"Info.plist anpassen",
   ucAppid:"Bundle-ID anpassen", ucProfile:"Provisioning-Profile anpassen", ucIcon:"App-Symbol anpassen",
   ucClear:"Original beim Entfernen aus der Bibliothek löschen",
@@ -1972,7 +1972,7 @@ de: {
   vVersion:"App-Versionsprüfung", vSha:"SHA-256-Prüfung", vSize:"Dateigrößenprüfung", vPerms:"Berechtigungsprüfung",
   onViaPlist:"(an via Info.plist)", extPrompt:"Nachfragen", extRemove:"Alle entfernen",
   extKeep:"Alle behalten", extMain:"Hauptprofil nutzen",
-  cellRow:"📶 Mobilfunk: Erneuern & Installieren", cellRowMeta:"LocalDevVPN 10.7.0.1 + SideBot / rust über LTE / 5G",
+  cellRow:"📶 Mobilfunk: Erneuern & Installieren", cellRowMeta:"VPN 10.7.0.1 + SideBot / rust über LTE / 5G",
   cellNotifyBtn:"🔔 Test-Mitteilung",
   cellNoteOn:"So richtest du die Automation ein: Kurzbefehle › Automation › + › Mitteilung (App: Minis) › Text enthält „Installiere über mobile Daten“ › Sofort ausführen › Aktion: Kurzbefehl „TurnOffData“ ausführen.",
   cellNoteOff:"Erneuern und Installieren wird nur abgelehnt, wenn der Bot sicher weiß, dass das Telefon im Mobilfunk ist. Vor dem Verlassen des WLANs einschalten.",
@@ -1988,7 +1988,7 @@ de: {
   advRefresh:"Erneuerungsversuche", advAppdata:"App-Daten-Backup", advPairings:"Pairing-Dateien",
   advAnisette:"Anisette-Server", advProfiles:"Profilverwaltung", advCerts:"Zertifikatsverwaltung",
   homeScreen:"📲 Zum Home-Bildschirm", homeScreenHint:"In Safari: Teilen → Zum Home-Bildschirm",
-  resetConfirm:"Alle Einstellungen auf SideStore-Standard zurücksetzen?",
+  resetConfirm:"Alle Einstellungen auf SideBot-Standard zurücksetzen?",
   sourceAdded:"Quelle hinzugefügt", sourceAddFailed:"Quelle konnte nicht hinzugefügt werden",
   badUrl:"Gib einen https-Link ein, der auf .json endet.",
   loading:"Arbeite…", jobToggleOff:"Mobilfunk wird ausgeschaltet: ", jobToggleOn:"Mobilfunk wird eingeschaltet: ",
@@ -2020,7 +2020,7 @@ de: {
   haUpBtn:"⬆ Zurück",
   haUploadBtn:"➕ Hochladen",
   tcTitle:"P2P-Tunnel (Tailcat)",
-  tcDesc:"<b>Web UI (:8080)</b> — SideBot am PC-Browser öffnen. <b>RSD (:49152)</b> — <code>pymobiledevice3</code> vom PC verbinden (LocalDevVPN ON nötig).",
+  tcDesc:"<b>Web UI (:8080)</b> — SideBot am PC-Browser öffnen. <b>RSD (:49152)</b> — <code>pymobiledevice3</code> vom PC verbinden (VPN ON nötig).",
   tcStopLbl:"Stopp",
   tcCopyBtn:"Befehl für PC kopieren",
   procsTitle:"Prozesse & Netzsimulation",
@@ -2031,8 +2031,8 @@ de: {
   tlMapQPh:"Stadt oder Adresse suchen...",
   findUdidBtn:"Suchen", udidNotFound:"UDID nicht gefunden", udidFindErr:"UDID-Suche fehlgeschlagen",
   exportP12:".p12 exportieren", exportProv:".mobileprovision exportieren",
-  lcCertPrompt:"Speichere das Zertifikat für LiveContainer und importiere es (Settings → Import Certificate).",
-  lcOpenBtn:"LiveContainer öffnen", profDelAsk:"Löschen?", profNewPwPh:"Neues Passwort (optional)",
+  lcCertPrompt:"Speichere das Zertifikat für SideBot und importiere es (Settings → Import Certificate).",
+  lcOpenBtn:"SideBot öffnen", profDelAsk:"Löschen?", profNewPwPh:"Neues Passwort (optional)",
   profSaveBtn:"Änderungen speichern", profUpdated:"✅ Profil aktualisiert",
   everyDayChip:"Täglich",
   deactivateBtn:"Deaktivieren", reactivateBtn:"Aktivieren",
@@ -2048,15 +2048,15 @@ de: {
   var X = {
     uk: {
       loopTitle:"Loopback VPN", loopDesc:"Через що SideBot бачить 10.7.0.1:49152. Усі три режими дають той самий loopback, різниця лише в застосунку.",
-      loopLocal:"LocalDevVPN", loopClash:"Clash Mi", loopWg:"WireGuard (Loopback)",
+      loopLocal:"VPN", loopClash:"Clash Mi", loopWg:"WireGuard (Loopback)",
       loopExportYaml:"Завантажити localdev.yaml", loopExportConf:"Завантажити Loopback.conf",
       loopHintClash:"У Clash Mi: Profiles → + → Import → вибери localdev.yaml → Active. Потім повернись сюди й натисни «Перевірити».",
-      loopHintWg:"У застосунку WireGuard: + → Create from file or archive → Loopback.conf → Active. Потрібен відповідач на 127.0.0.1:51820 (iLoader X або SideStore em_proxy); SideBot його не запускає.",
-      loopHintLocal:"Увімкни LocalDevVPN (або StosVPN) на iPhone — SideBot звертається до 10.7.0.1 усередині телефона.",
+      loopHintWg:"У застосунку WireGuard: + → Create from file or archive → Loopback.conf → Active. Потрібен відповідач на 127.0.0.1:51820 ; SideBot його не запускає.",
+      loopHintLocal:"Увімкни VPN (або StosVPN) на iPhone — SideBot звертається до 10.7.0.1 усередині телефона.",
       loopCheck:"Перевірити", loopChecking:"Перевіряю…", loopNotAnswered:"Немає відповіді на 10.7.0.1:49152 — увімкни вибраний VPN.",
       aneLiveTitle:"Anisette (жива перевірка)", aneLiveDesc:"Реальний запит до кожного сервера, латентність і автовибір робочого перед входом у Apple.",
       aneCheck:"Перевірити всі", aneAuto:"Автовибір робочого", aneAlive:"живий", aneDead:"не відповідає", aneCurrent:"Поточний",
-      cert63Title:"Спільний сертифікат", cert63Desc:"Експорт поточного .p12 (і .mobileprovision) для другого iPhone чи SideStore.",
+      cert63Title:"Спільний сертифікат", cert63Desc:"Експорт поточного .p12 (і .mobileprovision) для другого iPhone чи SideBot.",
       cert63Export:"Експорт .p12", cert63Prov:"Експорт профілю", cert63Import:"Імпорт .p12 + профіль",
       cert63Reuse:"Наявний .p12", cert63ReuseHint:"Не випускати новий сертифікат, поки старий живий — інакше Apple відкличе його на іншому пристрої.",
       cert63Reissue:"Новий", cert63ModeSaved:"Режим сертифіката збережено",
@@ -2070,21 +2070,21 @@ de: {
       sbsPickApp:"Додаток для встановлення", sbsStarted:"Підписую…", sbsNeedPairing:"Додай .plist пари друга.",
       jitTitle:"JIT-скрипти", jitDesc:"Вбудовані та власні кроки для Bundle ID: jit / wait / open.", jitNew:"+ Новий скрипт",
       jitName:"Назва", jitBundle:"Bundle ID (або порожньо)", jitSteps:"Кроки, по одному в рядку", jitRun:"Запустити",
-      jitDelete:"Видалити", jitGuest:"Гість LiveContainer (bundle)", lcRun:"У LiveContainer з JIT",
+      jitDelete:"Видалити", jitGuest:"Гість SideBot (bundle)", lcRun:"У SideBot з JIT",
       gameReqKb:"Потрібна миша та клавіатура", gameReqPad:"Клавіатура або геймпад",
       gameReqDesktop:"ПК-версія · клавіатура або геймпад", openBtn:"Відкрити"
     },
     ru: {
       loopTitle:"Loopback VPN", loopDesc:"Через что SideBot видит 10.7.0.1:49152. Все три режима дают тот же loopback, разница только в приложении.",
-      loopLocal:"LocalDevVPN", loopClash:"Clash Mi", loopWg:"WireGuard (Loopback)",
+      loopLocal:"VPN", loopClash:"Clash Mi", loopWg:"WireGuard (Loopback)",
       loopExportYaml:"Скачать localdev.yaml", loopExportConf:"Скачать Loopback.conf",
       loopHintClash:"В Clash Mi: Profiles → + → Import → выбери localdev.yaml → Active. Потом вернись сюда и нажми «Проверить».",
-      loopHintWg:"В приложении WireGuard: + → Create from file or archive → Loopback.conf → Active. Нужен ответчик на 127.0.0.1:51820 (iLoader X или SideStore em_proxy); SideBot его не запускает.",
-      loopHintLocal:"Включи LocalDevVPN (или StosVPN) на iPhone — SideBot обращается к 10.7.0.1 внутри телефона.",
+      loopHintWg:"В приложении WireGuard: + → Create from file or archive → Loopback.conf → Active. Нужен ответчик на 127.0.0.1:51820 ; SideBot его не запускает.",
+      loopHintLocal:"Включи VPN (или StosVPN) на iPhone — SideBot обращается к 10.7.0.1 внутри телефона.",
       loopCheck:"Проверить", loopChecking:"Проверяю…", loopNotAnswered:"Нет ответа на 10.7.0.1:49152 — включи выбранный VPN.",
       aneLiveTitle:"Anisette (живая проверка)", aneLiveDesc:"Реальный запрос к каждому серверу, латентность и автовыбор рабочего перед входом в Apple.",
       aneCheck:"Проверить все", aneAuto:"Автовыбор рабочего", aneAlive:"живой", aneDead:"не отвечает", aneCurrent:"Текущий",
-      cert63Title:"Общий сертификат", cert63Desc:"Экспорт текущего .p12 (и .mobileprovision) для второго iPhone или SideStore.",
+      cert63Title:"Общий сертификат", cert63Desc:"Экспорт текущего .p12 (и .mobileprovision) для второго iPhone или SideBot.",
       cert63Export:"Экспорт .p12", cert63Prov:"Экспорт профиля", cert63Import:"Импорт .p12 + профиль",
       cert63Reuse:"Существующий .p12", cert63ReuseHint:"Не выпускать новый сертификат, пока старый жив, — иначе Apple отзовёт его на другом устройстве.",
       cert63Reissue:"Новый", cert63ModeSaved:"Режим сертификата сохранён",
@@ -2098,21 +2098,21 @@ de: {
       sbsPickApp:"Приложение для установки", sbsStarted:"Подписываю…", sbsNeedPairing:"Добавь .plist пары друга.",
       jitTitle:"JIT-скрипты", jitDesc:"Встроенные и свои шаги для Bundle ID: jit / wait / open.", jitNew:"+ Новый скрипт",
       jitName:"Название", jitBundle:"Bundle ID (или пусто)", jitSteps:"Шаги, по одному в строке", jitRun:"Запустить",
-      jitDelete:"Удалить", jitGuest:"Гость LiveContainer (bundle)", lcRun:"В LiveContainer с JIT",
+      jitDelete:"Удалить", jitGuest:"Гость SideBot (bundle)", lcRun:"В SideBot с JIT",
       gameReqKb:"Требуются мышь и клавиатура", gameReqPad:"Клавиатура или геймпад",
       gameReqDesktop:"ПК-версия · клавиатура или геймпад", openBtn:"Открыть"
     },
     en: {
       loopTitle:"Loopback VPN", loopDesc:"What carries 10.7.0.1:49152 to SideBot. All three give the same loopback; only the app differs.",
-      loopLocal:"LocalDevVPN", loopClash:"Clash Mi", loopWg:"WireGuard (Loopback)",
+      loopLocal:"VPN", loopClash:"Clash Mi", loopWg:"WireGuard (Loopback)",
       loopExportYaml:"Download localdev.yaml", loopExportConf:"Download Loopback.conf",
       loopHintClash:"In Clash Mi: Profiles → + → Import → pick localdev.yaml → Active. Then come back and tap Check.",
-      loopHintWg:"In the WireGuard app: + → Create from file or archive → Loopback.conf → Active. It needs a responder on 127.0.0.1:51820 (iLoader X or SideStore em_proxy); SideBot does not start one.",
-      loopHintLocal:"Turn LocalDevVPN (or StosVPN) on on the iPhone — SideBot dials 10.7.0.1 inside the phone.",
+      loopHintWg:"In the WireGuard app: + → Create from file or archive → Loopback.conf → Active. It needs a responder on 127.0.0.1:51820; SideBot does not start one.",
+      loopHintLocal:"Turn VPN (or StosVPN) on on the iPhone — SideBot dials 10.7.0.1 inside the phone.",
       loopCheck:"Check", loopChecking:"Checking…", loopNotAnswered:"Nothing answers 10.7.0.1:49152 — turn the selected VPN on.",
       aneLiveTitle:"Anisette (live check)", aneLiveDesc:"A real request to every server, its latency, and auto-pick of a working one before Apple sign-in.",
       aneCheck:"Check all", aneAuto:"Auto-pick a working one", aneAlive:"alive", aneDead:"no answer", aneCurrent:"Current",
-      cert63Title:"Shared certificate", cert63Desc:"Export the current .p12 (and .mobileprovision) for a second iPhone or SideStore.",
+      cert63Title:"Shared certificate", cert63Desc:"Export the current .p12 (and .mobileprovision) for a second iPhone or SideBot.",
       cert63Export:"Export .p12", cert63Prov:"Export profile", cert63Import:"Import .p12 + profile",
       cert63Reuse:"Existing .p12", cert63ReuseHint:"Don't issue a new certificate while the old one is alive — Apple would revoke it on the other device.",
       cert63Reissue:"New one", cert63ModeSaved:"Certificate mode saved",
@@ -2126,21 +2126,21 @@ de: {
       sbsPickApp:"App to install", sbsStarted:"Signing…", sbsNeedPairing:"Add the friend's pairing .plist.",
       jitTitle:"JIT scripts", jitDesc:"Built-in and custom steps per Bundle ID: jit / wait / open.", jitNew:"+ New script",
       jitName:"Name", jitBundle:"Bundle ID (or empty)", jitSteps:"Steps, one per line", jitRun:"Run",
-      jitDelete:"Delete", jitGuest:"LiveContainer guest (bundle)", lcRun:"Run in LiveContainer with JIT",
+      jitDelete:"Delete", jitGuest:"SideBot guest (bundle)", lcRun:"Run in SideBot with JIT",
       gameReqKb:"Mouse & keyboard required", gameReqPad:"Keyboard or gamepad",
       gameReqDesktop:"Desktop build · keyboard or gamepad", openBtn:"Open"
     },
     de: {
       loopTitle:"Loopback-VPN", loopDesc:"Was 10.7.0.1:49152 zu SideBot bringt. Alle drei liefern dasselbe Loopback; nur die App ist anders.",
-      loopLocal:"LocalDevVPN", loopClash:"Clash Mi", loopWg:"WireGuard (Loopback)",
+      loopLocal:"VPN", loopClash:"Clash Mi", loopWg:"WireGuard (Loopback)",
       loopExportYaml:"localdev.yaml laden", loopExportConf:"Loopback.conf laden",
       loopHintClash:"In Clash Mi: Profiles → + → Import → localdev.yaml wählen → Active. Dann hierher zurück und Prüfen tippen.",
-      loopHintWg:"In der WireGuard-App: + → Create from file or archive → Loopback.conf → Active. Nötig ist ein Antwortender auf 127.0.0.1:51820 (iLoader X oder SideStore em_proxy); SideBot startet keinen.",
-      loopHintLocal:"LocalDevVPN (oder StosVPN) am iPhone einschalten — SideBot erreicht 10.7.0.1 im Telefon.",
+      loopHintWg:"In der WireGuard-App: + → Create from file or archive → Loopback.conf → Active. Nötig ist ein Antwortender auf 127.0.0.1:51820; SideBot startet keinen.",
+      loopHintLocal:"VPN (oder StosVPN) am iPhone einschalten — SideBot erreicht 10.7.0.1 im Telefon.",
       loopCheck:"Prüfen", loopChecking:"Prüfe…", loopNotAnswered:"10.7.0.1:49152 antwortet nicht — das gewählte VPN einschalten.",
       aneLiveTitle:"Anisette (Live-Prüfung)", aneLiveDesc:"Eine echte Anfrage an jeden Server, Latenz und automatische Auswahl vor dem Apple-Login.",
       aneCheck:"Alle prüfen", aneAuto:"Funktionierenden automatisch wählen", aneAlive:"erreichbar", aneDead:"keine Antwort", aneCurrent:"Aktuell",
-      cert63Title:"Gemeinsames Zertifikat", cert63Desc:"Aktuelle .p12 (und .mobileprovision) für ein zweites iPhone oder SideStore exportieren.",
+      cert63Title:"Gemeinsames Zertifikat", cert63Desc:"Aktuelle .p12 (und .mobileprovision) für ein zweites iPhone oder SideBot exportieren.",
       cert63Export:".p12 exportieren", cert63Prov:"Profil exportieren", cert63Import:".p12 + Profil importieren",
       cert63Reuse:"Vorhandene .p12", cert63ReuseHint:"Kein neues Zertifikat ausstellen, solange das alte lebt — Apple würde es auf dem anderen Gerät widerrufen.",
       cert63Reissue:"Neue", cert63ModeSaved:"Zertifikatsmodus gespeichert",
@@ -2154,7 +2154,7 @@ de: {
       sbsPickApp:"App zum Installieren", sbsStarted:"Signiere…", sbsNeedPairing:"Pairing-.plist des Freundes hinzufügen.",
       jitTitle:"JIT-Skripte", jitDesc:"Eingebaute und eigene Schritte je Bundle-ID: jit / wait / open.", jitNew:"+ Neues Skript",
       jitName:"Name", jitBundle:"Bundle-ID (oder leer)", jitSteps:"Schritte, einer pro Zeile", jitRun:"Ausführen",
-      jitDelete:"Löschen", jitGuest:"LiveContainer-Gast (Bundle)", lcRun:"In LiveContainer mit JIT",
+      jitDelete:"Löschen", jitGuest:"SideBot-Gast (Bundle)", lcRun:"In SideBot mit JIT",
       gameReqKb:"Maus & Tastatur erforderlich", gameReqPad:"Tastatur oder Gamepad",
       gameReqDesktop:"Desktop-Version · Tastatur oder Gamepad", openBtn:"Öffnen"
     }
@@ -2296,9 +2296,9 @@ function handleApiResult(cmd, r){
   }
   if(r.state){ applyState(r.state); }
   /* Enable JIT (2026-11-14): the bot answers with the bundle ID to
-     hand to StikDebug. The raw scheme is dead inside Telegram's
+     hand to JIT. The raw scheme is dead inside Telegram's
      WebView, so the page opens the bot's own https /jit page,
-     which hands it to StikDebug in Safari — SideStore's flow. */
+     which hands it to JIT in Safari — SideBot's flow. */
   if(r.open_jit){ openJit(r.open_jit); toast(r.text || T('working')); return; }
   if(r.open_url){
     toast(r.text || T('working'));
@@ -2833,7 +2833,7 @@ el('jobCode').addEventListener('keydown', function(e){ if(e.key === 'Enter') sub
 /* ---------- Cellular Refresh toggle handshake (2026-11-12,
    win-cellside, win-cellopen): the bot asks SideBot to open a
    data-toggle shortcut (job status carries toggle "off"/"on" +
-   toggle_name), exactly like the SideStore app opens
+   toggle_name), exactly like the SideBot app opens
    TurnOffData / TurnOnData itself. The page acks first (so the
    bot proceeds even if opening switches away from Telegram),
    then auto-attempts the bot's /cell-off or /cell-on redirect
@@ -2889,7 +2889,7 @@ el('jobToggleLink').addEventListener('click', function(){
   toggleHideTimer = setTimeout(hideJob, 1500);
 });
 /* ---------- Enable JIT (2026-11-14, minis-sidestore1) ----------
-   SideStore's Enable JIT hands the bundle ID to StikDebug, which
+   SideBot's Enable JIT hands the bundle ID to JIT, which
    launches the app under a debugger. The raw stikdebug:// scheme is
    dead inside Telegram's WebView, so the bot serves an https page
    (/jit?b=…&t=…) that opens the app in Safari and hands over from
@@ -3379,9 +3379,9 @@ function setAppsCard(title, pct, logs, doneState, openUrl){
 }
 
 function showApkBox(r){
-  /* #69: the .apk card's own actions. When Husk is missing it offers the
+  /* #69: the .apk card's own actions. When APK is missing it offers the
      catalogue install and the file itself; when the push worked, it opens
-     Husk, where Import APK → Select File shows the file. */
+     APK, where Import APK → Select File shows the file. */
   var box = el('apkBox');
   if(!box) return;
   r = r || {};
@@ -3391,7 +3391,7 @@ function showApkBox(r){
   box.classList.remove('hidden');
   if(el('apkMsg')){
     /* The success text already sits in the card's title; only the missing
-       Husk state needs its own explanation above the buttons. */
+       APK state needs its own explanation above the buttons. */
     el('apkMsg').textContent = missing ? (r.text || '') : '';
     el('apkMsg').style.display = missing ? '' : 'none';
   }
@@ -3419,7 +3419,7 @@ if(el('apkInstallBtn')) el('apkInstallBtn').addEventListener('click', function()
   toast(T('working'));
   apiCmd({action:'install_program', bundle: bundle, dest: S.installDest || 'phone'}, 30000).then(function(r){
     btn.disabled = false;
-    if(r && r.job){ startJobPoll(r.job, 'Husk', 'install_program'); return; }
+    if(r && r.job){ startJobPoll(r.job, 'APK', 'install_program'); return; }
     if(r && r.open_url){ window.location.href = r.open_url; return; }
     toast((r && r.text) || T('failed'), true);
   }).catch(function(e){
@@ -3459,7 +3459,7 @@ function startJobPoll(jid, label, kind){
     showJob(label);
   }
   var tries = 0;
-  /* #69: writing a gigabyte .apk into Husk takes longer than a signing job,
+  /* #69: writing a gigabyte .apk into APK takes longer than a signing job,
      so the APK job is allowed to run for 30 minutes instead of 7.5. */
   var maxTries = (kind === 'apk') ? 1800 : 450;
   if(jobTimer) clearInterval(jobTimer);
@@ -3545,7 +3545,7 @@ function startJobPoll(jid, label, kind){
         if(_lcMatch && !r.open_url && el('aiLcCertBox')){
           if(!useAppsCard && el('appsInstallCard')){
             showTab('apps');
-            setAppsCard(r.text || 'LiveContainer', 100, r.logs || [], true, '');
+            setAppsCard(r.text || 'SideBot', 100, r.logs || [], true, '');
           }
           el('aiLcCertBox').classList.remove('hidden');
           var _lcBtn = el('aiLcP12Btn');
@@ -3699,7 +3699,7 @@ function findInstApp(bundle){
   });
   return hit;
 }
-/* #60: row metrics from SideStore/SideStore AppBannerView.xib — 88px row,
+/* #60: row metrics from SideBot/SideBot AppBannerView.xib — 88px row,
    60×60 icon (14 radius), 16px/600 title, 13px subtitle, 77×31 button. */
 function appRow(h){
   if(h && h.bundle) window._appCatalogMap[h.bundle] = h;
@@ -3801,11 +3801,11 @@ function openAppDetail(h){
 }
 var INSTALL_DESTS = [
   ['phone', 'SideBot', '/sidebot-icon.png'],
-  ['lc1', 'LiveContainer 1', '/livecontainer-icon.png'],
-  ['lc2', 'LiveContainer 2', '/livecontainer-icon.png'],
-  ['lc3', 'LiveContainer 3', '/livecontainer-icon.png'],
-  ['sidestore', 'SideStore', '/sidestore-icon.png'],
-  ['altstore', 'AltStore', '/altstore-icon.png'],
+  ['lc1', 'SideBot 1', '/livecontainer-icon.png'],
+  ['lc2', 'SideBot 2', '/livecontainer-icon.png'],
+  ['lc3', 'SideBot 3', '/livecontainer-icon.png'],
+  ['sidestore', 'SideBot', '/sidestore-icon.png'],
+  ['altstore', 'SideBot', '/altstore-icon.png'],
   ['flekdeck', 'FlekDeck', '/flekdeck-icon.png'],
   ['ota', 'OTA', 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22%237dd3fc%22%20stroke-width=%222%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M12%203v11%22/%3E%3Cpath%20d=%22M7.5%209.5L12%2014l4.5-4.5%22/%3E%3Cpath%20d=%22M4%2019h16%22/%3E%3C/svg%3E']
 ];
@@ -4812,6 +4812,24 @@ if(el('repoFilterBtn')){
     }catch(e){}
   }
   window.setGamesView = setGamesView;
+
+  /* A game tile opens the app's own game browser (full screen, Game Mode) instead of a blank target=_blank
+     navigation inside the WKWebView. The bridge answers {action:'game'}. */
+  document.addEventListener('click', function(ev){
+    var a = ev.target;
+    while(a && a !== document.body && !(a.tagName === 'A' && a.getAttribute('href'))){ a = a.parentElement; }
+    if(!a || a.tagName !== 'A') return;
+    var href = a.getAttribute('href') || '';
+    if(!/^https?:/i.test(href)) return;
+    var inGames = a.classList.contains('gx-play') || (a.closest && (a.closest('.gx-card') || a.closest('.gx-feat') || a.closest('#wgGrid')));
+    if(!inGames) return;
+    try {
+      if(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.sidebot){
+        window.webkit.messageHandlers.sidebot.postMessage({action:'game', url:href});
+        ev.preventDefault();
+      }
+    } catch(e){}
+  }, true);
   function _wgBucket(cat){
     if(cat === 'shooter') return 'action';
     if(cat === 'custom') return 'custom';
@@ -5454,7 +5472,7 @@ el('ipaFile').addEventListener('change', function(){
   var f = el('ipaFile').files && el('ipaFile').files[0];
   el('ipaFile').value = '';
   if(!f) return;
-  /* #69: an .apk is not signed — it goes straight into Husk, so no sign
+  /* #69: an .apk is not signed — it goes straight into APK, so no sign
      sheet and no install destination are involved. */
   var isApk = /\.apk$/i.test(f.name);
   if(!isApk && !/\.ipa$/i.test(f.name)){
@@ -5984,19 +6002,19 @@ function renderSettings(){
   });
   /* Cellular Refresh & Install (2026-11-14, minis-sidestore1):
      a real, persisted switch. On this phone the install/refresh
-     link is LocalDevVPN 10.7.0.1 inside the phone and the tunnel
+     link is VPN 10.7.0.1 inside the phone and the tunnel
      is plain outbound HTTPS, so LTE/5G works exactly like Wi-Fi —
      there is no Wi-Fi-only rule to hide behind. OFF only blocks a
      job the bot can positively identify as running on mobile data. */
   el('cellCard').innerHTML = '<div class="row" style="flex-direction:column;align-items:stretch;gap:8px;cursor:default"><span>'+esc(T('themeLbl'))+'</span>'
     + '<div style="display:flex;gap:6px">'
     + '<button class="btn '+(getTheme()==='sidebot'?'':'ghost')+' sb-thm" data-t="sidebot" style="flex:1;padding:9px 6px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px"><img src="/sidebot-icon.png?v=1" class="sb-thm-ic" alt="">SideBot</button>'
-    + '<button class="btn '+(getTheme()==='altstore'?'':'ghost')+' sb-thm" data-t="altstore" style="flex:1;padding:9px 6px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px"><img src="/altstore-icon.png?v=1" class="sb-thm-ic" alt="">AltStore</button>'
-    + '<button class="btn '+(getTheme()==='sidestore'?'':'ghost')+' sb-thm" data-t="sidestore" style="flex:1;padding:9px 6px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px"><img src="/sidestore-icon.png?v=1" class="sb-thm-ic" alt="">SideStore</button>'
+    + '<button class="btn '+(getTheme()==='altstore'?'':'ghost')+' sb-thm" data-t="altstore" style="flex:1;padding:9px 6px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px"><img src="/altstore-icon.png?v=1" class="sb-thm-ic" alt="">SideBot</button>'
+    + '<button class="btn '+(getTheme()==='sidestore'?'':'ghost')+' sb-thm" data-t="sidestore" style="flex:1;padding:9px 6px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px"><img src="/sidestore-icon.png?v=1" class="sb-thm-ic" alt="">SideBot</button>'
     + '</div></div>'
     + '<button class="row" id="cellRow"><span style="display:inline-flex;align-items:center;gap:10px"><svg class="sb-svg" viewBox="0 0 24 24"><path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 20V4"/></svg><span>'+esc(String(T('cellRow')||'').replace(/^[^\wА-Яа-яІіЇїЄєҐґ]+/u,''))+'<br><span class="meta">'+esc(T('cellRowMeta'))+'</span></span></span><span class="pill '+(S.cell?'on':'')+'">'+(S.cell?'ON':'OFF')+'</span></button>'
     + (S.cell ? '<div class="row" style="gap:8px;cursor:default"><button class="btn" id="btnCellOff" style="flex:1;padding:10px;font-size:13px">TurnOffData</button><button class="btn" id="btnCellNotify" style="flex:1;padding:10px;font-size:13px">'+esc(T('cellNotifyBtn'))+'</button></div>' : '')
-    + '<div class="row" style="gap:8px;cursor:default"><button class="btn" id="btnVpnOn" style="flex:1;padding:10px;font-size:13px">LocalDevVPN ON</button><button class="btn ghost" id="btnVpnOff" style="flex:1;padding:10px;font-size:13px">LocalDevVPN OFF</button></div>'
+    + '<div class="row" style="gap:8px;cursor:default"><button class="btn" id="btnVpnOn" style="flex:1;padding:10px;font-size:13px">VPN ON</button><button class="btn ghost" id="btnVpnOff" style="flex:1;padding:10px;font-size:13px">VPN OFF</button></div>'
     + '<button class="row" id="btnBgAudio"><span style="display:inline-flex;align-items:center;gap:10px"><svg class="sb-svg" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>'+({uk:'Тримати фон (Clawsy / Браузер)',ru:'Держать фон (Clawsy / Браузер)',de:'Hintergrund halten (Clawsy / Browser)',en:'Keep Background (Clawsy / Browser)'}[LANG]||'Keep Background (Clawsy / Browser)')+'<br><span class="meta">'+({uk:'Тихе аудіо у вбудованому браузері, щоб iOS не присипляв процес',ru:'Тихое аудио во встроенном браузере, чтобы iOS не усыплял процесс',de:'Leises Audio im Browser, damit iOS den Prozess nicht pausiert',en:'Silent browser audio so iOS keeps the process alive'}[LANG]||'')+'</span></span></span><span class="pill '+(window._bgAudioPlaying?'on':'')+'" id="bgAudioPill">'+(window._bgAudioPlaying?'ON':'OFF')+'</span></button>'
     + '<button class="row" id="btnPipBg"><span style="display:inline-flex;align-items:center;gap:10px"><svg class="sb-svg" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="11" width="8" height="6" rx="1"/></svg><span>'+_l4('PiP у фоні','PiP в фоне','PiP im Hintergrund','Background PiP')+'<br><span class="meta">'+_l4('Маленьке віконце поверх програм, щоб iOS не зупиняв сервер','Маленькое окно поверх приложений, чтобы iOS не останавливал сервер','Kleines Fenster über Apps hält den Server aktiv','Floating PiP window keeps server alive behind other apps')+'</span></span></span><span class="pill '+(localStorage.getItem('sb_pip_bg')!=='0'?'on':'')+'" id="pipBgPill">'+(localStorage.getItem('sb_pip_bg')!=='0'?'ON':'OFF')+'</span></button>'
     + '<div class="row" style="flex-direction:column;align-items:stretch;gap:8px;cursor:default"><span>🔔 ntfy.sh Push (Clawsy)<br><span class="meta">'+({uk:'Підпишись на цей топік у додатку ntfy на iPhone — сповіщення прийдуть туди, якщо немає apple-notification',ru:'Подпишись на этот топик в приложении ntfy на iPhone — уведомления придут туда, если нет apple-notification',de:'Abonniere dieses Topic in der ntfy-App auf dem iPhone für Push ohne apple-notification',en:'Subscribe to this topic in the ntfy iOS app for pushes when apple-notification is absent'}[LANG]||'')+'</span></span><div style="display:flex;gap:6px"><input id="ntfyIn" class="inp" style="flex:1;margin:0;padding:8px 10px;font-size:13px" placeholder="sidebot-mytopic" value="'+esc(S.ntfy_topic||'')+'"><button class="btn" id="ntfySaveBtn" style="padding:8px 12px;font-size:12px">OK</button><button class="btn ghost" id="ntfyTestBtn" style="padding:8px 10px;font-size:12px">Test</button></div></div>'
@@ -6185,7 +6203,7 @@ function renderSettings(){
   el('signCard').innerHTML =
     '<button class="row" id="signOptsRow"><span style="display:inline-flex;align-items:center;gap:10px"><svg class="sb-svg" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg><span>'+esc(String(T('signOptsRow')||'').replace(/^[^\wА-Яа-яІіЇїЄєҐґ]+/u,''))+'<br><span class="meta">'+esc(T('signOptsRowMeta'))+'</span></span></span><span>›</span></button>'
     + '<button class="row" id="askRow"><span>'+esc(T('askRow'))+'<br><span class="meta">'+esc(T('askRowMeta'))+'</span></span><span class="pill '+(S.ask?'on':'')+'">'+(S.ask?'ON':'OFF')+'</span></button>'
-    /* #67: one tap puts the pairing file (and LiveContainer's cert.p12) into
+    /* #67: one tap puts the pairing file (and SideBot's cert.p12) into
        every installed app that reads them, over HouseArrest. */
     + '<button class="row" id="pushPairRow"><span style="display:inline-flex;align-items:center;gap:10px"><svg class="sb-svg" viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg><span>'+esc(T('pushPairRow'))+'<br><span class="meta">'+esc(T('pushPairRowMeta'))+'</span></span></span><span>›</span></button>'
     /* #68: the same two files as a plain download, for the apps HouseArrest
@@ -6206,7 +6224,7 @@ function renderSettings(){
     send({action:'set_ask_signopts', value:S.ask});
   });
 
-  /* App IDs & certificates (2026-11-14): SideStore's My Apps footer
+  /* App IDs & certificates (2026-11-14): SideBot's My Apps footer
      and Settings › Certificates, in one place. */
   el('idsCard').innerHTML =
     '<button class="row" id="idsRow"><span style="display:inline-flex;align-items:center;gap:10px"><svg class="sb-svg" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg><span>'+esc(String(T('idsRow')||'').replace(/^[^\wА-Яа-яІіЇїЄєҐґ]+/u,''))+'<br><span class="meta">'+esc(T('idsRowMeta', S.ids.u||0, S.ids.n||10, S.ids.l||0))+'</span></span></span><span>›</span></button>'
@@ -6561,13 +6579,13 @@ if(!S.loaded){ refreshState(); }
   applyScale();
 })();
 
-/* SideStore-style 5-step Onboarding Wizard */
+/* SideBot-style 5-step Onboarding Wizard */
 (function(){
   var OB_TXT = {
     uk: {
       reopen: '🧭 Початкове налаштування (Setup)',
       wTitle: 'Вітаємо в SideBot',
-      wDesc: 'Налаштуємо все за 4 короткі кроки: файл пари, LocalDevVPN та Apple ID — як у SideStore.',
+      wDesc: 'Налаштуємо все за 4 короткі кроки: файл пари, VPN та Apple ID — як у SideBot.',
       start: 'Почати',
       pTitle: 'Файл спарювання (Pairing File)',
       pDesc: 'Потрібен для встановлення та оновлення додатків на твоєму iPhone без компʼютера.',
@@ -6579,12 +6597,12 @@ if(!S.loaded){ refreshState(); }
       pWait: '⏳ Очікую підтвердження на iPhone...',
       pUploading: '⏳ Завантаження...',
       pBad: '❌ Невалідний файл пари.',
-      vTitle: 'LocalDevVPN (10.7.0.1)',
-      vDesc: 'Для підключення до iPhone через петлю 10.7.0.1 увімкни LocalDevVPN або StosVPN.',
+      vTitle: 'VPN (10.7.0.1)',
+      vDesc: 'Для підключення до iPhone через петлю 10.7.0.1 увімкни VPN або StosVPN.',
       vCheck: '🔍 Перевірити 10.7.0.1:49152',
       vChecking: '⏳ Перевіряю...',
       vOk: '✅ 10.7.0.1:49152 відповідає — VPN активний!',
-      vFail: '⚠️ Не відповідає. Увімкни LocalDevVPN і перевір ще раз (можна налаштувати пізніше).',
+      vFail: '⚠️ Не відповідає. Увімкни VPN і перевір ще раз (можна налаштувати пізніше).',
       aTitle: 'Apple ID',
       aDesc: 'Додай Apple ID, яким підписуватимуться додатки. Пароль зберігається лише локально.',
       aOk: '✅ Профіль підключено: ',
@@ -6599,7 +6617,7 @@ if(!S.loaded){ refreshState(); }
     ru: {
       reopen: '🧭 Начальная настройка (Setup)',
       wTitle: 'Добро пожаловать в SideBot',
-      wDesc: 'Настроим всё за 4 коротких шага: файл спаривания, LocalDevVPN и Apple ID — как в SideStore.',
+      wDesc: 'Настроим всё за 4 коротких шага: файл спаривания, VPN и Apple ID — как в SideBot.',
       start: 'Начать',
       pTitle: 'Файл спаривания (Pairing File)',
       pDesc: 'Нужен для установки и обновления приложений на iPhone без компьютера.',
@@ -6611,12 +6629,12 @@ if(!S.loaded){ refreshState(); }
       pWait: '⏳ Ожидаю подтверждения на iPhone...',
       pUploading: '⏳ Загрузка...',
       pBad: '❌ Неверный файл спаривания.',
-      vTitle: 'LocalDevVPN (10.7.0.1)',
-      vDesc: 'Для связи с iPhone через 10.7.0.1 включи LocalDevVPN или StosVPN.',
+      vTitle: 'VPN (10.7.0.1)',
+      vDesc: 'Для связи с iPhone через 10.7.0.1 включи VPN или StosVPN.',
       vCheck: '🔍 Проверить 10.7.0.1:49152',
       vChecking: '⏳ Проверяю...',
       vOk: '✅ 10.7.0.1:49152 отвечает — VPN активен!',
-      vFail: '⚠️ Не отвечает. Включи LocalDevVPN и проверь снова (можно позже).',
+      vFail: '⚠️ Не отвечает. Включи VPN и проверь снова (можно позже).',
       aTitle: 'Apple ID',
       aDesc: 'Добавь Apple ID для подписи приложений. Пароль хранится только локально.',
       aOk: '✅ Профиль подключён: ',
@@ -6631,7 +6649,7 @@ if(!S.loaded){ refreshState(); }
     en: {
       reopen: '🧭 Setup Wizard',
       wTitle: 'Welcome to SideBot',
-      wDesc: 'Let’s set up your pairing file, LocalDevVPN, and Apple ID in 4 quick steps — just like SideStore.',
+      wDesc: 'Let’s set up your pairing file, VPN, and Apple ID in 4 quick steps — just like SideBot.',
       start: 'Get Started',
       pTitle: 'Pairing File',
       pDesc: 'Required to install and refresh apps directly on your iPhone without a PC.',
@@ -6643,12 +6661,12 @@ if(!S.loaded){ refreshState(); }
       pWait: '⏳ Waiting for iPhone pairing...',
       pUploading: '⏳ Uploading...',
       pBad: '❌ Invalid pairing file.',
-      vTitle: 'LocalDevVPN (10.7.0.1)',
-      vDesc: 'Turn on LocalDevVPN or StosVPN on your iPhone so SideBot can reach 10.7.0.1:49152.',
+      vTitle: 'VPN (10.7.0.1)',
+      vDesc: 'Turn on VPN or StosVPN on your iPhone so SideBot can reach 10.7.0.1:49152.',
       vCheck: '🔍 Check 10.7.0.1:49152',
       vChecking: '⏳ Checking...',
       vOk: '✅ 10.7.0.1:49152 is reachable — VPN is active!',
-      vFail: '⚠️ Not reachable yet. Turn on LocalDevVPN and try again (or skip for now).',
+      vFail: '⚠️ Not reachable yet. Turn on VPN and try again (or skip for now).',
       aTitle: 'Apple ID',
       aDesc: 'Sign in with an Apple ID to sign your apps. Credentials stay local.',
       aOk: '✅ Profile connected: ',
@@ -6663,7 +6681,7 @@ if(!S.loaded){ refreshState(); }
     de: {
       reopen: '🧭 Einrichtungsassistent',
       wTitle: 'Willkommen bei SideBot',
-      wDesc: 'Richten wir Pairing-Datei, LocalDevVPN und Apple ID in 4 kurzen Schritten ein — wie bei SideStore.',
+      wDesc: 'Richten wir Pairing-Datei, VPN und Apple ID in 4 kurzen Schritten ein — wie bei SideBot.',
       start: 'Los geht’s',
       pTitle: 'Pairing-Datei',
       pDesc: 'Wird benötigt, um Apps direkt auf dem iPhone ohne PC zu installieren.',
@@ -6675,12 +6693,12 @@ if(!S.loaded){ refreshState(); }
       pWait: '⏳ Warte auf iPhone-Bestätigung...',
       pUploading: '⏳ Wird hochgeladen...',
       pBad: '❌ Ungültige Pairing-Datei.',
-      vTitle: 'LocalDevVPN (10.7.0.1)',
-      vDesc: 'Aktiviere LocalDevVPN oder StosVPN auf deinem iPhone für 10.7.0.1:49152.',
+      vTitle: 'VPN (10.7.0.1)',
+      vDesc: 'Aktiviere VPN oder StosVPN auf deinem iPhone für 10.7.0.1:49152.',
       vCheck: '🔍 10.7.0.1:49152 prüfen',
       vChecking: '⏳ Prüfe...',
       vOk: '✅ 10.7.0.1:49152 erreichbar — VPN ist aktiv!',
-      vFail: '⚠️ Nicht erreichbar. Aktiviere LocalDevVPN und prüfe erneut.',
+      vFail: '⚠️ Nicht erreichbar. Aktiviere VPN und prüfe erneut.',
       aTitle: 'Apple ID',
       aDesc: 'Melde dich mit einer Apple ID zum Signieren an. Alles bleibt lokal.',
       aOk: '✅ Profil verbunden: ',
@@ -7415,18 +7433,18 @@ if(!S.loaded){ refreshState(); }
       var profs = (typeof S !== 'undefined' && Array.isArray(S.profiles)) ? S.profiles : [];
       var ANIS = [
         ['★ jkcoxson (Recommended)', 'https://mac-ani.jkcoxson.com'],
-        ['★ SideStore New (Recommended)', 'https://new.ani.sidestore.io'],
-        ['SideStore (.app)', 'https://ani.sidestore.app'],
-        ['SideStore (.zip)', 'https://ani.sidestore.zip'],
-        ['SideStore (new)', 'https://new.ani.sidestore.io'],
+        ['★ SideBot New (Recommended)', 'https://new.ani.sidestore.io'],
+        ['SideBot (.app)', 'https://ani.sidestore.app'],
+        ['SideBot (.zip)', 'https://ani.sidestore.zip'],
+        ['SideBot (new)', 'https://new.ani.sidestore.io'],
         ['jkcoxson', 'https://mac-ani.jkcoxson.com'],
         ['iloader', 'https://ani.iloader.app'],
-        ['StikStore', 'https://ani3.stikstore.app'],
-        ['StikStore 2', 'https://ani2.stikstore.app'],
+        ['Source', 'https://ani3.stikstore.app'],
+        ['Source 2', 'https://ani2.stikstore.app'],
         ['jkcoxson 2', 'https://ani.jkcoxson.com'],
-        ['SideStore (.xyz)', 'https://ani.846969.xyz'],
-        ['SideStore', 'https://ani.sidestore.io'],
-        ['SideStore (Windows ADI)', 'https://win.ani.sidestore.io'],
+        ['SideBot (.xyz)', 'https://ani.846969.xyz'],
+        ['SideBot', 'https://ani.sidestore.io'],
+        ['SideBot (Windows ADI)', 'https://win.ani.sidestore.io'],
         ['nythepegasus', 'https://ani.npeg.us'],
         ['Macley', 'http://5.249.163.88:6969'],
         ['WE. Studio', 'https://anisette.wedotstud.io'],

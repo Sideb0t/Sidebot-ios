@@ -10,18 +10,25 @@ URL=https://github.com/krzyzanowskim/OpenSSL/releases/download/3.6.5000/OpenSSL.
 SHA256=f50188506490c643715489217d32e458d06cee5579399ff616f0ce2038169fea
 STAMP="$DEPS/OpenSSL.xcframework.sha256"  # outside the bundle: the xcframework is code-signed
 
-# The Linux tab's real kernel stage: build iSH-ARM64 for iOS and pack the Alpine rootfs. Both are optional —
-# a failure leaves the app building with its user-mode environment instead of failing the IPA.
+# The Linux tab's real kernel stage: build iSH-ARM64 for iOS and pack the Alpine rootfs. On by default now that
+# the app links it; ISH_BUILD=0 skips it and leaves the honest "kernel not built" state.
 fetch_ish_stage() {
-  # Off by default: the build takes 10-20 minutes and the app does not link the libraries yet, so the IPA would
-  # pay the time for nothing. Set ISH_BUILD=1 (the workflow can pass it through) to run the stage, and wire the
-  # outputs into project.yml in the same commit that turns the Linux tab over to the guest kernel.
-  if [ "${ISH_BUILD:-0}" != "1" ]; then
+  # The project references vendor/ish/bridge/ISHKernel.m and the rootfs zip, so xcodegen needs them to exist
+  # whether or not the stage runs. A stub keeps the IPA buildable and the app says iSH is missing.
+  mkdir -p "$ROOT/vendor/ish/bridge" "$ROOT/vendor/ish/libs" "$ROOT/vendor/ish/resources"
+  if [ ! -f "$ROOT/vendor/ish/bridge/ISHKernel.m" ]; then
+    printf '// stub: iSH stage has not produced a bridge\n' > "$ROOT/vendor/ish/bridge/ISHKernel.m"
+  fi
+  if [ ! -f "$ROOT/vendor/ish/resources/alpine-rootfs.zip" ]; then
+    (cd "$ROOT/vendor/ish/resources" && printf 'placeholder\n' > README.txt && zip -q -X alpine-rootfs.zip README.txt && rm README.txt)
+  fi
+
+  if [ "${ISH_BUILD:-1}" != "1" ]; then
     echo "iSH stage skipped (set ISH_BUILD=1 to build libish + Alpine rootfs)"
     return 0
   fi
-  echo "== iSH-ARM64 + Alpine rootfs (optional) =="
-  "$ROOT/scripts/fetch-ish.sh" || { echo "iSH build skipped/failed — the Linux tab keeps its user-mode shell"; return 0; }
+  echo "== iSH-ARM64 + Alpine rootfs =="
+  "$ROOT/scripts/fetch-ish.sh" || { echo "iSH build failed — the Linux tab reports it"; return 0; }
   "$ROOT/scripts/fetch-alpine-rootfs.sh" || echo "Alpine rootfs not packed"
   return 0
 }

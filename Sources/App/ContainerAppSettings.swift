@@ -152,8 +152,8 @@ struct ContainerAppSettings: View {
         } header: {
             Text(L10n.t("Оточення", "Identity"))
         } footer: {
-            Text(L10n.t("Версія iOS доходить до рушія як spoofSDKVersion (dyld-хук уже є у вбудованому LiveContainer). Модель iPhone і проксі записуються для ROM і показуються тут; їхні хуки в цій збірці не ввімкнені — це чесно позначено, а не видано за робоче.",
-                        "The iOS version reaches the runtime as spoofSDKVersion (that dyld hook ships with the embedded LiveContainer). The iPhone model and the proxy are recorded for the ROM and shown here; their hooks are not enabled in this build, which is stated rather than implied."))
+            Text(L10n.t("Версія iOS доходить до рушія як spoofSDKVersion (dyld-хук уже є у вбудованому контейнері). Модель iPhone і проксі записуються для ROM і показуються тут; їхні хуки в цій збірці не ввімкнені — це чесно позначено, а не видано за робоче.",
+                        "The iOS version reaches the runtime as spoofSDKVersion (that dyld hook ships with the embedded container). The iPhone model and the proxy are recorded for the ROM and shown here; their hooks are not enabled in this build, which is stated rather than implied."))
         }
     }
 

@@ -50,8 +50,8 @@ final class CatalogStore {
     private let defaultsKey = "catalog.sources"
     private let disabledKey = "catalog.disabledSources"
     private let builtins: [CatalogSource] = [
-        CatalogSource(url: "https://apps.sidestore.io/", name: "SideStore Official"),
-        CatalogSource(url: "https://cdn.altstore.io/file/altstore/apps.json", name: "AltStore"),
+        CatalogSource(url: "https://apps.sidestore.io/", name: "Official catalog"),
+        CatalogSource(url: "https://cdn.altstore.io/file/altstore/apps.json", name: "Second catalog"),
         CatalogSource(url: "https://apps.blackpaw.studio/source.json", name: "Blackpaw Studio"),
     ]
 

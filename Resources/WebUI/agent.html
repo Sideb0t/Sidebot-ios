@@ -431,6 +431,15 @@
         </div>
         <div class="lbl" style="margin-top:12px" data-i18n="mcpTools">Тулзи сервера</div>
         <div class="toolList" id="toolList"></div>
+        <div class="row2" style="margin-top:8px">
+          <button class="btn ghost sm" id="mcpCopyJsonBtn" data-i18n="mcpCopyJson">Копіювати JSON</button>
+          <button class="btn ghost sm" id="mcpCopyPromptBtn" data-i18n="mcpCopyPrompt">Копіювати промпт</button>
+        </div>
+        <div class="lbl" style="margin-top:12px" data-i18n="mcpCallLbl">Виклик тулзи</div>
+        <select id="mcpToolSel" style="width:100%;padding:10px;border-radius:12px;background:rgba(255,255,255,.04);color:#eaf0ff;border:1px solid rgba(255,255,255,.12);font:12px var(--mono)"></select>
+        <textarea id="mcpArgs" rows="3" spellcheck="false" placeholder="{}" style="width:100%;margin-top:6px;padding:10px;border-radius:12px;background:rgba(0,0,0,.35);color:#eaf0ff;border:1px solid rgba(255,255,255,.12);font:12px var(--mono)">{}</textarea>
+        <button class="btn primary sm" id="mcpCallBtn" style="margin-top:6px" data-i18n="mcpRun">Виконати</button>
+        <div class="hint mono" id="mcpCallOut" style="white-space:pre-wrap;word-break:break-word"></div>
         <div class="hint"><span data-i18n="mcpCmd">Команда для Minis:</span> <span class="mono" id="runCmd" style="font-family:var(--mono);font-size:11px;color:#cfe0f5;word-break:break-all">tapd mcp --listen 127.0.0.1:8787</span></div>
 
         <div class="lbl" style="margin-top:14px" data-i18n="mcpExt">Зовнішні MCP-сервери</div>
@@ -573,6 +582,10 @@
       tgtTokenPh:"Bearer-токен", tgtSaved:"Пристрій збережено", tgtNeed:"Заповни IP (Wi-Fi) або URL + токен",
       noKey:"Спочатку вкажи API-ключ", needGoal:"Спершу напиши ціль",
       modelLocal:"Ollama / Custom URL", modelHintLocal:"Локальна модель: ключ не потрібен.",
+      modelMcp:"Тільки MCP (без API-ключа)", modelHintMcp:"Режим без моделі й без ключа: тулзи виконуються на цьому iPhone через MCP.",
+      mcpCopyJson:"Копіювати JSON", mcpCopyPrompt:"Копіювати промпт", mcpCallLbl:"Виклик тулзи", mcpRun:"Виконати",
+      mcpNoTools:"Тулзів немає — сервер не відповідає", mcpOnlyOn:"Режим тільки MCP: локальний сервер відповідає",
+      mcpOnlyRun:"Завдання для MCP", mcpPromptIntro:"Керуй цим iPhone через MCP. Виконуй тулзи напряму:",
       modelHintDeep:"DeepSeek API поки не бачить екран — агент діятиме навмання. Краще Gemini, Claude або GPT.",
       modelHintClaude:"Claude працює через OpenRouter: ключ має починатися з sk-or-.",
       runStarted:"Агент запущений", runFailed:"Не вдалося запустити", agentDone:"агент завершив роботу",
@@ -620,6 +633,10 @@
       tgtTokenPh:"Bearer-токен", tgtSaved:"Устройство сохранено", tgtNeed:"Заполни IP (Wi-Fi) или URL + токен",
       noKey:"Сначала укажи API-ключ", needGoal:"Сначала напиши цель",
       modelLocal:"Ollama / Custom URL", modelHintLocal:"Локальная модель: ключ не нужен.",
+      modelMcp:"Только MCP (без API-ключа)", modelHintMcp:"Режим без модели и без ключа: тулзы выполняются на этом iPhone через MCP.",
+      mcpCopyJson:"Копировать JSON", mcpCopyPrompt:"Копировать промпт", mcpCallLbl:"Вызов тулзы", mcpRun:"Выполнить",
+      mcpNoTools:"Тулзов нет — сервер не отвечает", mcpOnlyOn:"Режим только MCP: локальный сервер отвечает",
+      mcpOnlyRun:"Задача для MCP", mcpPromptIntro:"Управляй этим iPhone через MCP. Выполняй тулзы напрямую:",
       modelHintDeep:"DeepSeek API пока не видит экран — агент будет действовать вслепую. Лучше Gemini, Claude или GPT.",
       modelHintClaude:"Claude работает через OpenRouter: ключ должен начинаться с sk-or-.",
       runStarted:"Агент запущен", runFailed:"Не удалось запустить", agentDone:"агент завершил работу",
@@ -667,6 +684,10 @@
       tgtTokenPh:"Bearer token", tgtSaved:"Device saved", tgtNeed:"Fill the IP (Wi-Fi) or URL + token",
       noKey:"Enter the API key first", needGoal:"Write the goal first",
       modelLocal:"Ollama / Custom URL", modelHintLocal:"Local model: no key needed.",
+      modelMcp:"MCP only (no API key)", modelHintMcp:"No model and no key: tools run on this iPhone through MCP.",
+      mcpCopyJson:"Copy JSON", mcpCopyPrompt:"Copy prompt", mcpCallLbl:"Tool call", mcpRun:"Run",
+      mcpNoTools:"No tools — the server is not answering", mcpOnlyOn:"MCP-only mode: the local server answers",
+      mcpOnlyRun:"Task for MCP", mcpPromptIntro:"Drive this iPhone through MCP. Call the tools directly:",
       modelHintDeep:"The DeepSeek API cannot see the screen yet, so the agent acts blind. Prefer Gemini, Claude or GPT.",
       modelHintClaude:"Claude runs through OpenRouter: the key must start with sk-or-.",
       runStarted:"Agent started", runFailed:"Could not start", agentDone:"agent finished",
@@ -714,6 +735,10 @@
       tgtTokenPh:"Bearer-Token", tgtSaved:"Gerät gespeichert", tgtNeed:"IP (WLAN) oder URL + Token ausfüllen",
       noKey:"Zuerst den API-Schlüssel eintragen", needGoal:"Zuerst das Ziel schreiben",
       modelLocal:"Ollama / Custom URL", modelHintLocal:"Lokales Modell: kein Schlüssel nötig.",
+      modelMcp:"Nur MCP (ohne API-Schlüssel)", modelHintMcp:"Kein Modell und kein Schlüssel: Tools laufen über MCP auf diesem iPhone.",
+      mcpCopyJson:"JSON kopieren", mcpCopyPrompt:"Prompt kopieren", mcpCallLbl:"Tool-Aufruf", mcpRun:"Ausführen",
+      mcpNoTools:"Keine Tools — der Server antwortet nicht", mcpOnlyOn:"Nur-MCP-Modus: der lokale Server antwortet",
+      mcpOnlyRun:"Aufgabe für MCP", mcpPromptIntro:"Steuere dieses iPhone über MCP. Rufe die Tools direkt auf:",
       modelHintDeep:"Die DeepSeek-API sieht den Bildschirm noch nicht — der Agent handelt blind. Besser Gemini, Claude oder GPT.",
       modelHintClaude:"Claude läuft über OpenRouter: der Schlüssel beginnt mit sk-or-.",
       runStarted:"Agent gestartet", runFailed:"Start fehlgeschlagen", agentDone:"Agent beendet",
@@ -1072,13 +1097,95 @@
   $('refreshBtn').addEventListener('click', function(){ refreshShot(true); });
   $('stopBtn').addEventListener('click', function(){ stopAgent(true); });
 
+  /* ------------------------------ MCP-only mode ------------------------------ */
+  function mcpEndpoint(){ return ($('localEndpoint').value || '').trim() || 'http://127.0.0.1:8787/mcp'; }
+  function mcpPost(method, params){
+    var id = 'mcp-' + Date.now();
+    return fetch(mcpEndpoint(), {
+      method:'POST',
+      headers:{'content-type':'application/json','accept':'application/json'},
+      body: JSON.stringify({jsonrpc:'2.0', id:id, method:method, params: params || {}})
+    }).then(function(r){ return r.json(); }).then(function(j){
+      if(j && j.error){ throw new Error(j.error.message || 'MCP error'); }
+      return j ? j.result : null;
+    });
+  }
+  function paintMcpTools(tools){
+    var list = $('toolList');
+    if(list){
+      list.innerHTML = (tools || []).map(function(tool){
+        return '<div class="mcpItem"><div class="top"><span class="nm">' + esc(tool.name || '') + '</span></div>'
+          + '<div class="url">' + esc(tool.description || '') + '</div></div>';
+      }).join('') || '<div class="hint">' + esc(t('mcpNoTools')) + '</div>';
+    }
+    var sel = $('mcpToolSel');
+    if(sel){
+      sel.innerHTML = (tools || []).map(function(tool){
+        return '<option value="' + esc(tool.name || '') + '">' + esc(tool.name || '') + '</option>';
+      }).join('');
+    }
+    window.__mcpTools = tools || [];
+  }
+  function mcpOnlyEnter(){
+    paintMcpTools([]);
+    mcpPost('initialize', {protocolVersion:'2025-06-18', capabilities:{}, clientInfo:{name:'sidebot-agent', version:'2'}})
+      .then(function(){ return mcpPost('tools/list', {}); })
+      .then(function(res){
+        var tools = (res && res.tools) || [];
+        paintMcpTools(tools);
+        $('localBadge').className = 'badge ok';
+        $('localBadge').textContent = tools.length + ' tools';
+        log(t('mcpOnlyOn') + ': ' + mcpEndpoint() + ' — ' + tools.length + ' ' + t('mcpTools'), 'ok');
+      })
+      .catch(function(e){
+        $('localBadge').className = 'badge err';
+        $('localBadge').textContent = 'offline';
+        log(t('mcpOff') + ': ' + (e && e.message || e), 'err');
+      });
+  }
+  function runMcpOnly(goal){
+    log(t('mcpOnlyRun') + ': ' + String(goal || '').slice(0, 90), 'mcp');
+    mcpOnlyEnter();
+    mcpPost('tools/list', {}).then(function(res){
+      var tools = (res && res.tools) || [];
+      log(t('mcpTools') + ': ' + tools.map(function(x){ return x.name; }).join(', '), 'mcp');
+    }).catch(function(e){ log(t('mcpOff') + ': ' + (e && e.message || e), 'err'); });
+  }
+  function mcpCopyJson(){
+    var tools = window.__mcpTools || [];
+    var payload = {endpoint: mcpEndpoint(), tools: tools};
+    copyText(JSON.stringify(payload, null, 2), t('copied'));
+  }
+  function mcpCopyPrompt(){
+    var tools = (window.__mcpTools || []).map(function(x){ return '- ' + x.name + ': ' + (x.description || ''); }).join('\n');
+    var prompt = t('mcpPromptIntro') + '\n' + mcpEndpoint() + '\n\n' + t('mcpTools') + ':\n' + tools;
+    copyText(prompt, t('copied'));
+  }
+  function mcpRunTool(){
+    var name = ($('mcpToolSel').value || '').trim();
+    if(!name){ toast(t('mcpNoTools'), true); return; }
+    var args = {};
+    try { args = JSON.parse(($('mcpArgs').value || '{}').trim() || '{}'); }
+    catch(e){ toast('JSON: ' + (e && e.message || e), true); return; }
+    $('mcpCallOut').textContent = '…';
+    mcpPost('tools/call', {name:name, arguments:args}).then(function(res){
+      var text = (res && res.content && res.content[0] && res.content[0].text) || JSON.stringify(res);
+      $('mcpCallOut').textContent = text;
+      log('MCP ' + name + ': ' + text.split('\n')[0], 'mcp');
+    }).catch(function(e){
+      $('mcpCallOut').textContent = String(e && e.message || e);
+      toast(String(e && e.message || e), true);
+    });
+  }
+
   /* ------------------------------ models ------------------------------ */
   var MODELS = [
     {id:'gemini-2.5-flash', name:'Gemini 2.5 Flash', url:'', hint:'', sub:'Google'},
     {id:'anthropic/claude-sonnet-4.5', name:'Claude Sonnet 4.5', url:'https://openrouter.ai/api/v1', hint:'claude', sub:'OpenRouter'},
     {id:'gpt-4.1-mini', name:'GPT-4.1 mini', url:'', hint:'', sub:'OpenAI'},
     {id:'deepseek-chat', name:'DeepSeek', url:'https://api.deepseek.com/v1', hint:'deep', sub:'DeepSeek'},
-    {id:'local', name:t('modelLocal'), url:'', hint:'local', sub:'Ollama'}
+    {id:'local', name:t('modelLocal'), url:'', hint:'local', sub:'Ollama'},
+    {id:'mcp_only', name:t('modelMcp'), url:'', hint:'mcp', sub:'MCP'}
   ];
   var MODEL = LS.get('model2', 'gemini-2.5-flash');
   function modelOf(id){
@@ -1087,12 +1194,12 @@
   }
   function paintModel(){
     var m = modelOf(MODEL);
-    $('modelName').textContent = (m.id === 'local') ? t('modelLocal') : m.name;
+    $('modelName').textContent = (m.id === 'local') ? t('modelLocal') : (m.id === 'mcp_only' ? t('modelMcp') : m.name);
     var menu = $('modelMenu');
     menu.innerHTML = MODELS.map(function(x){
       return '<button data-model="' + esc(x.id) + '" class="' + (x.id === MODEL ? 'on' : '') + '">'
         + '<svg class="ic" viewBox="0 0 24 24" style="width:15px;height:15px"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>'
-        + '<span>' + esc(x.id === 'local' ? t('modelLocal') : x.name) + '</span>'
+        + '<span>' + esc(x.id === 'local' ? t('modelLocal') : (x.id === 'mcp_only' ? t('modelMcp') : x.name)) + '</span>'
         + '<span class="sub">' + esc(x.id === 'local' ? 'Ollama' : x.sub) + '</span></button>';
     }).join('');
     menu.querySelectorAll('[data-model]').forEach(function(b){
@@ -1102,12 +1209,14 @@
         menu.className = 'menu';
         paintModel(); paintModelHint();
         if(MODEL === 'local'){ saveCfg(true); }
+        if(MODEL === 'mcp_only'){ mcpOnlyEnter(); }
       });
     });
   }
   function paintModelHint(){
     var m = modelOf(MODEL), h = $('modelHint');
-    if(m.hint === 'local'){ h.textContent = t('modelHintLocal'); h.className = 'hint on'; }
+    if(m.hint === 'mcp'){ h.textContent = t('modelHintMcp'); h.className = 'hint on'; }
+    else if(m.hint === 'local'){ h.textContent = t('modelHintLocal'); h.className = 'hint on'; }
     else if(m.hint === 'deep'){ h.textContent = t('modelHintDeep'); h.className = 'hint on warn'; }
     else if(m.hint === 'claude'){ h.textContent = t('modelHintClaude'); h.className = 'hint on'; }
     else { h.textContent = ''; h.className = 'hint hidden'; }
@@ -1164,6 +1273,7 @@
     var goal = ($('goalInp').value || '').trim();
     if(!goal){ toast(t('needGoal'), true); $('goalInp').focus(); return; }
     var m = modelOf(MODEL);
+    if(m.id === 'mcp_only'){ runMcpOnly(goal); return; }
     var isLocal = (m.id === 'local');
     var key = ($('keyInp').value || '').trim();
     var localModel = ($('localModelInp').value || '').trim() || 'qwen2.5-vl';
@@ -1274,6 +1384,7 @@
   }
   function saveCfg(silent){
     var m = modelOf(MODEL);
+    if(m.id === 'mcp_only'){ return; }
     var isLocal = (m.id === 'local');
     var k = ($('keyInp').value || '').trim();
     var model = isLocal ? (($('localModelInp').value || '').trim() || 'qwen2.5-vl') : m.id;
@@ -1371,6 +1482,9 @@
     }
   }
   $('copyCmdBtn').addEventListener('click', function(){ copyText($('runCmd').textContent || '', t('copied')); });
+  $('mcpCopyJsonBtn').addEventListener('click', mcpCopyJson);
+  $('mcpCopyPromptBtn').addEventListener('click', mcpCopyPrompt);
+  $('mcpCallBtn').addEventListener('click', mcpRunTool);
 
   var MCP = {
     list:function(){ var v = LS.get('servers', []); return Array.isArray(v) ? v : []; },

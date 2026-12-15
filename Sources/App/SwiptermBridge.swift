@@ -79,7 +79,7 @@ final class SwiptermBridge {
     private(set) var booted = false
     private(set) var booting = false
     private(set) var lastError: String? =
-        L10n.t("SwiptermKit не підключений у цій збірці", "SwiptermKit is not part of this build")
+        L10n.t("Linux VMM не підключений у цій збірці", "The Linux VMM is not part of this build")
 
     var rootPath: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
