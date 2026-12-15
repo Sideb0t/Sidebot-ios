@@ -62,6 +62,9 @@ enum SideBotDeepLink: Equatable {
                 ?? (raw == "appstore" || raw == "store" ? .appStore : nil)
                 ?? .sidebot
             return .open(tab: tab)
+        // `sidebot://agent` is what the floating AI menu of the autoclicker dylib opens: the agent.html panel.
+        case "agent", "ai":
+            return .open(tab: .autoclicker)
         case "tailcat":
             guard let config = TailcatConfig.from(url: url) else { return nil }
             return .tailcat(config)

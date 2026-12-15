@@ -32,10 +32,13 @@ final class KernariumRuntime: ObservableObject {
     @Published private(set) var botRunning = false
     @Published private(set) var botPort: UInt16 = LocalBotServer.defaultPort
     @Published private(set) var botRequests = 0
+    /// Whether the iSH guest kernel in this build has been booted from the Linux tab.
+    @Published private(set) var guestRunning = false
     @Published var input = ""
 
     private var history: [String] = []
     private var bootedDirs = false
+    private var guestBooting = false
 
     private init() {}
 
@@ -74,20 +77,11 @@ final class KernariumRuntime: ObservableObject {
         append(L10n.t("Працює в пісочниці застосунку. Ядро гостя (UML 6.18) потребує JIT — див. `status`.",
                       "Running inside the app sandbox. The guest kernel (UML 6.18) needs JIT — see `status`."), .dim)
         append(L10n.t("Введіть `help`, щоб побачити команди, або `bot start`, щоб підняти бекенд на 127.0.0.1:\(LocalBotServer.defaultPort).", "Type `help` for commands, or `bot start` to bring the backend up on 127.0.0.1:\(LocalBotServer.defaultPort).", ru: "Введите `help`, чтобы увидеть команды, или `bot start`, чтобы поднять бэкенд на 127.0.0.1:\(LocalBotServer.defaultPort).", de: "Geben Sie „help“ ein, um Befehle anzuzeigen, oder „bot start“, um das Backend unter 127.0.0.1:\(LocalBotServer.defaultPort) aufzurufen."), .dim)
-        // The real kernel, when the iSH libraries are part of this build: aarch64 Alpine in this process.
+        // The real kernel is never started here: launching the app must not unpack Alpine or run guest code.
+        // `bootGuest()` runs it when the Linux tab is opened and the person asks for it.
         if ISHBridge.isLinked {
-            append(L10n.t("Гостьове ядро: розпаковую Alpine і завантажую…", "Guest kernel: unpacking Alpine and booting…"), .dim)
-            Task { @MainActor in
-                let ok = await ISHBridge.shared.bootAsync()
-                if ok {
-                    append("Alpine aarch64: справжній Linux у цьому процесі", .ok)
-                    if let uname = await ISHBridge.shared.run("uname -a") {
-                        append(uname.trimmingCharacters(in: .whitespacesAndNewlines), .out)
-                    }
-                } else {
-                    append("Гостьове ядро не завантажилося: \(ISHBridge.shared.lastError ?? "невідома причина")", .err)
-                }
-            }
+            append(L10n.t("Гостьове ядро (iSH-ARM64) є в цій збірці — натисніть «Завантажити ядро», щоб увійти в Alpine.",
+                          "The guest kernel (iSH-ARM64) is in this build — press “Boot kernel” to enter Alpine."), .dim)
         } else {
             append(L10n.t("Гостьове ядро не зібране в цій збірці — працює вбудований шел", "The guest kernel is not built into this copy — the built-in shell runs"), .dim)
         }
@@ -100,6 +94,34 @@ final class KernariumRuntime: ObservableObject {
     }
 
     @MainActor private func setBooted(_ value: Bool) { booted = value }
+
+    /// Unpacks the Alpine rootfs and boots the iSH kernel. Only ever reached from an explicit action in the
+    /// Linux tab (the button, or the `boot` command): a launch-time boot ran guest code before the UI was up,
+    /// and the 1.0 build took the app down with it.
+    @MainActor func bootGuest() async {
+        guard !guestBooting else { return }
+        guard ISHBridge.isLinked else {
+            append(L10n.t("Гостьове ядро не зібране в цій збірці", "The guest kernel is not built into this copy"), .err)
+            return
+        }
+        if ISHBridge.shared.booted {
+            append(L10n.t("Гостьове ядро вже працює", "The guest kernel is already running"), .ok)
+            return
+        }
+        guestBooting = true
+        defer { guestBooting = false }
+        append(L10n.t("Розпаковую Alpine і завантажую ядро…", "Unpacking Alpine and booting the kernel…"), .dim)
+        let ok = await ISHBridge.shared.bootAsync()
+        if ok {
+            guestRunning = true
+            append("Alpine aarch64: справжній Linux у цьому процесі", .ok)
+            if let uname = await ISHBridge.shared.run("uname -a") {
+                append(uname.trimmingCharacters(in: .whitespacesAndNewlines), .out)
+            }
+        } else {
+            append("Гостьове ядро не завантажилося: \(ISHBridge.shared.lastError ?? "невідома причина")", .err)
+        }
+    }
 
     /// The backend is the app's own: it comes up with the app so the first tab is served over HTTP (the page's
     /// absolute icon and config paths need a root) and stays up while the app runs.
@@ -215,7 +237,7 @@ final class KernariumRuntime: ObservableObject {
         let args = Array(words.dropFirst())
 
         // With the real kernel up, everything that is not a native SideBot command runs inside the guest.
-        let nativeOnly: Set<String> = ["help", "?", "clear", "status", "bot", "net", "apk", "docker", "poweroff", "exit"]
+        let nativeOnly: Set<String> = ["help", "?", "clear", "status", "bot", "boot", "net", "apk", "docker", "poweroff", "exit"]
         if ISHBridge.shared.booted, !nativeOnly.contains(verb),
            let output = await ISHBridge.shared.run(raw) {
             append(output.isEmpty ? "(без виводу)" : output, .out)
@@ -235,6 +257,7 @@ final class KernariumRuntime: ObservableObject {
               mkdir <dir> | rm [-r] <path> | cp <src> <dst> | mv <src> <dst>
               df | free | ps | uptime | date | env
               bot start|stop|status|url    локальний бекенд SideBot на 127.0.0.1:8080
+              boot                 розпакувати Alpine і завантажити гостьове ядро iSH
               net                  адреси en0, loopback, знайдені сервіси
               apk                  встановлені .apk (Android)
               docker               що потрібно для контейнерів
@@ -243,6 +266,10 @@ final class KernariumRuntime: ObservableObject {
 
         case "clear":
             clear()
+
+        case "boot":
+            // Explicit only: the guest is never started by launching the app.
+            Task { @MainActor in await self.bootGuest() }
 
         case "status":
             refreshMemory()

@@ -78,15 +78,24 @@ final class SideBotModel: ObservableObject {
 
     private static let serverKey = "serverURL"
     private static let idroidKey = "idroidURL"
+    private var started = false
 
     private init() {
         serverURL = UserDefaults.standard.string(forKey: Self.serverKey) ?? "http://127.0.0.1:8080"
         idroidURL = UserDefaults.standard.string(forKey: Self.idroidKey) ?? ""
+        // Preparing the LiveContainer host only sets three globals; it touches no system service.
         SideBotLCRuntime.prepareHost(withURLScheme: "sidebot")
+    }
+
+    /// Everything that talks to iOS, run from `application(_:didFinishLaunchingWithOptions:)` and never from the
+    /// `App` initialiser: on iOS 17–27 the notification centre, the audio session, the location manager, an
+    /// `NWBrowser` and ActivityKit all misbehave — and a 1.0 build died — when they are touched before the app
+    /// has finished launching. The local server comes up here too, still before the first `WKWebView` load.
+    func startAfterLaunch() {
+        guard !started else { return }
+        started = true
         BackgroundServices.register()
         RuntimePaths.prepareDirectories()
-        // The local server comes up before the first web view load, and the MCP endpoint with it. Starting here
-        // (not in a view's onAppear) is what closes the `file://` race the live test caught.
         KernariumRuntime.shared.autoStart()
         MCPServer.shared.autoStart()
         CertificateStore.shared.load()

@@ -4,16 +4,18 @@ import UniformTypeIdentifiers
 
 @main
 struct SideBotApp: App {
+    @UIApplicationDelegateAdaptor(SideBotAppDelegate.self) private var appDelegate
     @StateObject private var model = SideBotModel.shared
     @ObservedObject private var language = LanguageStore.shared
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        // The local backend and the MCP endpoint come up with the process, before the first view exists: the web
-        // tab then never sees a listener that is still starting.
-        _ = SideBotModel.shared
-        KernariumRuntime.shared.autoStart()
-        MCPServer.shared.autoStart()
+        // Nothing that talks to a system service belongs here: this runs before UIApplicationMain, where
+        // UNUserNotificationCenter, AVAudioSession, CLLocationManager, NWBrowser and ActivityKit are not yet
+        // usable and take the process down. SideBotModel.shared is only built (stored defaults, no services);
+        // the local backend, the MCP endpoint and every registration happen in
+        // application(_:didFinishLaunchingWithOptions:) — still before the first view, so the web tab never
+        // sees a listener that is still starting.
     }
 
     var body: some Scene {
@@ -30,6 +32,16 @@ struct SideBotApp: App {
                     if phase == .active { model.didBecomeActive() }
                 }
         }
+    }
+}
+
+/// The launch order the crash report demanded: the app finishes launching first, then the services come up.
+@MainActor
+final class SideBotAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        SideBotModel.shared.startAfterLaunch()
+        return true
     }
 }
 

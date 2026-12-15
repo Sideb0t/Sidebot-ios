@@ -14,6 +14,9 @@ struct GameBrowser: View {
     @FocusState private var addressFocused: Bool
     @AppStorage("sidebot.gamepad.layout") private var layoutRaw = GamepadLayout.off.rawValue
     @AppStorage("sidebot.gameBrowser.desktopUA") private var desktopUA = false
+    @AppStorage("sidebot.gameBrowser.orientation") private var orientationRaw = GameOrientation.auto.rawValue
+    @AppStorage("sidebot.gameBrowser.noAds") private var noAds = false
+    @StateObject private var input = GameInputHub.shared
     @State private var showCheat = false
     @State private var cheatText = ""
     @State private var cheatPresets: [String] = (UserDefaults.standard.stringArray(forKey: "sidebot.cheats") ?? [])
@@ -51,8 +54,22 @@ struct GameBrowser: View {
             web.load(startURL)
             web.applyDesktopUserAgent(desktopUA)
             applyLayout()
+            input.web = web
+            input.startController()
+            GameOrientationLock.apply(GameOrientation(rawValue: orientationRaw) ?? .auto)
+            if noAds { applyNoAds(true) }
+        }
+        .onDisappear {
+            input.stopController()
+            input.stopGyroscope()
+            input.web = nil
+            GameOrientationLock.apply(.auto)
         }
         .onChange(of: layoutRaw) { _, _ in applyLayout() }
+        .onChange(of: orientationRaw) { _, newValue in
+            GameOrientationLock.apply(GameOrientation(rawValue: newValue) ?? .auto)
+        }
+        .onChange(of: noAds) { _, newValue in applyNoAds(newValue) }
         .onChange(of: desktopUA) { _, newValue in
             web.applyDesktopUserAgent(newValue)
             web.reload()
@@ -111,6 +128,39 @@ struct GameBrowser: View {
                 } label: {
                     Label(L10n.t("Чіт-код", "Cheat code", ru: "Чит-код", de: "Cheat-Code"), systemImage: "keyboard")
                 }
+                Divider()
+                // Bluetooth controller: the buttons arrive as the keys the page already listens for.
+                if let name = input.controllerName {
+                    Label(L10n.t("Контролер: \(name)", "Controller: \(name)", ru: "Контроллер: \(name)", de: "Controller: \(name)"),
+                          systemImage: "gamecontroller.fill")
+                } else {
+                    Label(L10n.t("Контролер не підключений", "No controller connected", ru: "Контроллер не подключён", de: "Kein Controller"),
+                          systemImage: "gamecontroller")
+                }
+                Button {
+                    input.toggleGyroscope()
+                } label: {
+                    Label(input.gyroscopeOn
+                          ? L10n.t("Гіроскоп як миша: ON", "Gyro as mouse: ON", ru: "Гироскоп как мышь: ON", de: "Gyro als Maus: ON")
+                          : L10n.t("Гіроскоп як миша", "Gyro as mouse", ru: "Гироскоп как мышь", de: "Gyro als Maus"),
+                          systemImage: input.gyroscopeOn ? "gyroscope" : "location.circle")
+                }
+                Menu {
+                    ForEach(GameOrientation.allCases) { orientation in
+                        Button {
+                            orientationRaw = orientation.rawValue
+                        } label: {
+                            Label(orientation.title, systemImage: orientationRaw == orientation.rawValue ? "checkmark" : "rectangle.on.rectangle")
+                        }
+                    }
+                } label: {
+                    Label(L10n.t("Поворот екрана", "Screen orientation", ru: "Поворот экрана", de: "Bildschirmausrichtung"),
+                          systemImage: "rotate.right")
+                }
+                Toggle(isOn: $noAds) {
+                    Label(L10n.t("Тільки гра (без реклами)", "Game only (no ads)", ru: "Только игра (без рекламы)", de: "Nur Spiel (keine Werbung)"),
+                          systemImage: "shield.lefthalf.filled")
+                }
                 ForEach(quickLinks) { link in
                     Button(link.name) {
                         if let url = URL(string: link.url) { web.load(url) }
@@ -166,6 +216,23 @@ struct GameBrowser: View {
         let layout = GamepadLayout(rawValue: layoutRaw) ?? .off
         web.overlayJS = layout == .off ? "" : GameOverlay.javascript(layout: layout)
         web.run(web.overlayJS)
+    }
+
+    /// Ad and pop-up hosts are blocked by a content rule list and the ad boxes are hidden; the largest canvas or
+    /// iframe is then stretched over the screen, so what is left is the game.
+    private func applyNoAds(_ enabled: Bool) {
+        guard enabled else {
+            web.run(GameInputJS.restorePage)
+            return
+        }
+        Task { @MainActor in
+            if let list = await GameAdFilter.ruleList(), !web.contentRulesAdded {
+                web.webView.configuration.userContentController.add(list)
+                web.contentRulesAdded = true
+            }
+            web.reload()
+            web.run(GameInputJS.focusGame)
+        }
     }
 
     private var cheatSheet: some View {
@@ -255,6 +322,8 @@ final class GameWebController: NSObject, ObservableObject, WKNavigationDelegate 
     @Published var progress: Double = 0
     @Published var loading = false
     @Published var title = ""
+    /// Whether the ad content rule list is already installed (adding it twice would stack it).
+    var contentRulesAdded = false
 
     private var observations: [NSKeyValueObservation] = []
 

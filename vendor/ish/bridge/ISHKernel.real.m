@@ -9,6 +9,19 @@
 //  child of PID 1 with pipes for stdout/stderr, which is what ISHShellExecutor does in nanoMuse.
 //  Nothing here is simulated: if the kernel is not linked, the class does not exist and SideBot says so.
 //
+//  Two rules keep this file from taking the app down, both learned from a live crash report:
+//
+//  1. `struct task` begins with `struct cpu_state`, and `emu/cpu.h` picks that struct from `GUEST_ARM64`.
+//     libish.a is built by meson with `-DGUEST_ARM64=1` (add_project_arguments in meson.build). If this
+//     file is compiled without the same define it gets the x86 `cpu_state` (≈448 bytes instead of ≈864),
+//     every field after `cpu` shifts by 0x1a0, `task->files` (0x450 in the library) reads 0x2b0 — which is
+//     NULL — and the first command dies with EXC_BAD_ACCESS at 0x8 on com.sidebot.ish.shell. project.yml
+//     passes the defines; the #error below refuses to build a bridge that would disagree with the library.
+//
+//  2. Booting sets `current` (a `__thread` variable), so the boot and every command run on the one serial
+//     kernel queue, and every task pointer is checked before it is dereferenced. A mismatch now returns an
+//     NSError the Linux tab prints instead of a SIGSEGV.
+//
 
 #import "ISHKernel.h"
 
@@ -35,6 +48,10 @@
 #include "fs/path.h"
 #include "fs/real.h"
 
+#if !defined(GUEST_ARM64)
+#error "Compile ISHKernel.real.m with -DGUEST_ARM64=1 (and the other meson project arguments): struct task embeds struct cpu_state, whose layout is chosen by GUEST_<arch>."
+#endif
+
 // The kernel calls exit_hook from under pids_lock, so the hook only records into this fixed
 // table — no allocation, no ObjC — and the waiting thread reads it back afterwards.
 #define SB_EXIT_SLOTS 128
@@ -48,7 +65,7 @@ static struct sb_exit_record g_exits[SB_EXIT_SLOTS];
 static pthread_mutex_t g_exit_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static void sb_exit_hook(struct task *task, int code) {
-    if (task == NULL) return;
+    if (task == NULL || IS_ERR(task)) return;
     pthread_mutex_lock(&g_exit_lock);
     int slot = -1;
     for (int i = 0; i < SB_EXIT_SLOTS; i++) {
@@ -78,8 +95,20 @@ static int sb_take_exit_code(int pid, int *code) {
     return found;
 }
 
+/// A task the bridge may touch. `files`, `fs`, `mm` and `group` are built by `construct_task`; a NULL in
+/// any of them means the headers of this file and of libish.a disagree about the struct layout.
+static BOOL sb_task_is_usable(struct task *task) {
+    if (task == NULL || IS_ERR(task)) return NO;
+    if (task->files == NULL || task->files->files == NULL) return NO;
+    if (task->mm == NULL || task->group == NULL || task->fs == NULL) return NO;
+    if (task->pid <= 0) return NO;
+    return YES;
+}
+
 // Defined in fs/fake.c; declared here so the bridge does not need iSH's internal-only header.
 extern const struct fs_ops fakefs;
+
+static void *sb_kernel_queue_key = &sb_kernel_queue_key;
 
 @interface ISHKernel ()
 @property (nonatomic, readwrite) BOOL isBooted;
@@ -100,8 +129,15 @@ extern const struct fs_ops fakefs;
 - (instancetype)init {
     if ((self = [super init])) {
         _shellQueue = dispatch_queue_create("com.sidebot.ish.shell", DISPATCH_QUEUE_SERIAL);
+        // Boot and every command share this queue: `current` is thread-local, so one thread owns the
+        // kernel's idea of the running task.
+        dispatch_queue_set_specific(_shellQueue, sb_kernel_queue_key, sb_kernel_queue_key, NULL);
     }
     return self;
+}
+
+- (BOOL)onKernelQueue {
+    return dispatch_get_specific(sb_kernel_queue_key) == sb_kernel_queue_key;
 }
 
 - (NSError *)errorWith:(NSString *)message code:(int)code {
@@ -109,14 +145,35 @@ extern const struct fs_ops fakefs;
                            userInfo:@{NSLocalizedDescriptionKey: message}];
 }
 
+- (NSError *)layoutError {
+    return [self errorWith:@"iSH kernel structures do not match libish (task->files is not where the headers say) — the bridge must be compiled with -DGUEST_ARM64=1"
+                      code:-7];
+}
+
 #pragma mark - Boot
 
 - (int)bootWithRootPath:(NSString *)rootPath {
+    if (self.isBooted) return 0;
+    if ([self onKernelQueue]) {
+        return [self bootOnKernelQueue:rootPath];
+    }
+    __block int result = -1;
+    dispatch_sync(self.shellQueue, ^{
+        result = [self bootOnKernelQueue:rootPath];
+    });
+    return result;
+}
+
+- (int)bootOnKernelQueue:(NSString *)rootPath {
     if (self.isBooted) return 0;
 
     NSString *dataPath = [rootPath stringByAppendingPathComponent:@"data"];
     if (![[NSFileManager defaultManager] fileExistsAtPath:dataPath]) {
         self.lastError = [self errorWith:[NSString stringWithFormat:@"no fakefs data at %@", dataPath] code:-2];
+        return -2;
+    }
+    if (![[NSFileManager defaultManager] fileExistsAtPath:[dataPath stringByAppendingPathComponent:@"bin/sh"]]) {
+        self.lastError = [self errorWith:[NSString stringWithFormat:@"no /bin/sh in the fakefs at %@", dataPath] code:-2];
         return -2;
     }
 
@@ -130,6 +187,12 @@ extern const struct fs_ops fakefs;
     if (err < 0) {
         self.lastError = [self errorWith:[NSString stringWithFormat:@"become_first_process failed: %d", err] code:err];
         return err;
+    }
+    struct task *init = current;
+    if (!sb_task_is_usable(init)) {
+        self.lastError = [self layoutError];
+        NSLog(@"ISHKernel: boot refused — init task is not usable (files=%p)", init ? (void *) init->files : NULL);
+        return -7;
     }
     current->thread = pthread_self();
 
@@ -150,6 +213,7 @@ extern const struct fs_ops fakefs;
     exit_hook = sb_exit_hook;
     self.rootPath = rootPath;
     self.isBooted = YES;
+    self.lastError = nil;
     NSLog(@"ISHKernel: booted Alpine fakefs at %@", dataPath);
     return 0;
 }
@@ -174,6 +238,13 @@ extern const struct fs_ops fakefs;
 - (void)runOnShellQueue:(NSString *)command
                 timeout:(NSTimeInterval)timeout
              completion:(SBKernelCompletion)completion {
+    // PID 1 is created by become_first_process on this same queue; without it there is nothing to fork.
+    struct task *init = pid_get_task(1);
+    if (!sb_task_is_usable(init)) {
+        if (completion) completion(nil, [self layoutError]);
+        return;
+    }
+
     int outPipe[2] = {-1, -1};
     int errPipe[2] = {-1, -1};
     if (pipe(outPipe) < 0 || pipe(errPipe) < 0) {
@@ -194,6 +265,21 @@ extern const struct fs_ops fakefs;
         return;
     }
     struct task *task = current;
+    if (!sb_task_is_usable(task)) {
+        // Never step on a task whose fd table we cannot see: this is the layout mismatch that crashed 1.0.
+        current = saved;
+        close(outPipe[0]); close(outPipe[1]);
+        close(errPipe[0]); close(errPipe[1]);
+        if (completion) completion(nil, [self layoutError]);
+        return;
+    }
+    if (task->files->size < 3) {
+        current = saved;
+        close(outPipe[0]); close(outPipe[1]);
+        close(errPipe[0]); close(errPipe[1]);
+        if (completion) completion(nil, [self errorWith:@"the new task has no fd table" code:-6]);
+        return;
+    }
 
     // stdin: /dev/null
     struct fd *inFD = adhoc_fd_create(&realfs_fdops);

@@ -36,11 +36,22 @@ echo "== Package IPA =="
 ./scripts/package-ipa.sh build/SideBot.xcarchive SideBot.ipa
 
 echo "== SideBotAgent.dylib =="
-xcodebuild -project SideBot.xcodeproj -target SideBotAgent \
-  -configuration Release -sdk iphoneos \
-  -derivedDataPath build/AgentDerived \
-  build CODE_SIGNING_ALLOWED=NO 2>&1 | tee agent-build-log.txt | tail -40
-cp build/AgentDerived/Build/Products/Release-iphoneos/SideBotAgent.dylib SideBotAgent.dylib
+# The archive already builds the dylib (target SideBotAgent is part of the app scheme with link:false), and
+# package-ipa.sh copies it out of the archive products into a fallback in build-log.txt. The separate
+# `xcodebuild -target` here used to rebuild it from scratch and was the step that failed CI while the dylib
+# itself was fine, so it is only a fallback now.
+if [ ! -f SideBotAgent.dylib ]; then
+  cp build/DerivedData/Build/Products/Release-iphoneos/SideBotAgent.dylib SideBotAgent.dylib 2>/dev/null || \
+  cp build/DerivedData/Build/Intermediates.noindex/ArchiveIntermediates/SideBot/BuildProductsPath/Release-iphoneos/SideBotAgent.dylib SideBotAgent.dylib 2>/dev/null || \
+  xcodebuild -project SideBot.xcodeproj -target SideBotAgent \
+    -configuration Release -sdk iphoneos \
+    -derivedDataPath build/AgentDerived \
+    build CODE_SIGNING_ALLOWED=NO 2>&1 | tee agent-build-log.txt | tail -40
+fi
+if [ ! -f SideBotAgent.dylib ] && [ -f build/AgentDerived/Build/Products/Release-iphoneos/SideBotAgent.dylib ]; then
+  cp build/AgentDerived/Build/Products/Release-iphoneos/SideBotAgent.dylib SideBotAgent.dylib
+fi
+[ -f SideBotAgent.dylib ] || { echo "SideBotAgent.dylib was not produced by the archive"; exit 1; }
 codesign -f -s - --timestamp=none SideBotAgent.dylib
 file SideBotAgent.dylib
 

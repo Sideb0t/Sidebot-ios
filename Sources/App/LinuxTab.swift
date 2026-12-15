@@ -207,6 +207,31 @@ struct KernariumScreen: View {
                     LinuxSurfaceStore.shared.surface = .andarium
                 }
             }
+
+            // The guest kernel is a separate, deliberate step: launching SideBot never boots Alpine by itself.
+            if ISHBridge.isLinked {
+                Button {
+                    Task { await kernarium.bootGuest() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: kernarium.guestRunning ? "checkmark.seal.fill" : "play.circle.fill")
+                            .font(.caption)
+                        Text(kernarium.guestRunning
+                             ? L10n.t("Гостьове ядро працює", "Guest kernel is running")
+                             : L10n.t("Завантажити ядро (Alpine)", "Boot kernel (Alpine)"))
+                            .font(.caption.weight(.semibold))
+                        Spacer()
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
+                    .padding(.horizontal, 10)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Theme.accent.opacity(kernarium.guestRunning ? 0.10 : 0.18)))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.accent.opacity(0.45)))
+                    .foregroundStyle(Theme.accent)
+                }
+                .buttonStyle(.plain)
+                .disabled(kernarium.guestRunning)
+            }
         }
     }
 
