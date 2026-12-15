@@ -145,15 +145,45 @@ def main() -> int:
         url = f"{MIRROR}/{BRANCH}/{record['repo']}/{ARCH}/{name}-{version}.apk"
         data = fetch(url)
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-            members = [m for m in tar.getmembers()
-                       if m.name not in (".PKGINFO", ".SIGN.RSA.alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub")
-                       and not m.name.startswith(".SIGN.")]
-            # Absolute symlinks (/etc/ssl/cert.pem) are correct inside the guest root, so trust the archive.
-            # Python 3.12+ defaults to the `data` filter, which rejects them; older versions have no filter arg.
-            try:
-                tar.extractall(rootfs, members=members, filter="fully_trusted")
-            except TypeError:
-                tar.extractall(rootfs, members=members)
+            # Directories and files first, links last: an absolute symlink such as /bin/sh → /bin/busybox
+            # would otherwise make a later write follow it out of the root (macOS then answers EROFS).
+            members = [m for m in tar.getmembers() if not m.name.startswith(".SIGN.")
+                       and m.name not in (".PKGINFO",)]
+            dirs = [m for m in members if m.isdir()]
+            files = [m for m in members if m.isfile()]
+            links = [m for m in members if m.issym()]
+            hard = [m for m in members if m.islnk()]
+
+            for m in dirs:
+                path = os.path.join(rootfs, m.name)
+                os.makedirs(path, exist_ok=True)
+                os.chmod(path, (m.mode & 0o777) | 0o700)
+
+            for m in files:
+                path = os.path.join(rootfs, m.name)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                if os.path.lexists(path):
+                    os.unlink(path)
+                source = tar.extractfile(m)
+                if source is None:
+                    continue
+                with open(path, "wb") as out:
+                    out.write(source.read())
+                os.chmod(path, m.mode & 0o777)
+
+            for m in links:
+                path = os.path.join(rootfs, m.name)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                if os.path.lexists(path):
+                    os.unlink(path)
+                os.symlink(m.linkname, path)
+
+            for m in hard:
+                path = os.path.join(rootfs, m.name)
+                target = os.path.join(rootfs, m.linkname)
+                if os.path.exists(target) and not os.path.lexists(path):
+                    os.makedirs(os.path.dirname(path), exist_ok=True)
+                    os.link(target, path)
         print(f"   {name}-{version}")
     return 0
 
