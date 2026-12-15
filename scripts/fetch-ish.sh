@@ -148,14 +148,15 @@ if [ -s "$BUILD/vdso/arm64/libvdso.so.elf" ]; then
   cp "$BUILD/vdso/arm64/libvdso.so.elf" "$OUT/resources/"
 fi
 
+# Headers keep their tree (emu/arch/arm64/cpu.h must not collide with emu/cpu.h); the project points its
+# header search path at include/, so `#include "kernel/fs.h"` resolves exactly like in the source tree.
 for dir in emu kernel fs util platform asbestos; do
-  mkdir -p "$OUT/include/ish/$dir"
-  find "$ISH_SRC/$dir" -name '*.h' -maxdepth 4 -exec cp {} "$OUT/include/ish/$dir/" \; 2>/dev/null || true
+  rsync -a --include='*/' --include='*.h' --exclude='*' "$ISH_SRC/$dir/" "$OUT/include/$dir/"
 done
 for header in debug.h misc.h xX_main_Xx.h; do
-  [ -f "$ISH_SRC/$header" ] && cp "$ISH_SRC/$header" "$OUT/include/ish/"
+  [ -f "$ISH_SRC/$header" ] && cp "$ISH_SRC/$header" "$OUT/include/"
 done
-[ -f "$BUILD/cpu-offsets.h" ] && cp "$BUILD/cpu-offsets.h" "$OUT/include/ish/"
+[ -f "$BUILD/cpu-offsets.h" ] && cp "$BUILD/cpu-offsets.h" "$OUT/include/"
 
 # The real host bridge (kept in the repo as .real.m so an unavailable build can fall back to a stub).
 cp "$OUT/bridge/ISHKernel.real.m" "$OUT/bridge/ISHKernel.m"
