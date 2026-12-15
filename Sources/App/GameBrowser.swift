@@ -12,6 +12,11 @@ struct GameBrowser: View {
     @State private var hudVisible = true
     @State private var address = ""
     @FocusState private var addressFocused: Bool
+    @AppStorage("sidebot.gamepad.layout") private var layoutRaw = GamepadLayout.off.rawValue
+    @AppStorage("sidebot.gameBrowser.desktopUA") private var desktopUA = false
+    @State private var showCheat = false
+    @State private var cheatText = ""
+    @State private var cheatPresets: [String] = (UserDefaults.standard.stringArray(forKey: "sidebot.cheats") ?? [])
 
     private struct QuickLink: Identifiable {
         let name: String
@@ -44,6 +49,17 @@ struct GameBrowser: View {
         .onAppear {
             if address.isEmpty { address = startURL.absoluteString }
             web.load(startURL)
+            web.applyDesktopUserAgent(desktopUA)
+            applyLayout()
+        }
+        .onChange(of: layoutRaw) { _, _ in applyLayout() }
+        .onChange(of: desktopUA) { _, newValue in
+            web.applyDesktopUserAgent(newValue)
+            web.reload()
+        }
+        .sheet(isPresented: $showCheat) {
+            cheatSheet
+                .presentationDetents([.height(260)])
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
@@ -79,6 +95,22 @@ struct GameBrowser: View {
             .buttonStyle(.plain)
 
             Menu {
+                ForEach(GamepadLayout.allCases) { layout in
+                    Button {
+                        layoutRaw = layout.rawValue
+                    } label: {
+                        Label(layout.title, systemImage: layoutRaw == layout.rawValue ? "checkmark" : "gamecontroller")
+                    }
+                }
+                Divider()
+                Toggle(isOn: $desktopUA) {
+                    Label(L10n.t("Desktop UA", "Desktop UA", ru: "Desktop UA", de: "Desktop UA"), systemImage: "desktopcomputer")
+                }
+                Button {
+                    showCheat = true
+                } label: {
+                    Label(L10n.t("Чіт-код", "Cheat code", ru: "Чит-код", de: "Cheat-Code"), systemImage: "keyboard")
+                }
                 ForEach(quickLinks) { link in
                     Button(link.name) {
                         if let url = URL(string: link.url) { web.load(url) }
@@ -130,6 +162,59 @@ struct GameBrowser: View {
         .background(.ultraThinMaterial)
     }
 
+    private func applyLayout() {
+        let layout = GamepadLayout(rawValue: layoutRaw) ?? .off
+        web.overlayJS = layout == .off ? "" : GameOverlay.javascript(layout: layout)
+        web.run(web.overlayJS)
+    }
+
+    private var cheatSheet: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 12) {
+                TextField(L10n.t("Текст чіт-коду", "Cheat code text", ru: "Текст чит-кода", de: "Cheat-Code-Text"),
+                          text: $cheatText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .font(.system(size: 13, design: .monospaced))
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.06)))
+                HStack {
+                    Button(L10n.t("Ввести", "Send", ru: "Ввести", de: "Senden")) {
+                        let text = cheatText.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !text.isEmpty else { return }
+                        if !cheatPresets.contains(text) {
+                            cheatPresets.insert(text, at: 0)
+                            UserDefaults.standard.set(Array(cheatPresets.prefix(12)), forKey: "sidebot.cheats")
+                        }
+                        web.run(GameOverlay.cheatJS(text))
+                        showCheat = false
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Spacer()
+                    Button(L10n.t("Закрити", "Close", ru: "Закрыть", de: "Schließen")) { showCheat = false }
+                }
+                if !cheatPresets.isEmpty {
+                    Text(L10n.t("Збережені", "Saved", ru: "Сохранённые", de: "Gespeichert"))
+                        .font(.caption).foregroundStyle(.secondary)
+                    ForEach(cheatPresets, id: \.self) { preset in
+                        Button {
+                            cheatText = preset
+                            web.run(GameOverlay.cheatJS(preset))
+                            showCheat = false
+                        } label: {
+                            Text(preset).font(.system(size: 12, design: .monospaced)).lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                Spacer()
+            }
+            .padding(16)
+            .background(Theme.background.ignoresSafeArea())
+            .navigationTitle(L10n.t("Чіт-код", "Cheat code", ru: "Чит-код", de: "Cheat-Code"))
+        }
+    }
+
     private func openAddress() {
         var raw = address.trimmingCharacters(in: .whitespacesAndNewlines)
         if raw.isEmpty { return }
@@ -163,8 +248,10 @@ enum Reynard {
 }
 
 @MainActor
-final class GameWebController: ObservableObject {
+final class GameWebController: NSObject, ObservableObject, WKNavigationDelegate {
     let webView: WKWebView
+    /// Re-injected after every navigation: a new document loses the overlay otherwise.
+    var overlayJS: String = ""
     @Published var progress: Double = 0
     @Published var loading = false
     @Published var title = ""
@@ -186,6 +273,8 @@ final class GameWebController: ObservableObject {
         webView.scrollView.backgroundColor = .black
         webView.allowsBackForwardNavigationGestures = true
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        super.init()
+        webView.navigationDelegate = self
         observations = [
             webView.observe(\.estimatedProgress) { [weak self] view, _ in
                 Task { @MainActor in self?.progress = view.estimatedProgress }
@@ -197,6 +286,21 @@ final class GameWebController: ObservableObject {
                 Task { @MainActor in self?.title = view.title ?? "" }
             },
         ]
+    }
+
+    nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        Task { @MainActor in
+            guard !self.overlayJS.isEmpty else { return }
+            self.run(self.overlayJS)
+        }
+    }
+
+    func run(_ javascript: String) {
+        webView.evaluateJavaScript(javascript, completionHandler: nil)
+    }
+
+    func applyDesktopUserAgent(_ desktop: Bool) {
+        webView.customUserAgent = desktop ? GameOverlay.desktopUserAgent : nil
     }
 
     func load(_ url: URL) {
