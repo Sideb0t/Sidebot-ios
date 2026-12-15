@@ -31,6 +31,14 @@ struct RomProfile: Identifiable, Codable, Hashable {
     var location: RomLocation?
     var note: String
     var colorHex: String
+    // The virtual iPhone this ROM pretends to be. Optional so profiles written by older builds still decode.
+    var deviceName: String? = nil
+    var language: String? = nil
+    var region: String? = nil
+    var appearance: String? = nil
+    var wallpaper: String? = nil
+    var faceIDPasscode: String? = nil
+    var clipboard: String? = nil
 
     var keychainNamespace: String {
         "com.kdt.livecontainer.shared" + (keychainGroupId == 0 ? "" : ".\(keychainGroupId)")
