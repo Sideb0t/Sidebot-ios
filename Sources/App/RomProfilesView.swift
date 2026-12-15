@@ -9,8 +9,7 @@ struct RomProfilesView: View {
     @ObservedObject private var library = GuestLibraryPublisher.shared
     @State private var editing: RomProfile?
     @State private var showNew = false
-    @State private var showCreate = false
-    @State private var workspaceID: String?
+
     @State private var newName = ""
     @State private var copyCurrent = false
     @State private var showImporter = false
@@ -25,7 +24,9 @@ struct RomProfilesView: View {
                 }
                 HStack(spacing: 10) {
                     Button {
-                        showCreate = true
+                        newName = ""
+                        copyCurrent = false
+                        showNew = true
                     } label: {
                         Label(L10n.t("Новий ROM", "New ROM"), systemImage: "plus")
                             .frame(maxWidth: .infinity)
@@ -54,16 +55,6 @@ struct RomProfilesView: View {
             .padding(.horizontal, 16)
             .padding(.top, 10)
             .padding(.bottom, 96)
-        }
-        .sheet(isPresented: $showCreate) {
-            RomCreateView()
-                .presentationDetents([.large])
-        }
-        .fullScreenCover(isPresented: Binding(get: { workspaceID != nil }, set: { if !$0 { workspaceID = nil } })) {
-            if let workspaceID {
-                RomWorkspaceView(profileID: workspaceID)
-                    .environmentObject(SideBotModel.shared)
-            }
         }
         .sheet(item: $editing) { profile in
             RomEditor(profile: profile) { updated in
@@ -168,21 +159,10 @@ struct RomProfilesView: View {
                     }
                 }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 6) {
-                    if isActive {
-                        Text(L10n.t("активний", "active"))
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(Theme.accent)
-                    }
-                    Button {
-                        workspaceID = profile.id
-                    } label: {
-                        Label(L10n.t("Відкрити", "Open", ru: "Открыть", de: "Öffnen"), systemImage: "iphone")
-                            .labelStyle(.iconOnly)
-                            .font(.system(size: 15))
-                            .foregroundStyle(Theme.accent)
-                    }
-                    .buttonStyle(.plain)
+                if isActive {
+                    Text(L10n.t("активний", "active"))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
                 }
             }
             .padding(12)
@@ -192,7 +172,6 @@ struct RomProfilesView: View {
                 .stroke(isActive ? Theme.accent.opacity(0.45) : Theme.stroke))
         }
         .buttonStyle(.plain)
-        .simultaneousGesture(TapGesture(count: 2).onEnded { workspaceID = profile.id })
         .contextMenu {
             Button {
                 editing = profile
