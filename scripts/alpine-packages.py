@@ -149,7 +149,11 @@ def main() -> int:
                        if m.name not in (".PKGINFO", ".SIGN.RSA.alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub")
                        and not m.name.startswith(".SIGN.")]
             # Absolute symlinks (/etc/ssl/cert.pem) are correct inside the guest root, so trust the archive.
-            tar.extractall(rootfs, members=members)
+            # Python 3.12+ defaults to the `data` filter, which rejects them; older versions have no filter arg.
+            try:
+                tar.extractall(rootfs, members=members, filter="fully_trusted")
+            except TypeError:
+                tar.extractall(rootfs, members=members)
         print(f"   {name}-{version}")
     return 0
 

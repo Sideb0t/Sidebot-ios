@@ -28,8 +28,12 @@ fetch_ish_stage() {
     return 0
   fi
   echo "== iSH-ARM64 + Alpine rootfs =="
-  "$ROOT/scripts/fetch-ish.sh" || { echo "iSH build failed — the Linux tab reports it"; return 0; }
+  "$ROOT/scripts/fetch-ish.sh" || { echo "iSH build failed — the Linux tab reports it"; }
   "$ROOT/scripts/fetch-alpine-rootfs.sh" || echo "Alpine rootfs not packed"
+  # xcodegen treats a missing resource as a spec error, so the project always gets a zip to bundle.
+  if [ ! -f "$ROOT/vendor/ish/resources/alpine-rootfs.zip" ]; then
+    (cd "$ROOT/vendor/ish/resources" && printf 'placeholder\n' > README.txt && zip -q -X alpine-rootfs.zip README.txt && rm README.txt)
+  fi
   return 0
 }
 
