@@ -280,22 +280,25 @@ struct RomSettingsView: View {
         NavigationStack {
             Form {
                 Section(header: Text(L10n.t("Загальні", "General", ru: "Общие", de: "Allgemein"))) {
-                    LabeledContent(L10n.t("Назва ROM", "ROM name", ru: "Название ROM", de: "ROM-Name"), value: profile.name)
-                    LabeledContent("Device Name", value: profile.deviceName?.isEmpty == false ? profile.deviceName! : "iPhone")
-                    TextField("Device Name", text: binding(\.deviceName))
-                    TextField(L10n.t("Модель", "Model", ru: "Модель", de: "Modell"), text: binding(\.deviceModel))
-                    TextField(L10n.t("Версія iOS", "iOS version", ru: "Версия iOS", de: "iOS-Version"), text: binding(\.iosVersion))
-                    TextField(L10n.t("Мова", "Language", ru: "Язык", de: "Sprache"), text: binding(\.language))
-                    TextField(L10n.t("Регіон", "Region", ru: "Регион", de: "Region"), text: binding(\.region))
+                    HStack {
+                        Text(L10n.t("Назва ROM", "ROM name", ru: "Название ROM", de: "ROM-Name"))
+                        Spacer()
+                        Text(profile.name).foregroundStyle(.secondary)
+                    }
+                    TextField("Device Name", text: optionalBinding(\.deviceName))
+                    TextField(L10n.t("Модель", "Model", ru: "Модель", de: "Modell"), text: stringBinding(\.deviceModel))
+                    TextField(L10n.t("Версія iOS", "iOS version", ru: "Версия iOS", de: "iOS-Version"), text: stringBinding(\.iosVersion))
+                    TextField(L10n.t("Мова", "Language", ru: "Язык", de: "Sprache"), text: optionalBinding(\.language))
+                    TextField(L10n.t("Регіон", "Region", ru: "Регион", de: "Region"), text: optionalBinding(\.region))
                     Picker(L10n.t("Оформлення", "Appearance", ru: "Оформление", de: "Erscheinungsbild"),
-                           selection: binding(\.appearance)) {
+                           selection: optionalBinding(\.appearance)) {
                         Text(L10n.t("Темне", "Dark", ru: "Тёмное", de: "Dunkel")).tag("dark")
                         Text(L10n.t("Світле", "Light", ru: "Светлое", de: "Hell")).tag("light")
                     }
                 }
 
                 Section(header: Text(L10n.t("Проксі", "Proxy", ru: "Прокси", de: "Proxy"))) {
-                    TextField("http://host:port", text: binding(\.proxy))
+                    TextField("http://host:port", text: stringBinding(\.proxy))
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
@@ -379,7 +382,7 @@ struct RomSettingsView: View {
         }
     }
 
-    private func binding(_ key: WritableKeyPath<RomProfile, String>) -> Binding<String> {
+    private func stringBinding(_ key: WritableKeyPath<RomProfile, String>) -> Binding<String> {
         Binding(get: { profile[keyPath: key] },
                 set: { value in
                     var next = profile
@@ -388,7 +391,7 @@ struct RomSettingsView: View {
                 })
     }
 
-    private func binding(_ key: WritableKeyPath<RomProfile, String?>) -> Binding<String> {
+    private func optionalBinding(_ key: WritableKeyPath<RomProfile, String?>) -> Binding<String> {
         Binding(get: { profile[keyPath: key] ?? "" },
                 set: { value in
                     var next = profile
