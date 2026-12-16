@@ -871,3 +871,27 @@ mod tests {
         clear_prompt();
     }
 }
+
+#[cfg(test)]
+mod live {
+    //! A network smoke test of the whole Apple stack — Anisette, the GrandSlam client, TLS — with an account that
+    //! does not exist, so Apple answers with its own refusal instead of anything happening to a real one. Run it by
+    //! hand: `cargo test -- --ignored --nocapture reaches_apple`.
+
+    use super::*;
+
+    #[test]
+    #[ignore]
+    fn reaches_apple() {
+        let storage = std::env::temp_dir().join(format!("sidebot-apple-selftest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&storage);
+        let result = crate::apple_runtime().block_on(sign_in(
+            "sidepickle.selftest.nonexistent@example.invalid",
+            "not-a-password",
+            "https://mac-ani.jkcoxson.com",
+            &storage,
+        ));
+        println!("sign_in -> {result:?}");
+        let _ = std::fs::remove_dir_all(&storage);
+    }
+}

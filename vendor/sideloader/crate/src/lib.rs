@@ -41,6 +41,11 @@ mod ui {
     fn log(tag: &str, text: &str) { eprintln!("[sideloader] {tag}: {text}") }
 }
 
+/// The Apple calls' runtime, for the live smoke test in `apple.rs`.
+pub(crate) fn apple_runtime() -> &'static tokio::runtime::Runtime {
+    runtime()
+}
+
 fn runtime() -> &'static tokio::runtime::Runtime {
     static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
     RT.get_or_init(|| {
