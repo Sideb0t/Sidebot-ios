@@ -147,7 +147,7 @@ enum AIAgent {
     static let maxToolRounds = 4
 
     static func systemPrompt(tools: [MCPToolInfo]) -> String {
-        prompt(tools: tools, compact: false)
+        systemPrompt(tools: tools, compact: false)
     }
 
     /// The system prompt. `compact` is for the on-device models: a 0.5B model reads a long rule list as part of the
@@ -158,7 +158,7 @@ enum AIAgent {
     /// and nothing said when *not* to call a tool. So the prompt now says plainly that chat and questions get plain
     /// text in the user's language, that a tool is for a real action or a real check, and that the JSON shape is never
     /// to be explained or repeated.
-    static func prompt(tools: [MCPToolInfo], compact: Bool) -> String {
+    static func systemPrompt(tools: [MCPToolInfo], compact: Bool) -> String {
         var lines: [String]
         if compact {
             lines = [
@@ -223,7 +223,7 @@ enum AIAgent {
     // MARK: Local llama.cpp
 
     static func localAnswer(modelPath: String, history: [AIMessage], prompt: String, tools: [MCPToolInfo]) async throws -> String {
-        var transcript: [(role: String, content: String)] = [("system", prompt(tools: tools, compact: true))]
+        var transcript: [(role: String, content: String)] = [("system", systemPrompt(tools: tools, compact: true))]
         for message in history.suffix(8) {
             transcript.append((message.role == .user ? "user" : "assistant", message.text))
         }
