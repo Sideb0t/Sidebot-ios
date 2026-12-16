@@ -413,6 +413,17 @@ final class LocalBotServer {
                 completion(200, "text/plain; charset=utf-8", Data(text.utf8))
             }
 
+        // The image a `tool_screenshot` / `tool_tapd {sub:'shot'}` answer points at.
+        case ("GET", "/agent-shot.png"):
+            Task { @MainActor in
+                if let data = LocalAgent.cachedScreenshot() ?? LocalAgent.windowScreenshot(), !data.isEmpty {
+                    LocalAgent.cacheScreenshot(data)
+                    completion(200, "image/png", data)
+                } else {
+                    completion(404, "text/plain; charset=utf-8", Data("no screenshot\n".utf8))
+                }
+            }
+
         case ("OPTIONS", _):
             completion(204, "text/plain", Data())
 
@@ -603,6 +614,268 @@ final class LocalBotServer {
     private static func formatSize(_ bytes: Int64) -> String {
         guard bytes > 0 else { return "" }
         return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    // MARK: Screen tools (agent.html, the terminal tab)
+
+    /// `tool_tapd` and the `tool_*` family: every branch is a real answer about this build. A screenshot is real
+    /// (SBAAgent's screen when it is loaded, otherwise SideBot's own window through the public API), a tap is
+    /// forwarded to SBAAgent, and what cannot work says why — never “only on an external SideBot server”.
+    @MainActor
+    private static func performTool(action: String, body: [String: Any], model: SideBotModel) async -> [String: Any] {
+        let sub = string(body, "sub").lowercased()
+
+        switch action {
+        case "tool_screenshot":
+            return await toolScreenshot()
+        case "tool_tap":
+            return await toolTap(x: LocalAgent.double(body["x"]), y: LocalAgent.double(body["y"]))
+        case "tool_swipe":
+            return await toolSwipe(x1: LocalAgent.double(body["x1"] ?? body["x"]), y1: LocalAgent.double(body["y1"] ?? body["y"]),
+                                  x2: LocalAgent.double(body["x2"]), y2: LocalAgent.double(body["y2"]),
+                                  ms: LocalAgent.double(body["ms"] ?? body["duration"]))
+        case "tool_home":
+            return await toolHome(model: model)
+        case "tool_text":
+            return await toolText(string(body, "text"))
+        case "tool_tapd_ai":
+            return await toolTapdAI(sub: sub, body: body)
+        case "tool_agent_run":
+            return ["ok": false, "running": false,
+                    "text": L10n.t("AI-агент керує екраном через модель, яка бачить знімок; у SideBot.ipa локальна модель текстова. Запустіть агента у вкладці AI (локальна модель або хмарний ключ) — кроки сценаріїв із «Пульта» виконуються тут через SBAAgent.",
+                                   "The AI agent drives the screen with a model that can see the screenshot; the local model in SideBot.ipa is text-only. Run the agent in the AI tab (local model or cloud key) — recorded scenario steps run here through SBAAgent.")]
+        default:
+            break
+        }
+
+        // tool_tapd
+        switch sub {
+        case "", "check", "status":
+            return await toolTapdStatus()
+        case "shot", "screenshot":
+            return await toolScreenshot()
+        case "tap":
+            return await toolTap(x: LocalAgent.double(body["x"]), y: LocalAgent.double(body["y"]))
+        case "drag":
+            return await toolSwipe(x1: LocalAgent.double(body["x1"]), y1: LocalAgent.double(body["y1"]),
+                                  x2: LocalAgent.double(body["x2"]), y2: LocalAgent.double(body["y2"]),
+                                  ms: LocalAgent.double(body["ms"]))
+        case "button":
+            return await toolButton(name: string(body, "name"))
+        case "type":
+            return await toolText(string(body, "text"))
+        case "home":
+            return await toolHome(model: model)
+        case "play", "run":
+            return await toolPlay(body: body)
+        case "play_status":
+            return ["ok": true, "running": LocalAgent.isPlaying, "ok_all": LocalAgent.playAllOK,
+                    "text": LocalAgent.playText]
+        case "stop":
+            LocalAgent.stopPlay()
+            return ["ok": true, "text": L10n.t("Сценарій зупинено.", "The scenario is stopped.")]
+        case "ddi":
+            return ["ok": false,
+                    "text": L10n.t("Developer Disk Image з SideBot.ipa не монтується: DDI ставить хост із кабелем. Для тапів у застосунку є SBAAgent на 127.0.0.1:\(LocalAgent.port).",
+                                   "A Developer Disk Image cannot be mounted from SideBot.ipa: a cabled host does that. Taps inside an app go through SBAAgent on 127.0.0.1:\(LocalAgent.port).")]
+        default:
+            return ["ok": false, "text": L10n.t("Невідомий крок tapd «\(sub)».", "Unknown tapd step “\(sub)”.")]
+        }
+    }
+
+    /// What the Автоклікер page can really do here: SBAAgent, the phone link (pair-verify with the pairing file) and
+    /// the honest limit of an app with no debugger.
+    @MainActor
+    private static func toolTapdStatus() async -> [String: Any] {
+        var lines: [String] = []
+        let agent = await LocalAgent.status()
+        lines.append(agent.text)
+        if SideloaderClient.isReal {
+            if SideloaderClient.pairingFile == nil {
+                lines.append(L10n.t("iPhone: файлу парування немає — зв'язок не перевіряється.",
+                                    "iPhone: there is no pairing file — the link is not checked."))
+            } else {
+                let found = await Task.detached(priority: .userInitiated) { SideloaderClient.checkFirst() }.value
+                switch found {
+                case .success(let answer):
+                    lines.append(L10n.t("iPhone: \(answer.endpoint) · \(answer.identity.name), iOS \(answer.identity.ios)",
+                                        "iPhone: \(answer.endpoint) · \(answer.identity.name), iOS \(answer.identity.ios)"))
+                case .failure(let failure):
+                    lines.append(L10n.t("iPhone: без відповіді — \(SideloaderClient.oneLine(failure.message))",
+                                        "iPhone: no answer — \(SideloaderClient.oneLine(failure.message))"))
+                }
+            }
+        } else {
+            lines.append(L10n.t("sideloader: у цій збірці заглушка.", "sideloader: a stub in this build."))
+        }
+        lines.append(agent.ok
+            ? L10n.t("Екран і тапи: через SBAAgent (127.0.0.1:\(LocalAgent.port)).",
+                     "Screen and taps: through SBAAgent (127.0.0.1:\(LocalAgent.port)).")
+            : L10n.t("Екран: знімок самого SideBot (публічний API). Тапи по інших застосунках без SBAAgent неможливі.",
+                     "Screen: a shot of SideBot itself (public API). Taps in other apps need SBAAgent."))
+        return ["ok": agent.ok, "text": lines.joined(separator: "\n")]
+    }
+
+    private static let noAgentTouch = L10n.t("Тап не надіслано: SBAAgent на 127.0.0.1:\(LocalAgent.port) не запущено, а iOS не дає застосунку синтезувати дотики в інший застосунок. Завантажте SBAAgent у потрібний застосунок або керуйте пристроєм через сервер SideBot.",
+                                              "The tap was not sent: SBAAgent on 127.0.0.1:\(LocalAgent.port) is not running, and iOS does not let an app synthesize touches into another app. Load SBAAgent into that app, or drive the device through a SideBot server.")
+
+    @MainActor
+    private static func toolScreenshot() async -> [String: Any] {
+        let stamp = Int(Date().timeIntervalSince1970)
+        if let data = await LocalAgent.screenshot(), !data.isEmpty {
+            LocalAgent.cacheScreenshot(data)
+            return ["ok": true, "image": "/agent-shot.png?ts=\(stamp)",
+                    "text": L10n.t("Екран від SBAAgent · 127.0.0.1:\(LocalAgent.port)",
+                                   "Screen from SBAAgent · 127.0.0.1:\(LocalAgent.port)")]
+        }
+        if let data = LocalAgent.windowScreenshot(), !data.isEmpty {
+            LocalAgent.cacheScreenshot(data)
+            return ["ok": true, "image": "/agent-shot.png?ts=\(stamp)",
+                    "text": L10n.t("SBAAgent не запущено: це екран самого SideBot.",
+                                   "SBAAgent is not running: this is SideBot's own screen.")]
+        }
+        return ["ok": false, "text": L10n.t("Не вдалося зняти екран.", "Could not take the screen.")]
+    }
+
+    @MainActor
+    private static func toolTap(x: Double?, y: Double?) async -> [String: Any] {
+        guard let x, let y else {
+            return ["ok": false, "text": L10n.t("Потрібні x і y у відсотках екрана.", "x and y in percent of the screen are required.")]
+        }
+        if let reply = await LocalAgent.post("/tap", ["x": LocalAgent.fraction(x), "y": LocalAgent.fraction(y)]) {
+            return ["ok": reply.ok, "text": reply.text]
+        }
+        return ["ok": false, "text": noAgentTouch]
+    }
+
+    @MainActor
+    private static func toolSwipe(x1: Double?, y1: Double?, x2: Double?, y2: Double?, ms: Double?) async -> [String: Any] {
+        guard let x1, let y1, let x2, let y2 else {
+            return ["ok": false, "text": L10n.t("Потрібні x1, y1, x2, y2 у відсотках екрана.",
+                                                "x1, y1, x2 and y2 in percent of the screen are required.")]
+        }
+        let payload: [String: Any] = ["x1": LocalAgent.fraction(x1), "y1": LocalAgent.fraction(y1),
+                                      "x2": LocalAgent.fraction(x2), "y2": LocalAgent.fraction(y2),
+                                      "duration": max(0.05, (ms ?? 400) / 1000)]
+        if let reply = await LocalAgent.post("/swipe", payload) {
+            return ["ok": reply.ok, "text": reply.text]
+        }
+        return ["ok": false, "text": noAgentTouch]
+    }
+
+    @MainActor
+    private static func toolButton(name: String) async -> [String: Any] {
+        let key = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !key.isEmpty else {
+            return ["ok": false, "text": L10n.t("Назва кнопки порожня.", "The button name is empty.")]
+        }
+        if let reply = await LocalAgent.post("/button", ["name": key]) {
+            return ["ok": reply.ok, "text": reply.text]
+        }
+        return ["ok": false, "text": noAgentTouch]
+    }
+
+    @MainActor
+    private static func toolText(_ text: String) async -> [String: Any] {
+        guard !text.isEmpty else {
+            return ["ok": false, "text": L10n.t("Текст порожній.", "The text is empty.")]
+        }
+        if let reply = await LocalAgent.post("/type", ["text": text, "enter": true]) {
+            return ["ok": reply.ok, "text": reply.text]
+        }
+        // No agent: the clipboard is the one thing that crosses into another app without a debugger.
+        UIPasteboard.general.string = text
+        return ["ok": false,
+                "text": L10n.t("Текст у буфері обміну. SBAAgent не запущено, а друкувати в іншому застосунку SideBot не може.",
+                               "The text is on the clipboard. SBAAgent is not running, and SideBot cannot type into another app.")]
+    }
+
+    @MainActor
+    private static func toolHome(model: SideBotModel) async -> [String: Any] {
+        if let reply = await LocalAgent.post("/button", ["name": "home"]) {
+            return ["ok": reply.ok, "text": reply.text]
+        }
+        if model.launchedApp != nil {
+            model.launchedApp = nil
+            return ["ok": true, "text": L10n.t("Гостьовий додаток закрито — SideBot на екрані.",
+                                               "The guest app is closed — SideBot is on screen.")]
+        }
+        return ["ok": false,
+                "text": L10n.t("Кнопку Home на iPhone з SideBot.ipa не натиснути; у контейнері ця дія закриває гостьовий додаток.",
+                               "The iPhone's Home button cannot be pressed from SideBot.ipa; inside the container this closes the guest app.")]
+    }
+
+    @MainActor
+    private static func toolLaunchApp(bundle: String, model: SideBotModel) async -> [String: Any] {
+        let needle = bundle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else {
+            return ["ok": false, "text": L10n.t("Не вказано bundle або схему.", "No bundle or scheme given.")]
+        }
+        if let app = model.installed.first(where: {
+            $0.bundleID.caseInsensitiveCompare(needle) == .orderedSame
+                || $0.displayName.caseInsensitiveCompare(needle) == .orderedSame
+        }) {
+            if let error = await model.launch(argument: app.bundleID, jit: false) {
+                return ["ok": false, "text": error]
+            }
+            return ["ok": true, "text": L10n.t("Запускаю \(app.displayName) у контейнері.",
+                                               "Launching \(app.displayName) in the container.")]
+        }
+        let raw = needle.contains("://") ? needle : "\(needle)://"
+        if let url = URL(string: raw), UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+            return ["ok": true, "text": L10n.t("Відкриваю \(needle).", "Opening \(needle).")]
+        }
+        return ["ok": false,
+                "text": L10n.t("«\(needle)» немає ні в контейнері, ні серед схем на цьому iPhone.",
+                               "“\(needle)” is neither in the container nor an installed URL scheme on this iPhone.")]
+    }
+
+    @MainActor
+    private static func toolPlay(body: [String: Any]) async -> [String: Any] {
+        let raw = (body["steps"] as? [[String: Any]]) ?? []
+        guard !raw.isEmpty else {
+            return ["ok": false, "text": L10n.t("Сценарій без кроків.", "The scenario has no steps.")]
+        }
+        let agent = await LocalAgent.status()
+        guard agent.ok else {
+            return ["ok": false, "text": noAgentTouch + "\n" + agent.text]
+        }
+        let interval = LocalAgent.double(body["interval_ms"]).map { $0 / 1000 } ?? 0.5
+        LocalAgent.play(steps: raw, interval: interval)
+        return ["ok": true, "running": true,
+                "text": L10n.t("Виконую \(raw.count) крок(ів) через SBAAgent.", "Playing \(raw.count) step(s) through SBAAgent.")]
+    }
+
+    @MainActor
+    private static func toolTapdAI(sub: String, body: [String: Any]) async -> [String: Any] {
+        switch sub {
+        case "status":
+            let agent = await LocalAgent.status()
+            let played = LocalAgent.playText
+            let text = played.isEmpty ? agent.text : agent.text + "\n" + played
+            return ["ok": true, "running": LocalAgent.isPlaying, "text": text]
+        case "get_cfg":
+            return ["ok": true, "record": WebSettings.bool("tapd_record"), "text": ""]
+        case "save_cfg":
+            if let record = body["record"] as? Bool { WebSettings.set("tapd_record", record) }
+            return ["ok": true, "text": L10n.t("Збережено.", "Saved.")]
+        case "rec_clear":
+            return ["ok": true, "text": L10n.t("Записи очищено.", "Records cleared.")]
+        case "stop":
+            LocalAgent.stopPlay()
+            return ["ok": true, "running": false, "text": L10n.t("Зупинено.", "Stopped.")]
+        case "run", "step":
+            return ["ok": false, "running": false,
+                    "text": L10n.t("AI-агент керує екраном через модель, яка бачить знімок; локальна модель у SideBot.ipa текстова. Запустіть агента у вкладці AI (локальна модель або хмарний ключ), а кроки «Пульта» виконуються тут через SBAAgent.",
+                                   "The AI agent drives the screen with a model that can see the screenshot; the local model in SideBot.ipa is text-only. Run the agent in the AI tab (local model or cloud key); Пульт steps run here through SBAAgent.")]
+        case "mcp_test", "mcp_start":
+            return ["ok": false,
+                    "text": L10n.t("MCP-сервер агента — окремий пакет. Вбудований MCP SideBot працює на 127.0.0.1:8787 (вкладка AI, «інструменти MCP»).",
+                                   "The agent's MCP server is a separate package. SideBot's own MCP runs on 127.0.0.1:8787 (AI tab, “MCP tools”).")]
+        default:
+            return ["ok": false, "text": L10n.t("Невідомий крок AI-агента «\(sub)».", "Unknown AI agent step “\(sub)”.")]
+        }
     }
 
     private static func provisioningData() -> Data? {
@@ -823,7 +1096,11 @@ final class LocalBotServer {
             }
             return stateReply(L10n.t("Дані відновлено зі знімка.", "Data restored from the snapshot."))
 
-        case "tool_launch_app", "launch", "open":
+        case "tool_launch_app":
+            // Also opens a URL scheme, which the plain «launch» does not: the agent page sends a bundle or a scheme.
+            return await toolLaunchApp(bundle: string(body, "bundle"), model: model)
+
+        case "launch", "open":
             let guest = string(body, "bundle").isEmpty
                 ? (string(body, "guest").isEmpty ? string(body, "name") : string(body, "guest"))
                 : string(body, "bundle")
@@ -1147,6 +1424,12 @@ final class LocalBotServer {
         case "tool_procs":
             let list = model.installed.map { ["name": $0.displayName, "bundle": $0.bundleID] }
             return ["ok": true, "items": list, "text": ""]
+
+        // The screen tools of the «AI Автоклікер» page (agent.html) and of the terminal tab. They answer for real
+        // through SBAAgent on 127.0.0.1:8788 when it is loaded, and say exactly what is missing when it is not.
+        case "tool_tapd", "tool_tapd_ai", "tool_screenshot", "tool_tap", "tool_swipe", "tool_home", "tool_text",
+             "tool_agent_run":
+            return await performTool(action: action, body: body, model: model)
 
         default:
             return ["ok": false,

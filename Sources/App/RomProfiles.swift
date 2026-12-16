@@ -44,6 +44,16 @@ struct RomProfile: Identifiable, Codable, Hashable {
         "com.kdt.livecontainer.shared" + (keychainGroupId == 0 ? "" : ".\(keychainGroupId)")
     }
 
+    /// The name to show. The default profile is created once, in whatever language was active then
+    /// (`RomStore.fallback`: «Основний» / “Main”), and its name is stored as data — showing it unchanged is what put
+    /// Russian and Ukrainian on one line (`3 приложений · ROM «Основний»`). Only that stock name is translated; a
+    /// name the user typed is always shown as typed.
+    var displayName: String {
+        let stock = ["Основний", "Основной", "Main", "Haupt"]
+        guard id == "main", stock.contains(name) else { return name }
+        return L10n.t("Основний", "Main", ru: "Основной", de: "Haupt")
+    }
+
     var subtitle: String {
         var parts: [String] = []
         parts.append(keychainGroupId == 0 ? L10n.t("спільний keychain", "shared keychain")
@@ -217,7 +227,7 @@ final class RomStore: ObservableObject {
 
     func romName(forApp app: GuestApp) -> String? {
         for profile in profiles where appsMap(for: profile)[app.bundleID] == app.dataUUID {
-            return profile.name
+            return profile.displayName
         }
         return nil
     }

@@ -6,9 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="SideBot">
-<link rel="apple-touch-icon" sizes="180x180" href="/sidebot-icon.png?v=2">
-<link rel="apple-touch-icon-precomposed" sizes="180x180" href="/sidebot-icon.png?v=2">
-<link rel="icon" type="image/png" href="/sidebot-icon.png?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="sidebot-icon.png?v=2">
+<link rel="apple-touch-icon-precomposed" sizes="180x180" href="sidebot-icon.png?v=2">
+<link rel="icon" type="image/png" href="sidebot-icon.png?v=2">
 <link rel="manifest" href="/manifest.json">
 <title>SideBot</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -1104,7 +1104,7 @@ html[data-storeview] #browseChrome{display:none!important}
   <div class="sheetbox">
     <h3 id="clipTitle" style="margin:0 0 12px;text-align:center">Ярлик на екран</h3>
     <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:14px">
-      <img id="clipPrevImg" src="/sidebot-icon.png" style="width:68px;height:68px;border-radius:16px;object-fit:cover;box-shadow:0 6px 20px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.18)" alt="">
+      <img id="clipPrevImg" src="sidebot-icon.png" style="width:68px;height:68px;border-radius:16px;object-fit:cover;box-shadow:0 6px 20px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.18)" alt="">
       <div id="clipPrevLbl" style="margin-top:6px;font-size:12px;font-weight:600;color:var(--text);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
     </div>
     <div style="margin-bottom:12px">
@@ -2436,7 +2436,7 @@ var _clipCtx = {bundle:'', jit:false, baseIcon:'', customImg:null, color:'', b64
 function _clipRenderPreview(){
   var imgEl = el('clipPrevImg'), lblEl = el('clipPrevLbl'), inp = el('clipNameInp');
   if(lblEl && inp) lblEl.textContent = inp.value.trim() || _clipCtx.bundle;
-  var src = _clipCtx.customImg || _clipCtx.baseIcon || '/sidebot-icon.png';
+  var src = _clipCtx.customImg || _clipCtx.baseIcon || 'sidebot-icon.png';
   if(!_clipCtx.color && !_clipCtx.customImg){
     _clipCtx.b64 = '';
     if(imgEl) imgEl.src = src;
@@ -2530,6 +2530,19 @@ function renderProfileList(){
   var lbtn = el('profLogoutBtn');
   if(lbtn) lbtn.classList.toggle('hidden', !S.profiles.length);
   if(!S.profiles.length){
+    /* In SideBot.ipa the signing profile is a .p12 the app imports itself; an Apple-ID form here would be a dead
+       end, so the sheet says where signing actually comes from. */
+    if(window.__sbNativeHost || (typeof S !== 'undefined' && S.backend === 'local')){
+      box.innerHTML = '<div class="resrow"><b>'
+        + esc(_l4('Підпис у SideBot.ipa — ваш .p12','Подпись в SideBot.ipa — ваш .p12','Signieren in SideBot.ipa — deine .p12','Signing in SideBot.ipa — your .p12'))
+        + '</b><div class="meta">'
+        + esc(_l4('Apple ID тут не потрібен: імпортуйте .p12 (і .mobileprovision) у Налаштуваннях застосунку або на кроці підпису в онбордингу.',
+                    'Apple ID здесь не нужен: импортируйте .p12 (и .mobileprovision) в настройках приложения или на шаге подписи в онбординге.',
+                    'Hier ist keine Apple ID nötig: importiere die .p12 (und .mobileprovision) in den App-Einstellungen oder im Signierschritt des Onboardings.',
+                    'No Apple ID here: import the .p12 (and .mobileprovision) in the app settings or in the onboarding signing step.'))
+        + '</div></div>';
+      return;
+    }
     box.innerHTML = '<div class="resrow"><b>'+esc(T('noProfiles'))+'</b><div class="meta">'+esc(T('noProfilesHint'))+'</div></div>';
     return;
   }
@@ -3758,7 +3771,7 @@ function openAppDetail(h){
     ov.addEventListener('click', function(ev){ if(ev.target === ov) ov.style.display = 'none'; });
     el('adCloseX').addEventListener('click', function(){ ov.style.display = 'none'; });
   }
-  el('adIcon').src = h.icon || '/sidebot-icon.png';
+  el('adIcon').src = h.icon || 'sidebot-icon.png';
   el('adName').textContent = h.name || h.bundle || '';
   el('adDev').textContent = h.dev || h.source || '';
   var badges = [];
@@ -3800,12 +3813,12 @@ function openAppDetail(h){
   ov.style.display = 'flex';
 }
 var INSTALL_DESTS = [
-  ['phone', 'SideBot', '/sidebot-icon.png'],
+  ['phone', 'SideBot', 'sidebot-icon.png'],
   ['lc1', 'SideBot 1', '/livecontainer-icon.png'],
   ['lc2', 'SideBot 2', '/livecontainer-icon.png'],
   ['lc3', 'SideBot 3', '/livecontainer-icon.png'],
-  ['sidestore', 'SideBot', '/sidestore-icon.png'],
-  ['altstore', 'SideBot', '/altstore-icon.png'],
+  ['sidestore', 'SideBot', 'sidestore-icon.png'],
+  ['altstore', 'SideBot', 'altstore-icon.png'],
   ['flekdeck', 'FlekDeck', '/flekdeck-icon.png'],
   ['ota', 'OTA', 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22%237dd3fc%22%20stroke-width=%222%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M12%203v11%22/%3E%3Cpath%20d=%22M7.5%209.5L12%2014l4.5-4.5%22/%3E%3Cpath%20d=%22M4%2019h16%22/%3E%3C/svg%3E']
 ];
@@ -6008,9 +6021,9 @@ function renderSettings(){
      job the bot can positively identify as running on mobile data. */
   el('cellCard').innerHTML = '<div class="row" style="flex-direction:column;align-items:stretch;gap:8px;cursor:default"><span>'+esc(T('themeLbl'))+'</span>'
     + '<div style="display:flex;gap:6px">'
-    + '<button class="btn '+(getTheme()==='sidebot'?'':'ghost')+' sb-thm" data-t="sidebot" style="flex:1;padding:9px 6px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px"><img src="/sidebot-icon.png?v=1" class="sb-thm-ic" alt="">SideBot</button>'
-    + '<button class="btn '+(getTheme()==='altstore'?'':'ghost')+' sb-thm" data-t="altstore" style="flex:1;padding:9px 6px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px"><img src="/altstore-icon.png?v=1" class="sb-thm-ic" alt="">SideBot</button>'
-    + '<button class="btn '+(getTheme()==='sidestore'?'':'ghost')+' sb-thm" data-t="sidestore" style="flex:1;padding:9px 6px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px"><img src="/sidestore-icon.png?v=1" class="sb-thm-ic" alt="">SideBot</button>'
+    + '<button class="btn '+(getTheme()==='sidebot'?'':'ghost')+' sb-thm" data-t="sidebot" style="flex:1;padding:9px 6px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px"><img src="sidebot-icon.png?v=1" class="sb-thm-ic" alt="">SideBot</button>'
+    + '<button class="btn '+(getTheme()==='altstore'?'':'ghost')+' sb-thm" data-t="altstore" style="flex:1;padding:9px 6px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px"><img src="altstore-icon.png?v=1" class="sb-thm-ic" alt="">SideBot</button>'
+    + '<button class="btn '+(getTheme()==='sidestore'?'':'ghost')+' sb-thm" data-t="sidestore" style="flex:1;padding:9px 6px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px"><img src="sidestore-icon.png?v=1" class="sb-thm-ic" alt="">SideBot</button>'
     + '</div></div>'
     + '<button class="row" id="cellRow"><span style="display:inline-flex;align-items:center;gap:10px"><svg class="sb-svg" viewBox="0 0 24 24"><path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 20V4"/></svg><span>'+esc(String(T('cellRow')||'').replace(/^[^\wА-Яа-яІіЇїЄєҐґ]+/u,''))+'<br><span class="meta">'+esc(T('cellRowMeta'))+'</span></span></span><span class="pill '+(S.cell?'on':'')+'">'+(S.cell?'ON':'OFF')+'</span></button>'
     + (S.cell ? '<div class="row" style="gap:8px;cursor:default"><button class="btn" id="btnCellOff" style="flex:1;padding:10px;font-size:13px">TurnOffData</button><button class="btn" id="btnCellNotify" style="flex:1;padding:10px;font-size:13px">'+esc(T('cellNotifyBtn'))+'</button></div>' : '')
@@ -6724,6 +6737,83 @@ if(!S.loaded){ refreshState(); }
   var backBtn = document.getElementById('obBackBtn');
   var pairInput = document.getElementById('obPairFile');
   var reopenBtn = document.getElementById('obReopenBtn');
+  /* In SideBot.ipa there is no Apple-ID login: the bundled backend answers `provision_start` with a refusal and
+     signing is done with the user's own .p12 (+ .mobileprovision). The native side pushes its signing state over
+     the app bridge, so this step can show what is actually configured instead of inviting a password that could
+     never be used. */
+  window.__sbNativeCert = window.__sbNativeCert || null;
+  try{
+    if(window.sidebot && typeof window.sidebot.onState === 'function'){
+      window.sidebot.onState(function(st){
+        if(st && st.cert && typeof st.cert === 'object'){
+          window.__sbNativeCert = st.cert;
+          if(step === 3 && ov && !ov.classList.contains('hidden')) renderOb();
+        }
+      });
+    }
+  }catch(e){}
+  function obSignsItself(){
+    return !!(window.__sbNativeHost || (typeof S !== 'undefined' && S.backend === 'local'));
+  }
+  function obCert(){
+    var c = window.__sbNativeCert;
+    var fromPage = (typeof S !== 'undefined' && S.cert) ? S.cert : null;
+    var days = (c && typeof c.days === 'number') ? c.days : (fromPage && typeof fromPage.n === 'number' ? fromPage.n : -1);
+    var configured = c ? !!c.configured : days >= 0;
+    var team = c ? (c.team || '') : ((fromPage && fromPage.a) || '');
+    return { configured: configured, days: days, team: team };
+  }
+  function renderObSigning(){
+    var cert = obCert();
+    var status = cert.configured
+      ? '✅ ' + _l4('Сертифікат імпортовано','Сертификат импортирован','Zertifikat importiert','Certificate imported')
+        + (cert.team ? ' · Team ' + esc(cert.team) : '')
+        + (cert.days >= 0 ? ' · ' + cert.days + _l4(' дн.',' дн.',' T.',' d') : '')
+      : '⚠️ ' + _l4('Сертифікат ще не імпортовано.','Сертификат ещё не импортирован.','Zertifikat noch nicht importiert.','No certificate imported yet.');
+    body.innerHTML = '<div class="ob-badge">📄</div>'
+      + '<h2 class="ob-title">' + _l4('Підпис у SideBot.ipa','Подпись в SideBot.ipa','Signieren in SideBot.ipa','Signing in SideBot.ipa') + '</h2>'
+      + '<p class="ob-desc">' + _l4('Тут Apple ID не потрібен. SideBot підписує додатки вашим .p12, а .mobileprovision показує, скільки живе підпис; до серверів Apple застосунок не звертається.',
+                                      'Здесь Apple ID не нужен. SideBot подписывает приложения вашим .p12, а .mobileprovision показывает, сколько живёт подпись; к серверам Apple приложение не обращается.',
+                                      'Hier ist keine Apple ID nötig. SideBot signiert mit deiner .p12, die .mobileprovision zeigt die Restlaufzeit; Apple-Server werden nicht kontaktiert.',
+                                      'No Apple ID here. SideBot signs with your .p12, and the .mobileprovision shows how long the signature lasts; the app never contacts Apple servers.') + '</p>'
+      + '<div class="ob-card">' + status + '</div>'
+      + '<div class="ob-card" style="display:flex;flex-direction:column;gap:10px">'
+      + '<input id="obP12Pw" type="password" autocomplete="off" placeholder="' + _l4('Пароль .p12 (якщо є)','Пароль .p12 (если есть)','Passwort der .p12 (falls vorhanden)','.p12 password (if any)') + '" style="width:100%;padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.35);color:#fff;font-size:14px;box-sizing:border-box">'
+      + '<button class="ob-btn" id="obPickP12" type="button" style="padding:12px;font-size:14px">📄 ' + _l4('Імпорт .p12','Импорт .p12','.p12 importieren','Import .p12') + '</button>'
+      + '<button class="ob-btn sec" id="obPickProv" type="button" style="padding:12px;font-size:14px">📎 ' + _l4('Імпорт .mobileprovision','Импорт .mobileprovision','.mobileprovision importieren','Import .mobileprovision') + '</button>'
+      + '<div id="obSignMsg" style="font-size:12px;opacity:.8;line-height:1.35"></div>'
+      + '</div>';
+    foot.innerHTML = '<button class="ob-btn" id="obNext">' + t('next') + '</button>'
+      + '<button class="ob-btn sec" id="obSkipSign">' + _l4('Пропустити цей крок','Пропустить этот шаг','Diesen Schritt überspringen','Skip this step') + '</button>';
+    foot.querySelector('#obNext').addEventListener('click', function(){ step = 4; renderOb(); });
+    foot.querySelector('#obSkipSign').addEventListener('click', function(){ step = 4; renderOb(); });
+    function signMsg(text, bad){
+      var m = body.querySelector('#obSignMsg');
+      if(!m) return;
+      m.style.color = bad ? '#ff453a' : 'rgba(255,255,255,.8)';
+      m.textContent = text;
+    }
+    var pickP12 = body.querySelector('#obPickP12');
+    if(pickP12) pickP12.addEventListener('click', function(){
+      var pw = (body.querySelector('#obP12Pw') && body.querySelector('#obP12Pw').value) || '';
+      if(window.sidebot && window.sidebot.post){
+        window.sidebot.post('pickP12', {password: pw});
+        signMsg(_l4('Відкрито «Файли» — виберіть .p12.','Открыты «Файлы» — выберите .p12.','„Dateien“ ist offen — wähle die .p12.','Files is open — pick the .p12.'));
+      } else {
+        signMsg(_l4('Імпорт .p12 працює лише в застосунку SideBot.','Импорт .p12 работает только в приложении SideBot.','.p12-Import gibt es nur in der SideBot-App.','.p12 import only works inside the SideBot app.'), true);
+      }
+    });
+    var pickProv = body.querySelector('#obPickProv');
+    if(pickProv) pickProv.addEventListener('click', function(){
+      if(window.sidebot && window.sidebot.post){
+        window.sidebot.post('pickProvision');
+        signMsg(_l4('Відкрито «Файли» — виберіть .mobileprovision.','Открыты «Файлы» — выберите .mobileprovision.','„Dateien“ ist offen — wähle die .mobileprovision.','Files is open — pick the .mobileprovision.'));
+      } else {
+        signMsg(_l4('Імпорт .mobileprovision працює лише в застосунку SideBot.','Импорт .mobileprovision работает только в приложении SideBot.','.mobileprovision-Import gibt es nur in der SideBot-App.','.mobileprovision import only works inside the SideBot app.'), true);
+      }
+    });
+    try{ if(window.sidebot && typeof window.sidebot.refresh === 'function') window.sidebot.refresh(); }catch(e){}
+  }
   window.sbDownloadFile = function(url, fname, btn, msg404){
     fetch(url, {cache:'no-store'}).then(function(r){
       if(!r.ok) throw new Error((r.status === 404 && msg404) ? msg404 : ('HTTP ' + r.status));
@@ -7307,7 +7397,7 @@ if(!S.loaded){ refreshState(); }
     if(backBtn) backBtn.classList.toggle('hidden', step === 0 || step === total - 1);
     body.innerHTML = ''; foot.innerHTML = '';
     if(step === 0){
-      body.innerHTML = '<img class="ob-icon" src="/sidebot-icon.png?v=2" alt="SideBot">'
+      body.innerHTML = '<img class="ob-icon" src="sidebot-icon.png?v=2" alt="SideBot">'
         + '<h2 class="ob-title">' + t('wTitle') + '</h2>'
         + '<p class="ob-desc">' + t('wDesc') + '</p>'
         + '<div class="ob-langs">'
@@ -7429,6 +7519,8 @@ if(!S.loaded){ refreshState(); }
         }).catch(function(){ vpnMsg = t('vFail'); renderOb(); });
       });
       foot.querySelector('#obNext').addEventListener('click', function(){ step = 3; renderOb(); });
+    } else if(step === 3 && obSignsItself()){
+      renderObSigning();
     } else if(step === 3){
       var profs = (typeof S !== 'undefined' && Array.isArray(S.profiles)) ? S.profiles : [];
       var ANIS = [
@@ -7708,7 +7800,8 @@ if(!S.loaded){ refreshState(); }
     try{ done = localStorage.getItem('sidebot_ob_done') === '1'; }catch(e){}
     if(!done){
       var hasP = !!(typeof S !== 'undefined' && S.has_pairing);
-      var hasA = !!(typeof S !== 'undefined' && Array.isArray(S.profiles) && S.profiles.length > 0);
+      var hasA = !!(typeof S !== 'undefined' && Array.isArray(S.profiles) && S.profiles.length > 0)
+        || (obSignsItself() && obCert().configured);
       if(!hasP || !hasA) openOb();
     }
   }, 450);

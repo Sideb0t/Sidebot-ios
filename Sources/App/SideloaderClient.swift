@@ -112,20 +112,39 @@ enum SideloaderClient {
     }
 
     /// The first endpoint of `defaultEndpoints` that answers pair-verify, with what it said.
+    ///
+    /// When nothing answers, the failure carries one line per address tried (`endpoint — result`) plus what the
+    /// local-link browse found, so a `_remotepairing._tcp` service that answered with an error is visible instead
+    /// of being replaced by whichever address happened to be tried last.
     static func checkFirst(pairing: String? = nil) -> Result<(endpoint: String, identity: Identity), SideloaderFailure> {
         guard let pairing = pairing ?? pairingFile else {
             return .failure(SideloaderFailure(message: L10n.t("Немає файлу парування.",
                                                              "There is no pairing file.")))
         }
-        var last = SideloaderFailure(message: L10n.t("Жодна адреса не відповіла.",
-                                                      "No address answered."))
-        for endpoint in defaultEndpoints {
+        let endpoints = defaultEndpoints
+        var tried: [String] = []
+        for endpoint in endpoints {
             switch check(endpoint: endpoint, pairing: pairing) {
             case .success(let identity): return .success((endpoint, identity))
-            case .failure(let failure): last = failure
+            case .failure(let failure):
+                tried.append("\(endpoint) — \(oneLine(failure.message))")
             }
         }
-        return .failure(last)
+        let header = endpoints.isEmpty
+            ? L10n.t("Жодної адреси для перевірки немає.", "There is no address to check.")
+            : L10n.t("Жодна адреса не відповіла (\(endpoints.count)):", "No address answered (\(endpoints.count)):")
+        let lines = tried.map { "• \($0)" }.joined(separator: "\n")
+        let message = ([header] + (lines.isEmpty ? [] : [lines]) + [SideloaderEndpoints.summaryLine()])
+            .joined(separator: "\n")
+        return .failure(SideloaderFailure(message: message))
+    }
+
+    /// A library message as one diagnostic line: no newlines, no repeated whitespace, capped at 140 characters.
+    static func oneLine(_ text: String) -> String {
+        let collapsed = text.split(whereSeparator: { $0.isWhitespace || $0.isNewline })
+            .joined(separator: " ")
+        guard collapsed.count > 140 else { return collapsed.isEmpty ? "—" : collapsed }
+        return String(collapsed.prefix(139)) + "…"
     }
 
     /// Installs into the first endpoint that answers.

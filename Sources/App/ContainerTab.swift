@@ -368,7 +368,7 @@ struct ContainerTab: View {
 
     private var footer: some View {
         VStack(spacing: 4) {
-            Text(L10n.t("\(visibleIPAApps.count + apkApps.count) додатків · ROM «\(activeROM.name)»", "\(visibleIPAApps.count + apkApps.count) apps · ROM “\(activeROM.name)”", ru: "\(visibleIPAApps.count + apkApps.count) приложений · ROM «\(activeROM.name)»", de: "\(visibleIPAApps.count + apkApps.count) der Bewerbungen · ROM „\(activeROM.name)“"))
+            Text(L10n.t("\(visibleIPAApps.count + apkApps.count) додатків · ROM «\(activeROM.displayName)»", "\(visibleIPAApps.count + apkApps.count) apps · ROM “\(activeROM.displayName)”", ru: "\(visibleIPAApps.count + apkApps.count) приложений · ROM «\(activeROM.displayName)»", de: "\(visibleIPAApps.count + apkApps.count) der Bewerbungen · ROM „\(activeROM.displayName)“"))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
             if !activeROM.subtitle.isEmpty {
@@ -391,7 +391,7 @@ struct ContainerTab: View {
     private func banner(for app: GuestApp) -> some View {
         GuestAppBanner(app: app,
                        tint: IconTint.color(for: app.icon, key: app.bundleID),
-                       romName: roms.romName(forApp: app) ?? activeROM.name,
+                       romName: roms.romName(forApp: app) ?? activeROM.displayName,
                        isJIT: isJIT(app),
                        isRunning: runtime.isRunning(app.bundleID),
                        notices: notices.count(app.bundleID),
@@ -405,7 +405,7 @@ struct ContainerTab: View {
 
     private func apkBanner(_ entry: AndroidStore.Entry) -> some View {
         AndroidAppBanner(entry: entry,
-                         romName: activeROM.name,
+                         romName: activeROM.displayName,
                          onRun: { android.attemptInterp = false; android.attempt = entry })
         .contextMenu {
             Button {
@@ -747,14 +747,16 @@ struct GuestAppBanner: View {
                     if isWorking {
                         ProgressView().controlSize(.small).tint(.white)
                     } else {
+                        // The pill is sized by its text plus a real inset: «Запустить» used to touch the green edge.
                         Text(L10n.t("Запустити", "Run"))
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.system(size: 13, weight: .bold))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.7)
+                            .minimumScaleFactor(0.8)
+                            .padding(.horizontal, 14)
                     }
                 }
                 .foregroundStyle(.white)
-                .frame(width: 72, height: 32)
+                .frame(minWidth: 78, minHeight: 32)
                 .background(Capsule().fill(Color(tint).opacity(0.95)))
             }
             .buttonStyle(.plain)
@@ -818,11 +820,12 @@ struct AndroidAppBanner: View {
             Spacer(minLength: 4)
             Button(action: onRun) {
                 Text(L10n.t("Запустити", "Run"))
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: 13, weight: .bold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.8)
+                    .padding(.horizontal, 14)
                     .foregroundStyle(.white)
-                    .frame(width: 72, height: 32)
+                    .frame(minWidth: 78, minHeight: 32)
                     .background(Capsule().fill(Color.green.opacity(0.85)))
             }
             .buttonStyle(.plain)

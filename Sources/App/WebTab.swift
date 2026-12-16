@@ -32,6 +32,10 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate {
         // JS bridge: window.webkit.messageHandlers.sidebot + window.sidebotReceive(state).
         configuration.userContentController.addUserScript(
             WKUserScript(source: SideBotBridgeScript.source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // The native tabs are the bottom bar: the page's own bottom navigation is replaced by a compact top row
+        // (see `NativeChromeScript`), so the screen never carries two bars one above the other.
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: NativeChromeScript.source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         configuration.userContentController.add(bridge, name: SideBotWebBridge.handlerName)
@@ -193,6 +197,17 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate {
             model?.serverMode = "offline"
         }
         pushState()
+        applyNativeChrome()
+    }
+
+    /// One bar at a time. While the native tab bar is on screen, the page hides its own `nav.tabbar` and offers the
+    /// same five sections in a compact row under the header (`#sbNativeSections`); when the bar folds away, the
+    /// page's own bottom navigation is the only navigation again. The page's language follows the app's.
+    func applyNativeChrome() {
+        let chrome = TabChrome.shared
+        let oneBar = chrome.globalBarVisible || chrome.pinned
+        let language = L10n.language.rawValue
+        webView.evaluateJavaScript("window.__sbNativeChrome && window.__sbNativeChrome(\(oneBar), '\(language)')")
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -244,6 +259,133 @@ struct WebViewContainer: UIViewRepresentable {
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 }
 
+/// Injected into `sidebot.html` when it runs inside SideBot.ipa.
+///
+/// The page was written for a browser tab and carries its own bottom navigation (`nav.tabbar`). The native app has
+/// the same job in its own bottom bar, so with both up the screen carries two bars one above the other (IMG_3224).
+/// The script hides the page's bar while the native one is on screen and puts the same five sections into a compact
+/// row under the header, built from the page's own buttons so the icons, labels and translations stay the page's.
+/// It also carries the app's interface language into the page, so a Russian app never shows a Ukrainian nav.
+///
+/// Nothing here exists outside the app: a browser or the Minis Web Clip gets the page exactly as written.
+enum NativeChromeScript {
+    static let source: String = #"""
+(function () {
+  window.__sbNativeHost = true;
+
+  var CSS = [
+    'html.sb-one-bar nav.tabbar{display:none!important}',
+    'html.sb-one-bar #uiScaleInner{padding-bottom:calc(14px + env(safe-area-inset-bottom))!important}',
+    '#sbNativeSections{display:none;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:2px 1px 10px;margin:0;scrollbar-width:none}',
+    'html.sb-one-bar #sbNativeSections{display:flex}',
+    '#sbNativeSections::-webkit-scrollbar{display:none}',
+    '#sbNativeSections button{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 13px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#cbd5e1;font-size:12.5px;font-weight:700;white-space:nowrap;cursor:pointer}',
+    '#sbNativeSections button.on{background:linear-gradient(180deg,rgba(59,130,246,.95),rgba(37,99,235,.95));border-color:rgba(147,197,253,.5);color:#fff;box-shadow:0 6px 16px rgba(37,99,235,.32)}',
+    '#sbNativeSections button .ic{display:flex;align-items:center;justify-content:center;width:18px;height:18px;flex:0 0 18px}',
+    '#sbNativeSections button .ic svg{width:16px;height:16px;display:block}'
+  ].join('\n');
+
+  function ensureStyle() {
+    if (document.getElementById('sbNativeChromeStyle')) return;
+    var style = document.createElement('style');
+    style.id = 'sbNativeChromeStyle';
+    style.textContent = CSS;
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  function currentTab() {
+    var active = document.querySelector('nav.tabbar button[data-tab].active');
+    return (active && active.getAttribute('data-tab')) || window._curTab || 'apps';
+  }
+
+  function sync() {
+    var row = document.getElementById('sbNativeSections');
+    if (!row) return;
+    var now = currentTab();
+    Array.prototype.forEach.call(row.querySelectorAll('button[data-tab]'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-tab') === now);
+    });
+  }
+
+  function build() {
+    var row = document.getElementById('sbNativeSections');
+    if (!row) return;
+    var nav = document.querySelector('nav.tabbar');
+    if (!nav) return;
+    if (row.getAttribute('data-built') === '1' && row.querySelectorAll('button[data-tab]').length) { sync(); return; }
+    row.innerHTML = '';
+    Array.prototype.forEach.call(nav.querySelectorAll('button[data-tab]'), function (src) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('data-tab', src.getAttribute('data-tab'));
+      b.innerHTML = src.innerHTML;
+      b.addEventListener('click', function () {
+        if (typeof window.showTab === 'function') window.showTab(b.getAttribute('data-tab'));
+        sync();
+      });
+      row.appendChild(b);
+    });
+    row.setAttribute('data-built', '1');
+    if (typeof window.applyTabVisibility === 'function') { try { window.applyTabVisibility(); } catch (e) {} }
+    sync();
+  }
+
+  function mount() {
+    if (document.getElementById('sbNativeSections')) return;
+    var host = document.getElementById('uiScaleInner') || document.querySelector('.wrap') || document.body;
+    if (!host) return;
+    var row = document.createElement('div');
+    row.id = 'sbNativeSections';
+    row.setAttribute('role', 'tablist');
+    host.insertBefore(row, host.firstChild);
+    build();
+  }
+
+  function wrapShowTab() {
+    var raw = window.showTab;
+    if (typeof raw !== 'function' || raw.__sbWrapped) return;
+    var wrapped = function () {
+      var answer = raw.apply(this, arguments);
+      try { sync(); } catch (e) {}
+      return answer;
+    };
+    wrapped.__sbWrapped = true;
+    window.showTab = wrapped;
+  }
+
+  function setLanguage(tag) {
+    if (!tag || !window.I18N || !window.I18N[tag]) return;
+    if (window.LANG === tag) return;
+    window.LANG = tag;
+    try { window.S.lang = tag; } catch (e) {}
+    try { localStorage.setItem('sidebot_lang', tag); } catch (e) {}
+    if (typeof window.applyI18n === 'function') { try { window.applyI18n(); } catch (e) {} }
+  }
+
+  window.__sbNativeChrome = function (oneBar, language) {
+    ensureStyle();
+    var root = document.documentElement;
+    if (oneBar) {
+      root.classList.add('sb-one-bar');
+      wrapShowTab();
+      if (document.body) mount();
+      else document.addEventListener('DOMContentLoaded', mount, { once: true });
+    } else {
+      root.classList.remove('sb-one-bar');
+    }
+    if (language) setLanguage(language);
+    sync();
+  };
+
+  document.addEventListener('DOMContentLoaded', function () {
+    if (document.documentElement.classList.contains('sb-one-bar')) { wrapShowTab(); build(); }
+    sync();
+  }, { once: true });
+})();
+"""
+}
+
 struct WebTab: View {
     @EnvironmentObject private var model: SideBotModel
     @StateObject private var controller = WebController()
@@ -291,6 +433,11 @@ struct WebTab: View {
         }
         .onChange(of: model.certificateDays) { _, _ in controller.pushState() }
         .onChange(of: model.keeper.mode) { _, _ in controller.pushState() }
+        .onChange(of: chrome.globalBarVisible) { _, _ in controller.applyNativeChrome() }
+        .onChange(of: chrome.pinned) { _, _ in controller.applyNativeChrome() }
+        .onReceive(NotificationCenter.default.publisher(for: .sideBotLanguageChanged)) { _ in
+            controller.applyNativeChrome()
+        }
     }
 }
 

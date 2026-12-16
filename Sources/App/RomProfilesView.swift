@@ -113,7 +113,7 @@ struct RomProfilesView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text(roms.current.name)
+                Text(roms.current.displayName)
                     .font(.system(size: 14, weight: .bold))
             }
             Text(roms.current.subtitle)
@@ -151,7 +151,7 @@ struct RomProfilesView: View {
                 .frame(width: 46, height: 46)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(profile.name)
+                    Text(profile.displayName)
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(.white)
                     Text(profile.subtitle)

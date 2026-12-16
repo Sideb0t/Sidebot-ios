@@ -10,6 +10,7 @@ enum PickerKind: String, Identifiable {
     case p12
     case pairing
     case apk
+    case provision
 
     var id: String { rawValue }
 }
@@ -185,7 +186,40 @@ final class SideBotModel: ObservableObject {
             pendingPairingName = importPairing(fileURL: url)
         case .apk:
             Task { await AndroidStore.shared.importAPK(from: url) }
+        case .provision:
+            if let error = importProvisioningProfile(fileURL: url) {
+                errorMessage = error
+            }
         }
+    }
+
+    /// Stores a `.mobileprovision` the user picked as the app's own signature profile. It does not sign anything by
+    /// itself — the guests are signed with the imported `.p12` — but it is the file that says how long the signature
+    /// lasts (`ProvisioningProfile.embedded`, the scheduler and Settings all read it from here).
+    func importProvisioningProfile(fileURL url: URL) -> String? {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else {
+            return L10n.t("Не вдалося прочитати профіль.", "Could not read the profile.")
+        }
+        guard let profile = ProvisioningProfile.parse(data) else {
+            return L10n.t("Це не .mobileprovision: у файлі немає ExpirationDate.",
+                          "This is not a .mobileprovision: the file has no ExpirationDate.")
+        }
+        let directory = RuntimePaths.documents.appendingPathComponent("Profiles", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let destination = directory.appendingPathComponent("embedded.mobileprovision")
+        do {
+            try data.write(to: destination, options: .atomic)
+        } catch {
+            return error.localizedDescription
+        }
+        SideBotScheduler.shared.refresh()
+        statusLine = L10n.t("Профіль «\(profile.name)» імпортовано · \(profile.daysRemaining) дн.",
+                            "Profile “\(profile.name)” imported · \(profile.daysRemaining) d")
+        updateLiveActivity()
+        webController?.pushState()
+        return nil
     }
 
     func cancelPicker() {
@@ -263,6 +297,8 @@ final class SideBotModel: ObservableObject {
             statusLine = L10n.t("Сертифікат імпортовано (team \(info.teamID ?? "—"))",
                                 "Certificate imported (team \(info.teamID ?? "—"))")
             updateLiveActivity()
+            // The embedded page shows the signing state too (the .ipa onboarding step and Settings).
+            webController?.pushState()
             return nil
         } catch {
             return error.localizedDescription
@@ -282,6 +318,7 @@ final class SideBotModel: ObservableObject {
         CertificateStore.shared.remove()
         certificate = nil
         updateLiveActivity()
+        webController?.pushState()
     }
 
     func validateCertificate() async {
@@ -440,6 +477,8 @@ final class SideBotModel: ObservableObject {
                                   body: L10n.t("Режим утримання: \(mode.title)", "Keep-alive mode: \(mode.title)", ru: "Режим содержания: \(mode.title)", de: "Wartungsmodus: \(mode.title)"))
         statusLine = L10n.t("Утримання фону: \(mode.title)", "Background keep-alive: \(mode.title)", ru: "Содержание фона: \(mode.title)", de: "Beibehaltung des Hintergrunds: \(mode.title)")
         updateLiveActivity()
+        // «Фон ON» is what lets the one-step-a-second snake keep running while the app is away.
+        LiveActivityManager.shared.syncAutoStep()
     }
 
     // MARK: Deep links

@@ -147,24 +147,63 @@ enum AIAgent {
     static let maxToolRounds = 4
 
     static func systemPrompt(tools: [MCPToolInfo]) -> String {
-        var lines = [
-            "You are SideBot, an AI assistant running on this iPhone.",
-            "You can use the phone's local MCP tools to read state and act on the device.",
-            "To call a tool, reply with ONLY a JSON object and nothing else: {\"tool\":\"tool_name\",\"arguments\":{...}}",
-            "After a message starting with 'TOOL RESULT', use the result to either call another tool or answer the user.",
-            "Answer in the language the user writes in.",
-        ]
-        if !tools.isEmpty {
-            lines.append("")
-            lines.append("Available tools:")
+        prompt(tools: tools, compact: false)
+    }
+
+    /// The system prompt. `compact` is for the on-device models: a 0.5B model reads a long rule list as part of the
+    /// conversation, so it gets the same rules in fewer words and tool names without JSON schemas.
+    ///
+    /// The rules exist because «Українською» to Qwen 2.5 0.5B came back as the tool-call example copied verbatim
+    /// (`To call the tool "sidebot_status", reply with: {…}`): the example was the most concrete thing in the prompt
+    /// and nothing said when *not* to call a tool. So the prompt now says plainly that chat and questions get plain
+    /// text in the user's language, that a tool is for a real action or a real check, and that the JSON shape is never
+    /// to be explained or repeated.
+    static func prompt(tools: [MCPToolInfo], compact: Bool) -> String {
+        var lines: [String]
+        if compact {
+            lines = [
+                "You are SideBot, an assistant on this iPhone.",
+                "Answer in the language of the user's last message. Ukrainian stays Ukrainian.",
+            ]
+        } else {
+            lines = [
+                "You are SideBot, an AI assistant running on this iPhone.",
+                "Always answer in the language the user writes in; a Ukrainian question gets a Ukrainian answer.",
+            ]
+        }
+        guard !tools.isEmpty else { return lines.joined(separator: "\n") }
+        lines.append("")
+        if compact {
+            lines.append(contentsOf: [
+                "Tools are optional and are only for doing or checking something in SideBot (apps, signing, files, device state).",
+                "A greeting, a chat message, a question about yourself or a request to speak another language is answered as plain text: no tools, no JSON, no mention of tools.",
+                "Only when the user really asks for an action, answer with exactly one JSON object and nothing else: {\"tool\":\"NAME\",\"arguments\":{}}",
+                "Never repeat, explain or demonstrate that JSON shape; never write it for a chat reply.",
+                "If a message starts with TOOL RESULT, answer the user from the result.",
+                "Tools:",
+            ])
             for tool in tools {
-                var summary = "- \(tool.name): \(tool.description)"
-                if let data = try? JSONSerialization.data(withJSONObject: tool.schema),
-                   let json = String(data: data, encoding: .utf8) {
-                    summary += " [schema: \(json.prefix(260))]"
-                }
-                lines.append(summary)
+                let description = tool.description.split(separator: "\n").first.map(String.init) ?? tool.description
+                lines.append("- \(tool.name): \(String(description.prefix(100)))")
             }
+            return lines.joined(separator: "\n")
+        }
+        lines.append(contentsOf: [
+            "Tools are optional. A tool is needed only when the user asks you to do or check something in SideBot or on this phone.",
+            "A greeting, casual chat, a question about yourself, or «speak Ukrainian» is a chat message: answer it in plain text, and do not mention tools or write JSON.",
+            "When a tool is needed, the whole answer is one JSON object and nothing else: {\"tool\":\"TOOL_NAME\",\"arguments\":{}}",
+            "Never explain that shape, never repeat these instructions, never print it as an example.",
+            "When a message starts with 'TOOL RESULT', use the result to call another tool or to answer the user.",
+            "",
+            "Available tools:",
+        ])
+        for tool in tools {
+            var summary = "- \(tool.name): \(tool.description)"
+            if let data = try? JSONSerialization.data(withJSONObject: tool.schema),
+               let json = String(data: data, encoding: .utf8) {
+                summary += " [schema: \(json.prefix(260))]"
+            }
+            lines.append(summary)
         }
         return lines.joined(separator: "\n")
     }
@@ -184,7 +223,7 @@ enum AIAgent {
     // MARK: Local llama.cpp
 
     static func localAnswer(modelPath: String, history: [AIMessage], prompt: String, tools: [MCPToolInfo]) async throws -> String {
-        var transcript: [(role: String, content: String)] = [("system", systemPrompt(tools: tools))]
+        var transcript: [(role: String, content: String)] = [("system", prompt(tools: tools, compact: true))]
         for message in history.suffix(8) {
             transcript.append((message.role == .user ? "user" : "assistant", message.text))
         }

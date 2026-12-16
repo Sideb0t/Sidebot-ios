@@ -341,6 +341,7 @@ struct SideBotRootView: View {
         case .p12: return [UTType(filenameExtension: "p12") ?? .data, .data]
         case .pairing: return [UTType(filenameExtension: "mobiledevicepairing") ?? .data, .data]
         case .apk: return [UTType(filenameExtension: "apk") ?? .data, .data]
+        case .provision: return [UTType(filenameExtension: "mobileprovision") ?? .data, .data]
         case .none: return [.data]
         }
     }

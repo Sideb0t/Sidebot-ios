@@ -47,17 +47,39 @@ final class AndroidStore: ObservableObject {
 
     func reload() {
         let directories = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-        entries = directories.compactMap { folder -> Entry? in
+        var seen: [String: URL] = [:]
+        var duplicates = 0
+        var loaded: [Entry] = []
+        for folder in directories {
             let apk = folder.appendingPathComponent("base.apk")
-            guard FileManager.default.fileExists(atPath: apk.path) else { return nil }
+            guard FileManager.default.fileExists(atPath: apk.path) else { continue }
             let name = (try? String(contentsOf: folder.appendingPathComponent("name.txt"), encoding: .utf8))
                 ?? folder.lastPathComponent
-            return Entry(id: folder.lastPathComponent, name: name, apkURL: apk, report: nil)
+            // The same .apk can arrive twice — once through the page's «+ Імпорт APK» and once through the tab's
+            // picker — and then the container showed two identical rows (AlfaBox-2.5.1 twice on IMG_3223). One
+            // copy is the app; the other is a byte-for-byte import of it, so only the first stays in the list and
+            // the duplicate folder is removed instead of lingering as an invisible copy.
+            let fingerprint = "\(name.lowercased())|\(fileSize(apk))"
+            if let kept = seen[fingerprint], kept != folder {
+                if (try? FileManager.default.removeItem(at: folder)) != nil { duplicates += 1 }
+                continue
+            }
+            seen[fingerprint] = folder
+            loaded.append(Entry(id: folder.lastPathComponent, name: name, apkURL: apk, report: nil))
         }
-        .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        entries = loaded.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         for index in entries.indices {
             entries[index].report = scanReport(apk: entries[index].apkURL)
         }
+        if duplicates > 0 {
+            statusLine = L10n.t("Прибрано дублікатів APK: \(duplicates)", "Removed \(duplicates) duplicate APK copy(ies)")
+        }
+    }
+
+    /// The APK's size in bytes, or 0 when it cannot be read.
+    private func fileSize(_ url: URL) -> Int {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        return (attributes?[.size] as? NSNumber)?.intValue ?? 0
     }
 
     /// Caches the report beside the APK, so the list stays informative across launches.
@@ -80,6 +102,11 @@ final class AndroidStore: ObservableObject {
         let accessed = url.startAccessingSecurityScopedResource()
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
         let name = url.deletingPathExtension().lastPathComponent
+        let size = fileSize(url)
+        if entries.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame && fileSize($0.apkURL) == size }) {
+            statusLine = L10n.t("\(name) вже в списку — копію не додаю.", "\(name) is already in the list — not adding a copy.")
+            return
+        }
         let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

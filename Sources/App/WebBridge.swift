@@ -41,6 +41,9 @@ final class SideBotWebBridge: NSObject, WKScriptMessageHandler {
         case "pickpairing", "importpairing":
             model.requestPicker(.pairing)
 
+        case "pickprovision", "importprovision", "pickmobileprovision":
+            model.requestPicker(.provision)
+
         case "apkimport":
             model.requestPicker(.apk)
 

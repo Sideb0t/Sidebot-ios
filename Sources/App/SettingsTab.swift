@@ -531,12 +531,20 @@ struct SettingsTab: View {
                                  set: { on in
                                      LiveActivityManager.shared.isEnabled = on
                                      if on { model.updateLiveActivity() } else { LiveActivityManager.shared.stopAll() }
+                                     LiveActivityManager.shared.syncAutoStep()
                                  })) {
                 Label(L10n.t("Live Activity / Dynamic Island", "Live Activity / Dynamic Island"), systemImage: "bolt.badge.clock.fill")
             }
+            // The snake in the activity plays itself while SideBot is open or «Фон ON» holds the background.
+            Toggle(isOn: Binding(get: { LiveActivityManager.shared.snakeAutoEnabled },
+                                 set: { on in LiveActivityManager.shared.snakeAutoEnabled = on })) {
+                Label(L10n.t("Змійка сама (1 крок/с)", "Snake plays itself (1 step/s)"),
+                      systemImage: "gamecontroller.fill")
+            }
+            .disabled(!LiveActivityManager.shared.isEnabled)
         } footer: {
-            Text(L10n.t("Показує стан SideBot, запущений додаток і дні сертифіката на екрані блокування та в Dynamic Island.",
-                        "Shows SideBot's state, the running app and certificate days on the Lock Screen and in the Dynamic Island."))
+            Text(L10n.t("Показує стан SideBot, запущений додаток і дні сертифіката на екрані блокування та в Dynamic Island. Авто-хід змійки працює, поки SideBot відкритий або ввімкнено «Фон ON»; керувати можна стрілками на екрані блокування та в Dynamic Island.",
+                        "Shows SideBot's state, the running app and certificate days on the Lock Screen and in the Dynamic Island. The snake's auto-step runs while SideBot is open or «Фон ON» is on; the arrows on the Lock Screen and in the Dynamic Island still steer it."))
         }
     }
 
@@ -663,19 +671,14 @@ struct SettingsTab: View {
     }
 
     private func importProvision(_ url: URL) {
-        let accessed = url.startAccessingSecurityScopedResource()
-        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url) else { return }
-        let directory = RuntimePaths.documents.appendingPathComponent("Profiles", isDirectory: true)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try? data.write(to: directory.appendingPathComponent("embedded.mobileprovision"))
-        if let profile = ProvisioningProfile.parse(data) {
-            provisionInfo = "\(profile.name) · \(profile.teamID) · \(profile.shortRemaining)"
-            model.statusLine = L10n.t("Профіль імпортовано: \(profile.name)", "Profile imported: \(profile.name)", ru: "Профиль импортирован: \(profile.name)", de: "Profil importiert: \(profile.name)")
-        } else {
-            provisionInfo = L10n.t("Не вдалося прочитати ExpirationDate", "Could not read ExpirationDate")
+        // One implementation, shared with the web page's onboarding step and the bridge picker.
+        if let error = model.importProvisioningProfile(fileURL: url) {
+            provisionInfo = error
+            return
         }
-        scheduler.refresh()
+        if let profile = ProvisioningProfile.embedded() {
+            provisionInfo = "\(profile.name) · \(profile.teamID) · \(profile.shortRemaining)"
+        }
     }
 
     private func installMobileconfig(_ url: URL) {

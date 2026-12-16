@@ -30,9 +30,13 @@ enum SideloaderEndpoints {
     private static var refreshing = false
 
     /// Every place to try, most likely first, without duplicates.
+    ///
+    /// The phone answers pair-verify on its Wi-Fi address long before it answers on `fe80::` link-local IPv6, and a
+    /// link-local address cannot even be dialled without the interface zone, which `host:port` does not carry: so
+    /// IPv4 (or a resolved name) comes first, global IPv6 after it, and link-local last.
     static func candidates() -> [String] {
         lock.lock()
-        let found = discovered
+        let found = dialOrder(discovered)
         let vpn = loopbackUp
         lock.unlock()
 
@@ -44,6 +48,50 @@ enum SideloaderEndpoints {
         list.append("[::ffff:127.0.0.1]:49152")
         var seen = Set<String>()
         return list.filter { seen.insert($0).inserted }
+    }
+
+    /// `host:port` in the order worth dialling: IPv4 literals and names, then global IPv6, then `fe80::`.
+    static func dialOrder(_ endpoints: [String]) -> [String] {
+        endpoints.enumerated()
+            .sorted { lhs, rhs in
+                let left = priority(of: lhs.element)
+                let right = priority(of: rhs.element)
+                return left == right ? lhs.offset < rhs.offset : left < right
+            }
+            .map(\.element)
+    }
+
+    /// 0 for an address that needs no zone (IPv4 or a host name), 1 for IPv6, 2 for link-local/multicast IPv6.
+    static func priority(of endpoint: String) -> Int {
+        let host = hostPart(of: endpoint)
+        if host.contains(".") { return 0 }
+        if host.hasPrefix("fe80") || host.hasPrefix("ff") { return 2 }
+        return 1
+    }
+
+    /// The address inside `[v6]:port` or before the port in `v4:port`, lowercased.
+    static func hostPart(of endpoint: String) -> String {
+        if endpoint.hasPrefix("["), let close = endpoint.firstIndex(of: "]") {
+            return String(endpoint[endpoint.index(after: endpoint.startIndex)..<close]).lowercased()
+        }
+        if let colon = endpoint.lastIndex(of: ":") {
+            return String(endpoint[endpoint.startIndex..<colon]).lowercased()
+        }
+        return endpoint.lowercased()
+    }
+
+    /// One line for the diagnostics: how many Bonjour answers there are and whether the loopback tunnel is up.
+    static func summaryLine() -> String {
+        lock.lock()
+        let count = discovered.count
+        let vpn = loopbackUp
+        lock.unlock()
+        let bonjour = count == 0
+            ? L10n.t("Bonjour: нічого не знайдено", "Bonjour: nothing found")
+            : L10n.t("Bonjour: \(count) адрес(и)", "Bonjour: \(count) address(es)")
+        let tunnel = vpn ? L10n.t("10.7.0.1:49152 відповідає", "10.7.0.1:49152 answers")
+                         : L10n.t("10.7.0.1:49152 не відповідає", "10.7.0.1:49152 does not answer")
+        return "\(bonjour) · \(tunnel)"
     }
 
     /// Whether anything on the list is known to answer a connection — the loopback tunnel or a resolved service.
@@ -103,7 +151,7 @@ enum SideloaderEndpoints {
             found.append(contentsOf: await resolveServices(type, timeout: timeout))
         }
         var seen = Set<String>()
-        return found.filter { seen.insert($0).inserted }
+        return dialOrder(found.filter { seen.insert($0).inserted })
     }
 
     /// One Bonjour type, browsed for `timeout` seconds; every service seen is resolved to its address.
@@ -174,8 +222,13 @@ enum SideloaderEndpoints {
     }
 
     /// `host:port` as the C surface parses it — IPv6 in brackets.
+    ///
+    /// Bonjour resolves a link-local service to `fe80::…%en0`: the zone is an interface name, and the Rust side
+    /// parses the string as a `SocketAddr`, which takes no zone. Dropping it keeps the address well formed; the
+    /// link-local answer is dialled last, after every address that needs no zone at all.
     static func endpoint(host: NWEndpoint.Host, port: NWEndpoint.Port) -> String {
-        let address = "\(host)"
+        var address = "\(host)"
+        if let zone = address.firstIndex(of: "%") { address = String(address[address.startIndex..<zone]) }
         return address.contains(":") ? "[\(address)]:\(port)" : "\(address):\(port)"
     }
 }
