@@ -526,6 +526,7 @@ final class LocalBotServer {
         return fallback
     }
 
+    @MainActor
     private static func stateReply(_ text: String, extra: [String: Any] = [:]) -> [String: Any] {
         var reply: [String: Any] = ["ok": true, "text": text, "state": buildState()]
         for (key, value) in extra { reply[key] = value }

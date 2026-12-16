@@ -424,18 +424,68 @@ struct RomSettingsView: View {
     }
 
     private var latitudeBinding: Binding<String> {
-        Binding<String>(get: { String(profile.location?.latitude ?? 0) },
-                set: { updateLocation($0, profile.location?.longitude, profile.location?.label) })
+        Binding<String>(get: { () -> String in
+            return self.latitudeText
+        }, set: { (text: String) in
+            let value: Double = Double(text) ?? 0
+            self.setLatitude(value)
+        })
     }
 
     private var longitudeBinding: Binding<String> {
-        Binding<String>(get: { String(profile.location?.longitude ?? 0) },
-                set: { updateLocation(profile.location?.latitude, $0, profile.location?.label) })
+        Binding<String>(get: { () -> String in
+            return self.longitudeText
+        }, set: { (text: String) in
+            let value: Double = Double(text) ?? 0
+            self.setLongitude(value)
+        })
     }
 
     private var labelBinding: Binding<String> {
-        Binding<String>(get: { profile.location?.label ?? "" },
-                set: { updateLocation(profile.location?.latitude, profile.location?.longitude, $0) })
+        Binding<String>(get: { () -> String in
+            return self.labelText
+        }, set: { (text: String) in
+            self.setPlaceLabel(text)
+        })
+    }
+
+    private var latitudeText: String {
+        guard let value = profile.location?.latitude else { return "" }
+        return "\(value)"
+    }
+
+    private var longitudeText: String {
+        guard let value = profile.location?.longitude else { return "" }
+        return "\(value)"
+    }
+
+    private var labelText: String {
+        guard let value = profile.location?.label else { return "" }
+        return value
+    }
+
+    private func setLatitude(_ value: Double) {
+        var next = profile
+        let longitude = next.location?.longitude ?? 0
+        let label = next.location?.label ?? ""
+        next.location = RomLocation(latitude: value, longitude: longitude, label: label)
+        save(next)
+    }
+
+    private func setLongitude(_ value: Double) {
+        var next = profile
+        let latitude = next.location?.latitude ?? 0
+        let label = next.location?.label ?? ""
+        next.location = RomLocation(latitude: latitude, longitude: value, label: label)
+        save(next)
+    }
+
+    private func setPlaceLabel(_ value: String) {
+        var next = profile
+        let latitude = next.location?.latitude ?? 0
+        let longitude = next.location?.longitude ?? 0
+        next.location = RomLocation(latitude: latitude, longitude: longitude, label: value)
+        save(next)
     }
 
     private func stringBinding(_ key: WritableKeyPath<RomProfile, String>) -> Binding<String> {
@@ -454,13 +504,6 @@ struct RomSettingsView: View {
                     next[keyPath: key] = value.isEmpty ? nil : value
                     save(next)
                 })
-    }
-
-    private func updateLocation(_ latitude: String, _ longitude: String, _ label: String?) {
-        var next = profile
-        guard let lat = Double(latitude), let lon = Double(longitude) else { return }
-        next.location = RomLocation(latitude: lat, longitude: lon, label: label ?? "")
-        save(next)
     }
 
     private func save(_ next: RomProfile) {
