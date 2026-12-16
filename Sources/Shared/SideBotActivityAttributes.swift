@@ -78,13 +78,6 @@ enum SideBotSnake {
         }
         let row = head / grid
         let col = head % grid
-        let delta: Int
-        switch direction {
-        case 0: delta = -grid   // up
-        case 1: delta = 1       // right
-        case 2: delta = grid    // down
-        default: delta = -1     // left
-        }
         let nextRow: Int
         let nextCol: Int
         switch direction {

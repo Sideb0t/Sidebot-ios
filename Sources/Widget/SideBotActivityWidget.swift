@@ -32,7 +32,7 @@ struct SideBotActivityWidget: Widget {
                             Image(systemName: "timer").font(.caption2)
                             Text(expires, style: .timer).font(.caption2.monospacedDigit())
                         } else {
-                            Text(context.state.startedAt, style: .timer).font(.caption2.monospacedDigit())
+                            Text(context.attributes.startedAt, style: .timer).font(.caption2.monospacedDigit())
                         }
                         if let live = context.state.liveText, !live.isEmpty {
                             Text(live).font(.caption2).lineLimit(1)
