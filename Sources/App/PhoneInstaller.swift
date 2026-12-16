@@ -34,12 +34,12 @@ enum PhoneInstaller {
     /// ZSign with the certificate from CertificateStore. Returns only after the signer's completion handler ran.
     static func sign(appDir: String) async -> Result<Void, Failure> {
         guard CertificateStore.shared.isConfigured else { return .failure(noCertificate) }
-        return await withCheckedContinuation { continuation in
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Result<Void, Failure>, Never>) in
             SideBotLCRuntime.signAppBundle(atPath: appDir) { success, message in
                 if success {
-                    continuation.resume(returning: .success(()))
+                    continuation.resume(returning: Result<Void, Failure>.success(()))
                 } else {
-                    continuation.resume(returning: .failure(Failure(message: message ?? "ZSign failed")))
+                    continuation.resume(returning: Result<Void, Failure>.failure(Failure(message: message ?? "ZSign failed")))
                 }
             }
         }

@@ -229,10 +229,10 @@ enum AIAgent {
 
         var toolDefinitions: [[String: Any]] = []
         for tool in tools {
-            toolDefinitions.append([
-                "type": "function",
-                "function": ["name": tool.name, "description": tool.description, "parameters": tool.schema],
-            ])
+            let function: [String: Any] = ["name": tool.name,
+                                          "description": tool.description,
+                                          "parameters": tool.schema]
+            toolDefinitions.append(["type": "function", "function": function])
         }
 
         for _ in 0..<maxToolRounds {
