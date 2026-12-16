@@ -561,15 +561,23 @@ struct AICodeBlock: View {
     }
 
     /// Runs the block in `KernariumRuntime` and takes the person to the terminal pane, where the output appears.
+    /// A block of several lines runs line by line: the shell here takes one command at a time, and the console must
+    /// show each answer before the next line goes in.
     private func runInTerminal() {
-        let value = command
-        guard !value.isEmpty else { return }
+        let lines = command.components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        guard !lines.isEmpty else { return }
         LinuxPaneStore.shared.inputIsAI = false
         LinuxPaneStore.shared.pane = .terminal
         LinuxSurfaceStore.shared.surface = .linux
         ran = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { ran = false }
-        Task { @MainActor in await KernariumRuntime.shared.submit(value) }
+        Task { @MainActor in
+            for line in lines {
+                await KernariumRuntime.shared.submit(line)
+            }
+        }
     }
 }
 
