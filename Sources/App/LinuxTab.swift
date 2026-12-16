@@ -507,131 +507,20 @@ enum JITStatus {
     }
 }
 
-/// The Android tab: a real image downloader and an honest engine report.
+/// The Android tab: the real Android guest on the Kernarium runtime, its image, and the APKs the container holds.
 ///
-/// The Linux-kernel engine behind Android is a separate CMake project that links a prebuilt UML 6.18 kernel and
-/// needs its own runtime framework; it is not part of this binary. So this screen offers what it can actually do —
-/// download the published kernel and LineageOS image to Documents/Android, verify the bytes, and show whether JIT
-/// is available — and says plainly that starting the machine needs the engine.
-@MainActor
-final class AndariumEngine: ObservableObject {
-    static let shared = AndariumEngine()
-
-    struct Image: Identifiable {
-        let id: String
-        let title: String
-        let detail: String
-        let url: String
-        let bytes: Int64
-    }
-
-    @Published private(set) var downloading = false
-    @Published private(set) var progress: Double = 0
-    @Published private(set) var status = ""
-    @Published private(set) var files: [URL] = []
-
-    let images: [Image] = [
-        Image(id: "kernel",
-              title: "Ядро Android 6.18 (arm64)",
-              detail: "~11 МБ · завантажується у Documents/Android",
-              url: "https://github.com/imxieyi/Kernarium/releases/download/andarium-1.3/android-6.18-arm64-4k-20261213-k61867r2-android-arm64.tar.gz",
-              bytes: 11_356_464),
-        Image(id: "aot",
-              title: "LineageOS 24 · AOT-образ",
-              detail: "~154 МБ · швидший старт",
-              url: "https://github.com/imxieyi/Kernarium/releases/download/andarium-1.3/lineage24-mainline6.18-4k-20261214-los24-r39-aot.tar.gz",
-              bytes: 154_413_397),
-        Image(id: "full",
-              title: "LineageOS 24 · повний образ",
-              detail: "~1,1 ГБ · повна система",
-              url: "https://github.com/imxieyi/Kernarium/releases/download/andarium-1.3/lineage24-mainline6.18-4k-20261214-los24-r39.tar.gz",
-              bytes: 1_096_381_375),
-    ]
-
-    var root: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Android", isDirectory: true)
-    }
-
-    /// Whether a UML runtime is part of this binary (it is not, in the current build).
-    var engineLinked: Bool {
-        NSClassFromString("KRuntime") != nil
-            || NSClassFromString("UMLRuntime") != nil
-            || Bundle.main.path(forResource: "UMLEmulator", ofType: "framework") != nil
-    }
-
-    var jitAvailable: Bool { JITStatus.isDebugged }
-
-    private var task: URLSessionDownloadTask?
-    private lazy var session: URLSession = URLSession(configuration: .default, delegate: nil, delegateQueue: nil)
-
-    private init() { refresh() }
-
-    func refresh() {
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        files = ((try? FileManager.default.contentsOfDirectory(at: root,
-                                                             includingPropertiesForKeys: [.fileSizeKey])) ?? [])
-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
-    }
-
-    func download(_ image: Image) {
-        guard !downloading, let url = URL(string: image.url) else { return }
-        downloading = true
-        progress = 0
-        status = L10n.t("Завантажую \(image.title)…", "Downloading \(image.title)…",
-                        ru: "Загружаю \(image.title)…", de: "Lade \(image.title)…")
-        let destination = root.appendingPathComponent(url.lastPathComponent)
-        let request = URLRequest(url: url)
-        let observation = session.downloadTask(with: request) { [weak self] temp, response, error in
-            Task { @MainActor in
-                guard let self else { return }
-                defer { self.downloading = false; self.refresh() }
-                if let error {
-                    self.status = error.localizedDescription
-                    return
-                }
-                guard let temp else { self.status = "empty download"; return }
-                do {
-                    try? FileManager.default.removeItem(at: destination)
-                    try FileManager.default.moveItem(at: temp, to: destination)
-                    let size = (try? destination.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-                    self.status = L10n.t("Збережено \(destination.lastPathComponent) · \(size) байтів",
-                                         "Saved \(destination.lastPathComponent) · \(size) bytes",
-                                         ru: "Сохранено \(destination.lastPathComponent) · \(size) байт",
-                                         de: "Gespeichert: \(destination.lastPathComponent) · \(size) Bytes")
-                } catch {
-                    self.status = error.localizedDescription
-                }
-            }
-        }
-        task = observation
-        // Progress through a lightweight poll of the task's count of bytes received.
-        let timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] timer in
-            Task { @MainActor in
-                guard let self, let task = self.task else { timer.invalidate(); return }
-                if task.countOfBytesExpectedToReceive > 0 {
-                    self.progress = Double(task.countOfBytesReceived) / Double(task.countOfBytesExpectedToReceive)
-                }
-                if !self.downloading { timer.invalidate() }
-            }
-        }
-        _ = timer
-        observation.resume()
-    }
-
-    func stop() {
-        task?.cancel()
-        task = nil
-        downloading = false
-        status = L10n.t("Зупинено", "Stopped", ru: "Остановлено", de: "Gestoppt")
-    }
-}
-
+/// What runs here is Android itself: a mainline 6.18 Linux kernel (User-Mode Linux) boots the accepted LineageOS 24
+/// image over the runtime's always-available interpreter, and the screen below is the guest's own framebuffer. The
+/// runtime is bundled as `Frameworks/KRuntime_Android_6_18_4K.framework` and loaded only when this screen is opened,
+/// so the app still installs and launches on iOS 17 — where this screen says plainly that iOS 26 is what it needs.
 struct AndariumScreen: View {
     @EnvironmentObject private var model: SideBotModel
     @ObservedObject private var android = AndroidStore.shared
-    @ObservedObject private var engine = AndariumEngine.shared
+    @ObservedObject private var host = KernariumAndroidHost.shared
+    @ObservedObject private var image = AndariumImageStore.shared
     @ObservedObject private var chrome = TabChrome.shared
+    @State private var showGuest = false
+    @State private var showAdvanced = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -640,8 +529,8 @@ struct AndariumScreen: View {
                 VStack(alignment: .leading, spacing: 12) {
                     header
                     engineCard
+                    imageCard
                     jitCard
-                    imagesCard
                     apkCard
                 }
                 .padding(14)
@@ -649,7 +538,17 @@ struct AndariumScreen: View {
             }
         }
         .background(Theme.background.ignoresSafeArea())
-        .onAppear { engine.refresh() }
+        .onAppear {
+            host.refreshAvailability()
+            image.refresh()
+        }
+        .fullScreenCover(isPresented: $showGuest) {
+            KernariumGuestScreen(release: image.releaseDirectory, dataDisk: image.dataDisk)
+        }
+        .sheet(isPresented: $showAdvanced) {
+            AndariumDetailsScreen()
+                .presentationDetents([.medium, .large])
+        }
     }
 
     private var header: some View {
@@ -660,7 +559,7 @@ struct AndariumScreen: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Android")
                     .font(.headline)
-                Text("Android · arm64 · Metal (Vulkan → Metal)")
+                Text("Android 17 · arm64 · ядро 6.18 (UML) · Metal (Vulkan → Metal)")
                     .font(.caption2.monospaced())
                     .foregroundStyle(.secondary)
             }
@@ -680,21 +579,170 @@ struct AndariumScreen: View {
         }
     }
 
+    // MARK: Engine
+
     private var engineCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(L10n.t("Рушій", "Engine", ru: "Движок", de: "Engine"))
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(engineColor)
+                    .frame(width: 9, height: 9)
+                Text(L10n.t("Рушій Kernarium", "The Kernarium runtime",
+                            ru: "Движок Kernarium", de: "Die Kernarium-Laufzeit"))
                     .font(.subheadline.weight(.semibold))
                 Spacer()
-                Text(engine.engineLinked ? "підключений" : "не вшитий")
+                Text(host.isAvailable ? L10n.t("вшитий у збірку", "bundled", ru: "вшит в сборку", de: "eingebaut")
+                                      : L10n.t("недоступний", "unavailable", ru: "недоступен", de: "nicht verfügbar"))
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(engine.engineLinked ? Theme.accent : .orange)
+                    .foregroundStyle(host.isAvailable ? Theme.accent : .orange)
             }
-            Text(L10n.t("UML-ядро 6.18 виконує справжній Linux, користувацький простір емулюється. Рушій — окремий проєкт; у цій збірці його немає, тому запуск системи недоступний.",
-                        "A UML 6.18 kernel runs real Linux and emulates userspace. The engine is a separate project; this build does not carry it, so starting the machine is unavailable.",
-                        ru: "UML-ядро 6.18 исполняет настоящий Linux, пользовательское пространство эмулируется. Движок — отдельный проект; в этой сборке его нет, поэтому запуск системы недоступен.",
-                        de: "Ein UML-6.18-Kernel führt echtes Linux aus und emuliert den Userspace. Die Engine ist ein separates Projekt; dieser Build enthält sie nicht, daher ist der Start nicht möglich."))
+            Text(host.availabilityText)
                 .font(.caption)
+                .foregroundStyle(isUnsupported ? .orange : .secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Label(host.memoryLabel, systemImage: "memorychip")
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(.secondary)
+                Label(host.engineLabel, systemImage: "cpu")
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(host.notices, id: \.self) { notice in
+                Text(notice)
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if host.isAvailable {
+                HStack(spacing: 8) {
+                    Button {
+                        run()
+                    } label: {
+                        Label(host.isRunning
+                              ? L10n.t("Вимкнути Android", "Power Android off", ru: "Выключить Android", de: "Android ausschalten")
+                              : L10n.t("Запустити Android", "Start Android", ru: "Запустить Android", de: "Android starten"),
+                              systemImage: host.isRunning ? "power" : "play.fill")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(RoundedRectangle(cornerRadius: 10)
+                                .fill(host.isRunning ? Color.orange.opacity(0.18)
+                                                     : (image.isReady ? Theme.accent.opacity(0.20) : Color.white.opacity(0.06))))
+                            .foregroundStyle(host.isRunning ? Color.orange
+                                                            : (image.isReady ? Theme.accent : Color.white.opacity(0.45)))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!host.isRunning && !image.isReady)
+
+                    Spacer()
+                    Button {
+                        showAdvanced = true
+                    } label: {
+                        Image(systemName: "info.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke))
+    }
+
+    private var isUnsupported: Bool {
+        if case .unsupported = host.phase { return true }
+        return false
+    }
+
+    private var engineColor: Color {
+        if case .unsupported = host.phase { return .orange }
+        if host.isRunning { return .green }
+        return host.isAvailable ? Theme.accent : .orange
+    }
+
+    // MARK: Image
+
+    private var imageCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(L10n.t("Образ системи", "The system image", ru: "Образ системы", de: "Das Systemabbild"))
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                if image.isBusy {
+                    Button(L10n.t("Стоп", "Stop", ru: "Стоп", de: "Stopp")) {
+                        image.cancelDownload()
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.orange)
+                }
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(image.release.task).font(.caption.weight(.semibold))
+                Text(image.release.detail).font(.caption2).foregroundStyle(.secondary)
+                Text(image.release.directoryName).font(.caption2.monospaced()).foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            switch image.phase {
+            case .downloading(let progress), .expanding(let progress):
+                ProgressView(value: max(0.001, progress))
+                    .progressViewStyle(.linear)
+                    .tint(Theme.accent)
+            case .ready:
+                Label(L10n.t("Образ готовий — гость може завантажуватися.",
+                             "The image is ready — the guest can boot.",
+                             ru: "Образ готов — гость может загружаться.",
+                             de: "Das Image ist bereit — der Gast kann starten."),
+                      systemImage: "checkmark.seal.fill")
+                    .font(.caption)
+                    .foregroundStyle(Theme.accent)
+            case .absent:
+                HStack(spacing: 8) {
+                    Button {
+                        image.download()
+                    } label: {
+                        Label(L10n.t("Завантажити образ (1,02 ГБ)", "Download the image (1.02 GB)",
+                                     ru: "Загрузить образ (1,02 ГБ)", de: "Image laden (1,02 GB)"),
+                              systemImage: "arrow.down.circle")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.accent)
+                    .disabled(image.isBusy)
+                    if FileManager.default.fileExists(atPath: image.archive.path) {
+                        Button(L10n.t("Розпакувати", "Expand", ru: "Распаковать", de: "Entpacken")) {
+                            image.expand()
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .buttonStyle(.plain)
+                    }
+                }
+            case .failed(let message):
+                Text(message)
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(L10n.t("Спробувати ще раз", "Try again", ru: "Попробовать снова", de: "Erneut versuchen")) {
+                    image.download()
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.accent)
+                .buttonStyle(.plain)
+            }
+            if !image.status.isEmpty {
+                Text(image.status)
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(L10n.t("Вільно на диску: \(image.freeSpaceLabel). Образ бере близько 2,3 ГБ під час розпакування, далі 1,1 ГБ; диск гостя росте окремо.",
+                        "Free on disk: \(image.freeSpaceLabel). The image needs about 2.3 GB while it expands, 1.1 GB afterwards; the guest's own disk grows separately.",
+                        ru: "Свободно на диске: \(image.freeSpaceLabel). Образ занимает около 2,3 ГБ при распаковке, потом 1,1 ГБ; диск гостя растёт отдельно.",
+                        de: "Frei auf dem Datenträger: \(image.freeSpaceLabel). Das Image braucht beim Entpacken rund 2,3 GB, danach 1,1 GB; der Gastdatenträger wächst getrennt."))
+                .font(.caption2)
                 .foregroundStyle(.secondary)
         }
         .padding(12)
@@ -702,26 +750,30 @@ struct AndariumScreen: View {
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke))
     }
 
+    // MARK: JIT
+
     private var jitCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("JIT")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
-                Circle().fill(engine.jitAvailable ? Theme.accent : .orange)
+                Circle().fill(JITStatus.isDebugged ? Theme.accent : .orange)
                     .frame(width: 8, height: 8)
                 Text(JITStatus.label)
                     .font(.caption2.monospaced())
-                    .foregroundStyle(engine.jitAvailable ? Theme.accent : .orange)
+                    .foregroundStyle(JITStatus.isDebugged ? Theme.accent : .orange)
             }
-            Text(L10n.t("Без JIT ядро не отримає виконуваної пам'яті. Стан перевіряється прапорцем процесу, а не перемикачем.",
-                        "Without JIT the kernel gets no executable memory. The state is read from the process flags, not from a switch.",
-                        ru: "Без JIT ядро не получит исполняемую память. Состояние читается из флагов процесса, а не из переключателя.",
-                        de: "Ohne JIT bekommt der Kernel keinen ausführbaren Speicher. Der Zustand wird aus den Prozess-Flags gelesen, nicht aus einem Schalter."))
+            Text(L10n.t("Android тут працює на інтерпретаторі рушія — він є в кожній збірці й не потребує виконуваної пам'яті. JIT дав би швидший гость, але на iOS його відкриває лише дебагер (StikDebug), тож без нього рушій сам іде на інтерпретатор.",
+                        "Android runs on the runtime's interpreter here — every build carries it and it needs no executable memory. The JIT would be faster, but on iOS only a debugger (StikDebug) can open it, so without one the runtime falls back to the interpreter by itself.",
+                        ru: "Android здесь работает на интерпретаторе движка — он есть в каждой сборке и не требует исполняемой памяти. JIT был бы быстрее, но на iOS его открывает только дебаггер (StikDebug), поэтому без него движок сам переходит на интерпретатор.",
+                        de: "Android läuft hier auf dem Interpreter der Laufzeit — er ist in jedem Build und braucht keinen ausführbaren Speicher. Der JIT wäre schneller, aber unter iOS öffnet ihn nur ein Debugger (StikDebug), sonst fällt die Laufzeit von selbst auf den Interpreter zurück."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Text(L10n.t("APK без JIT: у модулі APK виберіть «Запуск без JIT (інтерпретатор DEX)» — класи виконуються вбудованим інтерпретатором Dalvik, виконувана пам'ять не потрібна.",
-                        "APK without JIT: in the APK module choose “Run without JIT (DEX interpreter)” — the classes run in the built-in Dalvik interpreter and need no executable memory."))
+            Text(L10n.t("APK без JIT: у модулі APK виберіть «Запуск без JIT (інтерпретатор DEX)» — класи виконуються вбудованим інтерпретатором Dalvik.",
+                        "APK without JIT: in the APK module choose “Run without JIT (DEX interpreter)” — the classes run in the built-in Dalvik interpreter.",
+                        ru: "APK без JIT: в модуле APK выберите «Запуск без JIT (интерпретатор DEX)» — классы выполняются встроенным интерпретатором Dalvik.",
+                        de: "APK ohne JIT: im APK-Modul „Ohne JIT starten (DEX-Interpreter)“ wählen — die Klassen laufen im eingebauten Dalvik-Interpreter."))
                 .font(.caption2)
                 .foregroundStyle(Theme.accent)
         }
@@ -730,64 +782,7 @@ struct AndariumScreen: View {
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke))
     }
 
-    private var imagesCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(L10n.t("Образи системи", "System images", ru: "Образы системы", de: "Systemabbilder"))
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                if engine.downloading {
-                    Button(L10n.t("Стоп", "Stop", ru: "Стоп", de: "Stopp")) { engine.stop() }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.orange)
-                }
-            }
-            Text(L10n.t("Завантажуються з офіційних релізів у Documents/Android. Це справжні файли — розмір перевіряється після запису.",
-                        "Downloaded from the official releases into Documents/Android. Real files — the size is checked after writing.",
-                        ru: "Загружаются из официальных релизов в Documents/Android. Настоящие файлы — размер проверяется после записи.",
-                        de: "Werden aus den offiziellen Releases nach Documents/Android geladen. Echte Dateien — die Größe wird nach dem Schreiben geprüft."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            ForEach(engine.images) { image in
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(image.title).font(.caption.weight(.semibold))
-                        Text(image.detail).font(.caption2).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button {
-                        engine.download(image)
-                    } label: {
-                        Image(systemName: "arrow.down.circle")
-                            .font(.system(size: 18))
-                            .foregroundStyle(engine.downloading ? .secondary : Theme.accent)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(engine.downloading)
-                }
-            }
-            if engine.downloading {
-                ProgressView(value: engine.progress)
-                    .progressViewStyle(.linear)
-                    .tint(Theme.accent)
-            }
-            if !engine.status.isEmpty {
-                Text(engine.status).font(.caption2.monospaced()).foregroundStyle(.secondary)
-            }
-            if !engine.files.isEmpty {
-                Divider()
-                ForEach(engine.files, id: \.self) { file in
-                    let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-                    Text("\(file.lastPathComponent) · \(size) B")
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke))
-    }
+    // MARK: APK
 
     private var apkCard: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -808,11 +803,31 @@ struct AndariumScreen: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(android.entries) { entry in
-                    Text("\(entry.name) — \(entry.subtitle)")
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                    Button {
+                        android.attemptInterp = true
+                        android.attempt = entry
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "cube.fill")
+                                .font(.caption)
+                                .foregroundStyle(Theme.accent)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(entry.name).font(.caption.weight(.semibold)).lineLimit(1)
+                                Text(entry.subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Spacer()
+                            Image(systemName: "play.circle.fill")
+                                .foregroundStyle(Theme.accent)
+                        }
+                    }
+                    .buttonStyle(.plain)
                 }
+                Text(L10n.t("Ці .apk запускає інтерпретатор DEX усередині SideBot (без JIT). У самому Android-гості застосунки ставлять зсередини системи — через браузер гостья або через adb; спільної теки між iOS і гостем рушій не дає.",
+                            "These .apk files run in SideBot's DEX interpreter (no JIT). Inside the Android guest an app is installed from within the system — through the guest's own browser or adb; the runtime gives no shared folder between iOS and the guest.",
+                            ru: "Эти .apk запускает интерпретатор DEX внутри SideBot (без JIT). В самом Android-госте приложения ставят изнутри системы — через браузер гостя или adb; общей папки между iOS и гостем движок не даёт.",
+                            de: "Diese .apk startet der DEX-Interpreter in SideBot (ohne JIT). Im Android-Gast wird eine App von innen installiert — über den Browser des Gastes oder adb; einen gemeinsamen Ordner zwischen iOS und Gast gibt es nicht."))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
             Button {
                 model.sheet = .android
@@ -828,5 +843,110 @@ struct AndariumScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke))
+    }
+
+    // MARK: Actions
+
+    /// One tap on «Запустити» opens the guest's screen and boots it there; once Android is up the same button asks it
+    /// to power off, because the run draws into the screen's drawable and ends with it (the runtime allows one guest).
+    private func run() {
+        if host.isRunning {
+            host.syncToDisk()
+            host.requestStop()
+            return
+        }
+        guard image.isReady else { return }
+        showGuest = true
+    }
+}
+
+/// The details the Android screen keeps out of the way: what the runtime needs, the release it boots, where the files
+/// are, and what to do when a start fails.
+struct AndariumDetailsScreen: View {
+    @ObservedObject private var host = KernariumAndroidHost.shared
+    @ObservedObject private var image = AndariumImageStore.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmingRemoval = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent(L10n.t("Мінімум системи", "Minimum system"), value: "iOS 26")
+                    LabeledContent("Metal", value: "Metal 4 · A14+")
+                    LabeledContent(L10n.t("Гостьова RAM", "Guest RAM"), value: host.memoryLabel)
+                    LabeledContent(L10n.t("Рушій", "Engine"), value: host.engineLabel)
+                    LabeledContent(L10n.t("Стан", "State"), value: host.availabilityText)
+                } header: {
+                    Text(L10n.t("Що потрібно", "What it needs", ru: "Что нужно", de: "Was nötig ist"))
+                } footer: {
+                    Text(L10n.t("Рушій зібраний під iOS 26.0 і малює через Metal 4. На старішій системі SideBot не падає: цей екран каже, чого не вистачає.",
+                                "The runtime is built for iOS 26.0 and draws through Metal 4. On an older system SideBot does not fall over: this screen says what is missing.",
+                                ru: "Движок собран под iOS 26.0 и рисует через Metal 4. На старой системе SideBot не падает: этот экран говорит, чего не хватает.",
+                                de: "Die Laufzeit ist für iOS 26.0 gebaut und zeichnet über Metal 4. Auf einem älteren System stürzt SideBot nicht ab: dieser Bildschirm sagt, was fehlt."))
+                }
+
+                Section {
+                    LabeledContent(L10n.t("Реліз", "Release"), value: image.release.directoryName)
+                        .font(.caption.monospaced())
+                    LabeledContent(L10n.t("Тека", "Folder"), value: image.releaseDirectory.path)
+                        .font(.caption2.monospaced())
+                    LabeledContent(L10n.t("Диск гостья", "The guest's disk"), value: image.dataDisk.lastPathComponent)
+                        .font(.caption2.monospaced())
+                    Button {
+                        image.refresh()
+                    } label: {
+                        Label(L10n.t("Перевірити файли", "Check the files", ru: "Проверить файлы", de: "Dateien prüfen"),
+                              systemImage: "arrow.clockwise")
+                    }
+                } header: {
+                    Text(L10n.t("Файли", "Files", ru: "Файлы", de: "Dateien"))
+                } footer: {
+                    Text(L10n.t("AOT рушія прив'язаний до цього релізу: інший реліз тихо працює на самому інтерпретаторі. Диск гостья лежить поза текою релізу, тож нове завантаження образу його не стирає.",
+                                "The runtime's AOT is bound to this release: another release quietly runs on the interpreter alone. The guest's disk lives outside the release folder, so a new image download never erases it.",
+                                ru: "AOT движка привязан к этому релизу: другой релиз тихо работает на одном интерпретаторе. Диск гостя лежит вне папки релиза, поэтому новая загрузка образа его не стирает.",
+                                de: "Das AOT der Laufzeit ist an dieses Release gebunden: ein anderes Release läuft still nur auf dem Interpreter. Der Gastdatenträger liegt außerhalb des Release-Ordners, ein neuer Image-Download löscht ihn nie."))
+                }
+
+                Section {
+                    Text(L10n.t("Після невдалого запуску рушій тримає гостья за процес: щоб спробувати ще раз, закрийте SideBot повністю (свайп у перемикачі) і відкрийте знову. Після чистого вимкнення гостья запуск працює знову без перезапуску.",
+                                "After a failed start the runtime holds its one guest for the process: to try again, close SideBot completely (swipe it away in the app switcher) and open it again. After a clean power-off a start works again without relaunching.",
+                                ru: "После неудачного запуска движок держит одного гостя на процесс: чтобы попробовать снова, закройте SideBot полностью (свайп в переключателе) и откройте заново. После чистого выключения гостя запуск работает снова без перезапуска.",
+                                de: "Nach einem fehlgeschlagenen Start hält die Laufzeit ihren einen Gast für den Prozess: zum erneuten Versuch SideBot ganz schließen (im App-Umschalter wegwischen) und neu öffnen. Nach einem sauberen Ausschalten des Gastes startet er ohne Neustart wieder."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text(L10n.t("Якщо запуск не вдався", "If a start failed", ru: "Если запуск не удался", de: "Wenn ein Start scheitert"))
+                }
+
+                Section {
+                    Button(role: .destructive) {
+                        confirmingRemoval = true
+                    } label: {
+                        Label(L10n.t("Видалити образ і диск гостья", "Remove the image and the guest's disk",
+                                     ru: "Удалить образ и диск гостя", de: "Image und Gastdatenträger löschen"),
+                              systemImage: "trash")
+                    }
+                    .disabled(image.isBusy || host.isRunning)
+                }
+            }
+            .navigationTitle(L10n.t("Android", "Android"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.t("Закрити", "Close")) { dismiss() }
+                }
+            }
+            .alert(L10n.t("Видалити образ?", "Remove the image?"),
+                   isPresented: $confirmingRemoval) {
+                Button(L10n.t("Видалити", "Remove"), role: .destructive) { image.removeImage() }
+                Button(L10n.t("Скасувати", "Cancel"), role: .cancel) {}
+            } message: {
+                Text(L10n.t("Зникне і диск гостья: Android почнеться з чистого образу після нового завантаження 1,02 ГБ.",
+                            "The guest's disk goes with it: Android starts from a clean image after a new 1.02 GB download.",
+                            ru: "Пропадёт и диск гостя: Android начнётся с чистого образа после новой загрузки 1,02 ГБ.",
+                            de: "Der Gastdatenträger verschwindet mit: Android startet nach einem neuen Download von 1,02 GB von einem reinen Image."))
+            }
+        }
     }
 }

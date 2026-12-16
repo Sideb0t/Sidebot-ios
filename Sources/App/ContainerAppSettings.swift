@@ -55,7 +55,10 @@ struct ContainerAppSettings: View {
             }
             .onAppear(perform: load)
             .fileImporter(isPresented: $showTweakPicker,
-                          allowedContentTypes: [UTType(filenameExtension: "deb") ?? .data, .data]) { result in
+                          // A tweak can arrive as the `.deb` package or as the bare `.dylib` out of it.
+                          allowedContentTypes: [UTType(filenameExtension: "deb") ?? .data,
+                                                UTType(filenameExtension: "dylib") ?? .data,
+                                                .data]) { result in
                 if case .success(let url) = result { prepareTweaks(from: url) }
             }
             .fileImporter(isPresented: $showSnapshotImporter,
@@ -279,7 +282,7 @@ struct ContainerAppSettings: View {
             Button {
                 showTweakPicker = true
             } label: {
-                Label(L10n.t("Імпорт твіка (.deb)", "Import a tweak (.deb)"), systemImage: "shippingbox.and.arrow.backward")
+                Label(L10n.t("Імпорт твіка (.deb / .dylib)", "Import a tweak (.deb / .dylib)"), systemImage: "shippingbox.and.arrow.backward")
             }
             let tweakFolder = AppInfoStore.string("LCTweakFolder", in: info)
             if !tweakFolder.isEmpty {
@@ -288,8 +291,8 @@ struct ContainerAppSettings: View {
         } header: {
             Text(L10n.t("Дані та твіки", "Data and tweaks"))
         } footer: {
-            Text(L10n.t("Знімок — це .zip теки даних у цьому ROM; відновлення зберігає попередню теку як .before-restore. .deb розпаковується у власну теку твіків додатка.",
-                        "A snapshot is a .zip of the app's data folder in this ROM; restoring keeps the previous folder as .before-restore. A .deb is unpacked into the app's own tweak folder."))
+            Text(L10n.t("Знімок — це .zip теки даних у цьому ROM; відновлення зберігає попередню теку як .before-restore. Твік — це .deb або сирий .dylib: обидва лягають у теку твіків цього додатка, а .dylib ще й у спільну теку, звідки його бере лоадер.",
+                        "A snapshot is a .zip of the app's data folder in this ROM; restoring keeps the previous folder as .before-restore. A tweak is a .deb or a bare .dylib: both land in this app's tweak folder, and the .dylib also in the shared folder the loader reads."))
         }
     }
 
@@ -408,17 +411,25 @@ struct ContainerAppSettings: View {
     }
 
     private func prepareTweaks(from url: URL) {
-        do {
-            let folder = try TweaksInstaller.install(deb: url, for: app)
-            AppInfoStore.mutate(app.appURL) { info in
-                info["LCTweakFolder"] = folder.lastPathComponent
-                info["dontInjectTweakLoader"] = false
-                info["dontLoadTweakLoader"] = false
+        // Unpacking reads the whole package and writes every file into Documents: off the main actor, so the screen
+        // stays live while it runs.
+        Task {
+            let outcome: Result<URL, Error> = await Task.detached(priority: .userInitiated) {
+                do { return .success(try TweaksInstaller.install(picked: url, for: app)) }
+                catch { return .failure(error) }
+            }.value
+            switch outcome {
+            case .success(let folder):
+                AppInfoStore.mutate(app.appURL) { info in
+                    info["LCTweakFolder"] = folder.lastPathComponent
+                    info["dontInjectTweakLoader"] = false
+                    info["dontLoadTweakLoader"] = false
+                }
+                info = AppInfoStore.read(app.appURL)
+                model.statusLine = L10n.t("Твік встановлено у \(folder.lastPathComponent)", "The tweak is installed in \(folder.lastPathComponent)", ru: "Твик установлен в \(folder.lastPathComponent)", de: "Tweak-Set in \(folder.lastPathComponent)")
+            case .failure(let error):
+                model.errorMessage = error.localizedDescription
             }
-            info = AppInfoStore.read(app.appURL)
-            model.statusLine = L10n.t("Твік встановлено у \(folder.lastPathComponent)", "The tweak is installed in \(folder.lastPathComponent)", ru: "Твик установлен в \(folder.lastPathComponent)", de: "Tweak-Set in \(folder.lastPathComponent)")
-        } catch {
-            model.errorMessage = error.localizedDescription
         }
     }
 }

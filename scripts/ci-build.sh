@@ -32,6 +32,11 @@ xcodebuild -project SideBot.xcodeproj -scheme SideBot \
   -archivePath build/SideBot.xcarchive \
   archive CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-log.txt | tail -80
 
+echo "== Kernarium Android runtime =="
+# The Android runtime is bundled, not linked (scripts/kernarium-embed.py); fetch the pinned bundle now so
+# package-ipa.sh can copy it into the app before signing it.
+./scripts/ci-kernarium-fetch.sh
+
 echo "== Package IPA =="
 ./scripts/package-ipa.sh build/SideBot.xcarchive SideBot.ipa
 

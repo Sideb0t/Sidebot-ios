@@ -20,6 +20,24 @@ rm -rf "$STAGE"; mkdir -p "$STAGE/Payload"
 ditto "$ARCHIVE/Products/Applications/$APP_NAME" "$STAGE/Payload/$APP_NAME"
 APP="$STAGE/Payload/$APP_NAME"
 
+# Kernarium's Android runtime: bundled, not linked. The app dlopens the single Frameworks/KRuntime_Android_*_4K
+# framework when the Android screen starts, which is why the app's own deployment target stays at iOS 17: on an
+# older iOS the load fails with a diagnostic instead of the whole app refusing to launch. Copied before the
+# inside-out signing below, so codesign sees every framework. See kernarium-prep/INTEGRATION_PLAN.md.
+KERNARIUM_RUNTIME="${KERNARIUM_RUNTIME:-$ROOT/build/kernarium-runtime/Frameworks}"
+if [ ! -d "$KERNARIUM_RUNTIME" ] && [ "${KERNARIUM_ALLOW_MISSING:-0}" != "1" ]; then
+  # Nobody has to remember the fetch step: the bundle is pinned inside ci-kernarium-fetch.sh, and a build that
+  # cannot get exactly that bundle stops here instead of shipping an IPA whose Android tab cannot start.
+  "$ROOT/scripts/ci-kernarium-fetch.sh"
+fi
+if [ -d "$KERNARIUM_RUNTIME" ]; then
+  python3 "$ROOT/scripts/kernarium-embed.py" --app "$APP" --frameworks "$KERNARIUM_RUNTIME"
+else
+  echo "package-ipa.sh: $KERNARIUM_RUNTIME is missing; this IPA carries no Android runtime" >&2
+  echo "run scripts/ci-kernarium-fetch.sh first (KERNARIUM_ALLOW_MISSING=1 to ship without it)" >&2
+  [ "${KERNARIUM_ALLOW_MISSING:-0}" = "1" ] || exit 1
+fi
+
 # Inside-out: nested bundles/dylibs before the app itself.
 find "$APP/Frameworks" -maxdepth 1 \( -name '*.dylib' -o -name '*.framework' \) -print0 2>/dev/null |
   xargs -0 -n 16 codesign -f -s - --timestamp=none
@@ -45,9 +63,15 @@ rm -f "$IPA"
 # file CI still keeps. Carrying the finished IPA (and the agent dylib, when the archive produced one) there in
 # base64 lets the build be recovered without rebuilding.
 if [ -n "${GITHUB_ACTIONS:-}" ] && [ -f "$ROOT/build-log.txt" ]; then
-  printf '\n===== SideBot.ipa base64 (fallback transport) =====\n' >> "$ROOT/build-log.txt"
-  base64 < "$IPA" >> "$ROOT/build-log.txt"
-  printf '\n===== end SideBot.ipa =====\n' >> "$ROOT/build-log.txt"
+  # With the Kernarium Android runtime inside, the IPA is ~215 MiB and its base64 would be ~290 MiB of log text,
+  # which no artifact or log keeps. The fallback stays for a build small enough to carry this way.
+  if [ "$(stat -f%z "$IPA")" -lt "${FALLBACK_TRANSPORT_MAX_BYTES:-20000000}" ]; then
+    printf '\n===== SideBot.ipa base64 (fallback transport) =====\n' >> "$ROOT/build-log.txt"
+    base64 < "$IPA" >> "$ROOT/build-log.txt"
+    printf '\n===== end SideBot.ipa =====\n' >> "$ROOT/build-log.txt"
+  else
+    echo "package-ipa.sh: $(stat -f%z "$IPA") bytes is too large for the build-log fallback; the artifact upload carries it" >&2
+  fi
 
   for candidate in \
       "$ROOT/build/DerivedData/Build/Products/Release-iphoneos/SideBotAgent.dylib" \

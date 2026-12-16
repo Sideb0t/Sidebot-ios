@@ -45,6 +45,10 @@ targets:
       - vendor/LiveContainer/Shim/LCAppInfoStubs.m
       # The iSH host bridge (written by scripts/fetch-ish.sh) and the Alpine fakefs it boots.
       - vendor/ish/bridge/ISHKernel.m
+      # Kernarium's runtime loader: Objective-C++ over vendor/kernarium, ARC, compiled into the app (never linked
+      # to a framework). The Android tab asks it to load the bundled KRuntime_Android_6_18_4K.framework.
+      - path: vendor/kernarium/GuestHost/Sources/KernariumRuntimeLoader.mm
+        compilerFlags: -fobjc-arc
       - path: vendor/ish/resources/alpine-rootfs.zip
         buildPhase: resources
       - path: Resources/silence.wav
@@ -106,6 +110,8 @@ targets:
       - sdk: AVFoundation.framework
       - sdk: CoreLocation.framework
       - sdk: MapKit.framework
+      - sdk: Metal.framework
+      - sdk: MetalKit.framework
       - sdk: LocalAuthentication.framework
       - sdk: libz.tbd
       - target: TranslationLayer
@@ -124,6 +130,7 @@ targets:
         HEADER_SEARCH_PATHS: >-
           $(inherited) $(LC_HEADER_SEARCH_PATHS) $(PROJECT_DIR)/TranslationLayer
           $(PROJECT_DIR)/vendor/ish/include $(PROJECT_DIR)/vendor/ish/include/ish
+          $(PROJECT_DIR)/vendor/kernarium/GuestHost/Sources
           $(PROJECT_DIR)/vendor/sideloader/include
         LIBRARY_SEARCH_PATHS: $(inherited) $(PROJECT_DIR)/vendor/ish/libs $(PROJECT_DIR)/vendor/sideloader/libs
         # The iSH headers are compiled twice: once by meson into libish.a, once here into the bridge. `struct task`

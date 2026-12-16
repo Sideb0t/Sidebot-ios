@@ -92,28 +92,40 @@ final class SideBotModel: ObservableObject {
     /// `App` initialiser: on iOS 17–27 the notification centre, the audio session, the location manager, an
     /// `NWBrowser` and ActivityKit all misbehave — and a 1.0 build died — when they are touched before the app
     /// has finished launching. The local server comes up here too, still before the first `WKWebView` load.
+    ///
+    /// What stays on the launch path is only what is cheap and what the first frame or the first page load needs.
+    /// Everything that walks the disk or dials the sideloader — the container's guests, the certificate's check, the
+    /// files a sideloader pushed, the phone's own app list — moves off the main actor, so the first frame is drawn at
+    /// once instead of after those calls return (#52539).
     func startAfterLaunch() {
         guard !started else { return }
         started = true
         BackgroundServices.register()
         RuntimePaths.prepareDirectories()
+        // Creating the listeners touches no network and no disk: the web tab's first load and the MCP endpoint need
+        // them to be up before it runs, so they stay synchronous.
         KernariumRuntime.shared.autoStart()
-        MCPServer.shared.autoStart()
         CertificateStore.shared.load()
-        autoPickupIncomingFiles()
-        refreshInstalled()
         keeper.restore()
         // LocalDev without a VPN is on from launch: mDNS browsing plus the device's own addresses.
         LocalNetworkDiscovery.shared.startBrowsing()
-        DeviceAppsStore.shared.reload()
         RomStore.shared.activate(RomStore.shared.current)
         SideBotScheduler.shared.restore()
         // Views read `model.keeper.mode`; pass the keeper's changes through so they refresh.
         keeperCancellable = keeper.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
         }
-        Task { self.certificate = await CertificateStore.shared.validate() }
         updateLiveActivity()
+
+        // The deferred half: each of these is a disk walk, a keychain read or a wait on the sideloader's socket, and
+        // each answer comes back to the main actor on its own. `refreshInstalled` and `DeviceAppsStore.reload` do
+        // their work on a background queue themselves.
+        Task { @MainActor in
+            self.autoPickupIncomingFiles()
+        }
+        Task { self.certificate = await CertificateStore.shared.validate() }
+        refreshInstalled()
+        DeviceAppsStore.shared.reload()
     }
 
     func attach(web controller: WebController) {
@@ -248,10 +260,19 @@ final class SideBotModel: ObservableObject {
 
     // MARK: Basics
 
+    /// Reads the container's guests again. `installedApps()` opens every guest's `Info.plist`, which is a disk walk:
+    /// it runs on a background queue and the list is handed to the main actor when it is ready, so a screen that is
+    /// being drawn is never held up by it.
     func refreshInstalled() {
-        installed = library.installedApps()
-        GuestLibraryPublisher.shared.reload()
-        updateLiveActivity()
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let apps = GuestLibrary.shared.installedApps()
+            await MainActor.run {
+                guard let self else { return }
+                self.installed = apps
+                GuestLibraryPublisher.shared.reload()
+                self.updateLiveActivity()
+            }
+        }
     }
 
     func saveServerURL(_ value: String) {

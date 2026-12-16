@@ -74,6 +74,30 @@ draggable and expands on a tap; the tab editor reorders tabs, hides them and set
   deep-link catalog.
 - **No emoji icons** — every new icon is an SF Symbol or a drawn vector path.
 
+## Android on the Kernarium runtime
+
+The `Android` screen (the second face of the Linux tab, and the `JIT` pill in the header) boots a real Android 17:
+the **Kernarium** runtime (`imxieyi/Kernarium`, GPL-2.0-or-later) is a mainline 6.18 Linux kernel under User-Mode
+Linux with an iSH-like streaming interpreter for the guest's programs, and the accepted LineageOS 24 image runs on
+top of it.
+
+- **Bundled, never linked.** `Frameworks/KRuntime_Android_6_18_4K.framework` and the four frameworks it wants
+  (`UmlArm64Aot`, `KosmicKrisp`, `MesaGallium`, `MesaEGL`) are copied into the `.app` before signing and opened with
+  `dlopen` when the screen starts (`kernarium-embed.py`, `kernarium_runtime_loader_select`). They are built for
+  **iOS 26**, so the app keeps its own iOS 17 floor: on an older system the screen says what is missing and nothing
+  else in the app changes.
+- **No JIT.** The request states the runtime's *gadget* engine (`KERNARIUM_RUNTIME_ENGINE_GADGETS`), which every
+  build carries and which needs no executable memory; the JIT is only reachable through a region a debugger prepared.
+  The AOT that comes with the runtime applies as long as the image is the release it was made from.
+- **The image is not in the IPA.** `Android → Образ системи` downloads the 1.02 GB `lineage24-…-r39` release into
+  `Documents/Android`, expands it there with a streaming untar (`SBKernariumImage.c`, nothing of that size in
+  memory), and deletes the archive; the guest's own disk lives beside it and survives a new image.
+- **The screen is the guest's framebuffer**: an `MTKView` the runtime draws into, touches mapped to guest pixels,
+  the kernel's console under it with one-tap Copy, `sync`/`quiesce` when the app goes to the background, and the
+  draggable glass «Назад» — which powers the guest off, because the run draws into that screen and ends with it.
+- **The APK module stays** for `Container`-imported `.apk` files: they run in the built-in Dalvik interpreter
+  (no JIT, no executable memory), which is a different path from the Android guest and is labelled as such.
+
 ## URL scheme
 
 | Route | Purpose |
@@ -161,9 +185,18 @@ Without a connected Apple ID the app still signs with an imported `.p12` (Settin
 - PiP needs an `AVPlayerLayer`; a UIKit guest window cannot use it.
 - The Dalvik/JNI bridge from `yui0/lunaria` is not integrated; `.apk` runs through the vendored Husk translation
   layer and reports its honest status.
+- Android needs **iOS 26 and Metal 4** (A14 or newer): the bundled runtime is built for iOS 26.0, so on an older
+  system that screen explains itself instead of starting. One guest per process — after a failed start the app has
+  to be reopened, and the runtime says so in `Documents/Android/session.json`.
+- The Android guest has no shared folder with iOS and no adb client in this build: an `.apk` is installed from
+  inside Android (its own browser), while the container's `.apk` files take the Dalvik-interpreter path.
 
 ## Licence
 
 `vendor/LiveContainer` is AGPL-3.0-only (see `vendor/LiveContainer/LICENSES`); `TranslationLayer/` is
-GPL-2.0-or-later (`TranslationLayer/Husk-LICENSE.txt`); the rest of this repository is provided as-is for personal
-sideloading. LiveContainer, Husk and Reynard are the work of their authors.
+GPL-2.0-or-later (`TranslationLayer/Husk-LICENSE.txt`); the Android runtime in `Frameworks/` and the host code for it
+(`vendor/kernarium`, `Sources/App/KernariumAndroidHost.swift`, `Sources/App/KernariumDisplay.swift`,
+`Sources/App/AndariumImageStore.swift`, `Sources/App/Runtime/SBKernariumImage.c`) come from
+[`imxieyi/Kernarium`](https://github.com/imxieyi/Kernarium) at commit `7c5d338` and stay GPL-2.0-or-later with their
+SPDX headers; the rest of this repository is provided as-is for personal sideloading. LiveContainer, Husk, Kernarium
+and Reynard are the work of their authors.

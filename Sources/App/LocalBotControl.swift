@@ -168,19 +168,23 @@ struct DeviceAppsView: View {
     }
 }
 
-/// The tweaks a `.deb` left in `Documents/Tweaks`, with the loader's state.
+/// The tweaks a `.deb` or a bare `.dylib` left in `Documents/Tweaks`, with the loader's state.
 struct TweaksView: View {
     @State private var showImporter = false
     @State private var installed: [TweaksInstaller.Installed] = []
     @State private var message: String?
+    @State private var busy = false
+    @State private var loaded = false
 
     var body: some View {
         Section {
             Button {
                 showImporter = true
             } label: {
-                Label(L10n.t("Імпорт .deb", "Import a .deb"), systemImage: "shippingbox.and.arrow.backward")
+                Label(L10n.t("Імпорт .deb або .dylib", "Import a .deb or a .dylib"),
+                      systemImage: "shippingbox.and.arrow.backward")
             }
+            .disabled(busy)
             ForEach(installed) { tweak in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tweak.package).font(.system(size: 13, weight: .medium))
@@ -207,16 +211,40 @@ struct TweaksView: View {
                           "A .deb is unpacked completely, but this build carries no TweakLoader.dylib, so injection stays off: the files are extracted and ready."))
         }
         .fileImporter(isPresented: $showImporter,
-                      allowedContentTypes: [UTType(filenameExtension: "deb") ?? .data, .data]) { result in
+                      // A tweak is either the package or the bare library out of it: both end up in the same folder.
+                      allowedContentTypes: [UTType(filenameExtension: "deb") ?? .data,
+                                            UTType(filenameExtension: "dylib") ?? .data,
+                                            .data]) { result in
             guard case .success(let url) = result else { return }
-            do {
-                let folder = try TweaksInstaller.install(deb: url, for: nil)
-                message = L10n.t("Розпаковано у \(folder.lastPathComponent)", "Unpacked into \(folder.lastPathComponent)", ru: "Распаковано в \(folder.lastPathComponent)", de: "Ausgepackt in \(folder.lastPathComponent)")
-                installed = TweaksInstaller.installed()
-            } catch {
-                message = error.localizedDescription
+            message = nil
+            busy = true
+            // The unpack reads the whole package and writes every file: never on the main actor, where it froze the
+            // Settings list while it ran (#52559).
+            Task {
+                let outcome: Result<URL, Error> = await Task.detached(priority: .userInitiated) {
+                    do { return .success(try TweaksInstaller.install(picked: url, for: nil)) }
+                    catch { return .failure(error) }
+                }.value
+                busy = false
+                switch outcome {
+                case .success(let folder):
+                    message = L10n.t("Розпаковано у \(folder.lastPathComponent)", "Unpacked into \(folder.lastPathComponent)", ru: "Распаковано в \(folder.lastPathComponent)", de: "Ausgepackt in \(folder.lastPathComponent)")
+                case .failure(let error):
+                    message = error.localizedDescription
+                }
+                await reloadTweaks()
             }
         }
-        .onAppear { installed = TweaksInstaller.installed() }
+        .task {
+            await reloadTweaks()
+        }
+    }
+
+    /// Lists the tweak folders off the main actor, once per opening of Settings: the walk reads a manifest per
+    /// package, and doing it in `onAppear` while the list scrolls was the other half of the stutter (#52559).
+    private func reloadTweaks() async {
+        let items = await Task.detached(priority: .utility) { TweaksInstaller.installed() }.value
+        installed = items
+        loaded = true
     }
 }

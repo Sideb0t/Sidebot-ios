@@ -35,6 +35,13 @@ struct DeviceApp: Identifiable, Codable, Hashable {
 /// 2. **The sideloader's cache** — `Documents/DeviceApps/apps.json`, which the SideBot sideloader pushes over
 ///    HouseArrest after each install together with the app's icon. This is what a build without a pairing client
 ///    shows, and it is labelled as such in Settings.
+/// One read of the phone's app list, off the main actor: the pairing client's answer or the sideloader's cache.
+struct DeviceAppsAnswer: Sendable {
+    var apps: [DeviceApp]
+    /// `proxy` when a pairing client answered, `cache` when the list came from the sideloader's file.
+    var source: String
+}
+
 @MainActor
 final class DeviceAppsStore: ObservableObject {
     static let shared = DeviceAppsStore()
@@ -45,6 +52,11 @@ final class DeviceAppsStore: ObservableObject {
     @Published private(set) var installationProxyStatus: String = ""
 
     private let fm = FileManager.default
+    /// Which read the list on screen came from, so a slower read that lands later cannot replace a newer one.
+    private var generation = 0
+    /// Decoded icons by bundle id; see `icon(for:)`.
+    private var iconCache: [String: UIImage] = [:]
+    private var iconMisses: Set<String> = []
 
     private init() {
         installationProxyStatus = InstallationProxy.status
@@ -60,27 +72,50 @@ final class DeviceAppsStore: ObservableObject {
          ]
     }
 
+    /// Reads the list again. The read itself — the pairing client's answer, which dials the sideloader and can wait
+    /// seconds for it, and the cache files — happens off the main actor: at launch this is one of the calls that used
+    /// to hold the first frame back (#52539).
     func reload() {
         try? fm.createDirectory(at: root, withIntermediateDirectories: true)
         try? fm.createDirectory(at: iconDirectory, withIntermediateDirectories: true)
         kickDiscoveryIfNeeded()
+        generation += 1
+        let wanted = generation
+        let cacheFiles = candidateFiles
+        Task.detached(priority: .userInitiated) {
+            let answer = DeviceAppsStore.read(cacheFiles: cacheFiles)
+            await MainActor.run { self.apply(answer, generation: wanted) }
+        }
+    }
+
+    /// The list as one read of it came back: the pairing client's answer, or the cache, or nothing.
+    nonisolated static func read(cacheFiles: [URL]) -> DeviceAppsAnswer {
         if let response = InstallationProxy.availableList() {
-            apps = response
-            sourceLabel = L10n.t("InstallationProxy · \(response.count)", "InstallationProxy · \(response.count)", ru: "InstallationProxy · \(response.count)", de: "InstallationProxy · \(response.count)")
-            lastError = nil
-            return
+            return DeviceAppsAnswer(apps: response, source: "proxy")
         }
         var merged: [String: DeviceApp] = [:]
-        for url in candidateFiles {
+        for url in cacheFiles {
             guard let data = try? Data(contentsOf: url) else { continue }
             for app in DeviceAppsStore.decode(data) {
                 merged[app.bundleID] = app
             }
         }
-        apps = merged.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        sourceLabel = apps.isEmpty
-            ? L10n.t("кеш sideloader порожній", "sideloader cache is empty")
-            : L10n.t("кеш sideloader · \(apps.count)", "sideloader cache · \(apps.count)", ru: "кэш sideloader · \(apps.count)", de: "Cache-Sideloader · \(apps.count)")
+        let apps = merged.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        return DeviceAppsAnswer(apps: apps, source: "cache")
+    }
+
+    private func apply(_ answer: DeviceAppsAnswer, generation: Int) {
+        guard generation == self.generation else { return }
+        forgetIcons()
+        apps = answer.apps
+        if answer.source == "proxy" {
+            lastError = nil
+            sourceLabel = L10n.t("InstallationProxy · \(answer.apps.count)", "InstallationProxy · \(answer.apps.count)", ru: "InstallationProxy · \(answer.apps.count)", de: "InstallationProxy · \(answer.apps.count)")
+        } else {
+            sourceLabel = answer.apps.isEmpty
+                ? L10n.t("кеш sideloader порожній", "sideloader cache is empty")
+                : L10n.t("кеш sideloader · \(answer.apps.count)", "sideloader cache · \(answer.apps.count)", ru: "кэш sideloader · \(answer.apps.count)", de: "Cache-Sideloader · \(answer.apps.count)")
+        }
     }
 
     /// Browses the local link in the background when the endpoint list is stale, and reads the device list again
@@ -120,13 +155,28 @@ final class DeviceAppsStore: ObservableObject {
     }
 
     /// A locally stored icon the sideloader pushed beside the list.
+    ///
+    /// Decoded once per bundle id and kept: the Settings list asks for every row's icon on each redraw, and reading a
+    /// PNG off disk there is what made scrolling that list stutter (#52559). `forgetIcons` drops them with the list.
     func icon(for bundleID: String) -> UIImage? {
         guard RuntimePaths.isSafeBundleID(bundleID) else { return nil }
+        if let cached = iconCache[bundleID] { return cached }
+        if iconMisses.contains(bundleID) { return nil }
         for ext in ["png", "jpg"] {
             let url = iconDirectory.appendingPathComponent("\(bundleID).\(ext)")
-            if let image = UIImage(contentsOfFile: url.path) { return image }
+            if let image = UIImage(contentsOfFile: url.path) {
+                iconCache[bundleID] = image
+                return image
+            }
         }
+        iconMisses.insert(bundleID)
         return nil
+    }
+
+    /// Drops the decoded icons, so a new list reads its own.
+    func forgetIcons() {
+        iconCache.removeAll()
+        iconMisses.removeAll()
     }
 
     func saveIcon(_ data: Data, for bundleID: String) {
@@ -230,8 +280,11 @@ enum InstallationProxy {
 
     /// The real list, when a pairing client is linked. The in-app sideloader is asked first (it needs no VPN), then
     /// the dlopen'd client's C entry point is looked up by name so the app still builds and runs without it.
-    @MainActor
-    static func availableList() -> [DeviceApp]? {
+    ///
+    /// Called from a background read (`DeviceAppsStore.read`), never from the launch path: an address that is stale
+    /// makes `SideloaderClient.listApps` wait for the timeout, and several of those in a row on the main thread are
+    /// what made the first frame late.
+    nonisolated static func availableList() -> [DeviceApp]? {
         // Only addresses that are known to answer are dialled: pairing + tunnel + provisioning takes seconds
         // each, and this runs on the main thread, so nothing is tried just in case. With nothing discovered yet
         // the answer is the cache, and discovery calls back (see DeviceAppsStore.kickDiscoveryIfNeeded).

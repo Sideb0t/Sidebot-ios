@@ -9,6 +9,7 @@ import Foundation
 enum TweaksInstaller {
     enum InstallError: LocalizedError {
         case notDeb
+        case notDylib
         case noDataPayload
         case unsupportedArchive(String)
         case emptyPayload
@@ -17,6 +18,8 @@ enum TweaksInstaller {
             switch self {
             case .notDeb:
                 return L10n.t("Це не .deb: файл не починається з ar-архіву.", "This is not a .deb: the file does not start with an ar archive.")
+            case .notDylib:
+                return L10n.t("Це не .dylib.", "This is not a .dylib.", ru: "Это не .dylib.", de: "Das ist keine .dylib.")
             case .noDataPayload:
                 return L10n.t("У .deb немає data.tar — нема що розпаковувати.", "The .deb carries no data.tar — nothing to unpack.")
             case .unsupportedArchive(let kind):
@@ -122,6 +125,54 @@ enum TweaksInstaller {
             }
         }
         return result.sorted { $0.package.localizedCaseInsensitiveCompare($1.package) == .orderedAscending }
+    }
+
+    // MARK: .dylib
+
+    /// Copies a raw `.dylib` into the tweak folder — the app's own, or `shared` — and gives it the same manifest a
+    /// tweak that arrived inside a `.deb` gets. The library ends up beside the extracted ones, so the loader finds it
+    /// exactly where the `.deb` path puts its libraries.
+    @discardableResult
+    static func install(dylib url: URL, for app: GuestApp?) throws -> URL {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        guard url.pathExtension.lowercased() == "dylib" else { throw InstallError.notDylib }
+        let fm = FileManager.default
+        let name = url.deletingPathExtension().lastPathComponent
+        let folderName = app?.bundleID ?? "shared"
+        let destination = tweaksRoot
+            .appendingPathComponent(folderName, isDirectory: true)
+            .appendingPathComponent(name, isDirectory: true)
+        try? fm.removeItem(at: destination)
+        try fm.createDirectory(at: destination, withIntermediateDirectories: true)
+        let copy = destination.appendingPathComponent(url.lastPathComponent)
+        try fm.copyItem(at: url, to: copy)
+        // The same shared copy the .deb path leaves, which is where the loader looks for a library by name.
+        let sharedCopy = tweaksRoot.appendingPathComponent(url.lastPathComponent)
+        try? fm.removeItem(at: sharedCopy)
+        try? fm.copyItem(at: copy, to: sharedCopy)
+
+        var manifest: [String: Any] = ["Package": name,
+                                       "installedAt": ISO8601DateFormatter().string(from: Date()),
+                                       "dylibs": [url.lastPathComponent],
+                                       "loader": loaderAvailable,
+                                       "source": "dylib"]
+        if let app {
+            manifest["bundleID"] = app.bundleID
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted]) {
+            try? data.write(to: destination.appendingPathComponent("SBTweak.json"))
+        }
+        return destination
+    }
+
+    /// Installs whichever of the two a picker handed over: a `.deb` package or a bare `.dylib`.
+    @discardableResult
+    static func install(picked url: URL, for app: GuestApp?) throws -> URL {
+        if url.pathExtension.lowercased() == "dylib" {
+            return try install(dylib: url, for: app)
+        }
+        return try install(deb: url, for: app)
     }
 
     // MARK: .deb
