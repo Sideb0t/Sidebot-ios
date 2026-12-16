@@ -142,13 +142,13 @@ enum PhoneInstaller {
             switch result {
             case .success(let text):
                 return .success(text)
-            case .failure(let message):
+            case .failure(let failure):
                 // A live Apple session that refused is the answer; without one, the certificate path below can
                 // still sign, and its error is the one worth showing when both fail.
                 if SideBotApple.isSignedIn {
-                    return .failure(Failure(message: message))
+                    return .failure(Failure(message: failure.message))
                 }
-                progress?(message)
+                progress?(failure.message)
             }
         }
         let fm = FileManager.default

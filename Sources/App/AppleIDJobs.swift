@@ -9,6 +9,11 @@ import Foundation
 /// already speaks exactly that, so the onboarding step and the profiles screen work unchanged.
 @MainActor
 enum AppleIDJobs {
+    /// Why a signing or install job stopped. `Result` needs an `Error`, and the text is all that matters here.
+    struct JobFailure: Error {
+        let message: String
+    }
+
     /// Signs in and keeps the account: the email and password in the Keychain, Apple's token and the account's
     /// signing key in `Documents/AppleID`, and the certificate Apple holds for that key in the app's Keychain, where
     /// ZSign uses it for container guests and re-signs.
@@ -55,7 +60,7 @@ enum AppleIDJobs {
     /// Signs an `.ipa` with the account's own App ID and profile, then installs the signed bundle on this iPhone
     /// through the in-process sideloader. Everything Apple asks for (a 2FA code when the session has expired, a
     /// certificate to revoke) is asked on the job.
-    static func installIPA(_ ipa: URL, memory: Bool, report progress: @escaping (String) -> Void) async -> Result<String, String> {
+    static func installIPA(_ ipa: URL, memory: Bool, report progress: @escaping (String) -> Void) async -> Result<String, JobFailure> {
         await withAppleSession(progress) { _ in
             progress(L10n.t("Підписую через Apple ID…", "Signing with the Apple ID…"))
             let udid = await deviceUDID()
@@ -63,7 +68,7 @@ enum AppleIDJobs {
             switch await blocking({ SideBotApple.sign(appPath: ipa.path, udid: udid.udid,
                                                       deviceName: udid.name, memory: memory) }) {
             case .failure(let failure):
-                return .failure(failure.message)
+                return .failure(JobFailure(message: failure.message))
             case .success(let value):
                 signed = value
             }
@@ -80,7 +85,7 @@ enum AppleIDJobs {
                 SideBotModel.shared.refreshInstalled()
                 return .success(text.isEmpty ? "\(signed.name) — \(signed.bundleID)" : text)
             case .failure(let failure):
-                return .failure(failure.message)
+                return .failure(JobFailure(message: failure.message))
             }
         }
     }
@@ -88,20 +93,20 @@ enum AppleIDJobs {
     /// Signs in with the saved account when the session has expired, so a signing call has a live session. Apple's
     /// password comes from the Keychain; a 2FA code is asked on the running job.
     private static func withAppleSession(_ progress: @escaping (String) -> Void,
-                                         _ body: (SideBotApple.Account) async -> Result<String, String>) async -> Result<String, String> {
+                                         _ body: (SideBotApple.Account) async -> Result<String, JobFailure>) async -> Result<String, JobFailure> {
         var account = SideBotApple.state()
         if !account.signedIn {
             guard let email = SideBotApple.savedEmail, !email.isEmpty,
                   let password = SideBotApple.savedPassword else {
-                return .failure(L10n.t("Спочатку увійдіть в Apple ID: без нього .ipa не підписати.",
-                                       "Sign in to the Apple ID first: nothing can be signed without it."))
+                return .failure(JobFailure(message: L10n.t("Спочатку увійдіть в Apple ID: без нього .ipa не підписати.",
+                                                           "Sign in to the Apple ID first: nothing can be signed without it.")))
             }
             progress(L10n.t("Сесія Apple спливла — входжу знову…", "The Apple session expired — signing in again…"))
             let result = await blocking { SideBotApple.signIn(appleID: email, password: password,
                                                              anisetteURL: SideBotApple.anisetteURL) }
             switch result {
             case .failure(let failure):
-                return .failure(failure.message)
+                return .failure(JobFailure(message: failure.message))
             case .success(let fresh):
                 account = fresh
                 if let p12 = fresh.p12 {
