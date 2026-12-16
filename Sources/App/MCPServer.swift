@@ -4,8 +4,9 @@ import Network
 /// The socket queue lives outside the actor: the listener's callbacks run here, and only their results hop to main.
 private let mcpQueue = DispatchQueue(label: "com.sidebot.mcp")
 
-/// A local MCP server (Model Context Protocol, Streamable HTTP) on `http://127.0.0.1:8787/mcp`, so an AI agent
-/// running on the phone or on a laptop beside it can drive SideBot without Minis, a tunnel or an account.
+/// A local MCP server (Model Context Protocol, Streamable HTTP) on `http://127.0.0.1:8787/mcp` — and, because the
+/// listener is on every interface, on the phone's own Wi-Fi address too (`http://<en0>:8787/mcp`), so an agent on a
+/// laptop beside it (`nanoMuse`, Claude, Cursor) can drive SideBot without Minis, a tunnel or an account.
 ///
 /// It speaks JSON-RPC 2.0 over a single POST endpoint — the Streamable HTTP transport's JSON response mode:
 /// `initialize`, `tools/list`, `tools/call` and `ping`, answered with `application/json`. No SSE stream is offered,
@@ -18,6 +19,15 @@ final class MCPServer: ObservableObject {
     static let shared = MCPServer()
     static let defaultPort: UInt16 = 8787
     static let endpoint = "http://127.0.0.1:8787/mcp"
+    /// The same server over the phone's Wi-Fi address, when it has one: what another device on the network opens.
+    static var lanEndpoint: String? {
+        for line in LocalNetworkDiscovery.interfaceAddresses() where line.hasPrefix("en0 · ") {
+            let address = line.replacingOccurrences(of: "en0 · ", with: "")
+            if address.contains(":") { continue }   // an IPv6 literal needs brackets; the IPv4 one is the simple case
+            return "http://\(address):8787/mcp"
+        }
+        return nil
+    }
 
     @Published private(set) var running = false
     @Published private(set) var requests = 0
@@ -46,10 +56,11 @@ final class MCPServer: ObservableObject {
         guard !running else { return }
         let parameters = NWParameters.tcp
         parameters.allowLocalEndpointReuse = true
-        parameters.requiredLocalEndpoint = NWEndpoint.hostPort(host: NWEndpoint.Host("127.0.0.1"),
-                                                               port: NWEndpoint.Port(rawValue: Self.defaultPort) ?? 8787)
+        // Every interface, not just loopback (#52840): the page, the MCP pill and `nanoMuse` on a laptop all reach
+        // the same tools. `127.0.0.1:8787` keeps working; the phone's Wi-Fi address starts answering too.
+        let port = NWEndpoint.Port(rawValue: Self.defaultPort) ?? 8787
         do {
-            let listener = try NWListener(using: parameters)
+            let listener = try NWListener(using: parameters, on: port)
             listener.newConnectionHandler = { [weak self] connection in
                 self?.accept(connection)
             }
@@ -89,6 +100,49 @@ final class MCPServer: ObservableObject {
         enabled.toggle()
     }
 
+    /// Asks another MCP server — one the page lists under «Зовнішні MCP-сервери» — what it offers: `initialize`, then
+    /// `tools/list`, over the same Streamable HTTP endpoint the app's own server speaks. Nothing is stored: this is
+    /// the badge the page shows after «Перевірити».
+    nonisolated static func probe(url: String, token: String = "") async -> (ok: Bool, tools: Int, names: [String], error: String) {
+        guard let endpoint = URL(string: url.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            return (false, 0, [], "bad URL")
+        }
+        func call(_ method: String, _ params: [String: Any]) async -> [String: Any]? {
+            var request = URLRequest(url: endpoint)
+            request.httpMethod = "POST"
+            request.timeoutInterval = 20
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            if !token.isEmpty { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+            let payload: [String: Any] = ["jsonrpc": "2.0", "id": UUID().uuidString, "method": method, "params": params]
+            request.httpBody = try? JSONSerialization.data(withJSONObject: payload)
+            do {
+                let (data, response) = try await URLSession.shared.data(for: request)
+                if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                    return ["__http": http.statusCode]
+                }
+                guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+                if let error = object["error"] as? [String: Any] {
+                    return ["__error": (error["message"] as? String) ?? "MCP error"]
+                }
+                return (object["result"] as? [String: Any]) ?? [:]
+            } catch {
+                return ["__error": error.localizedDescription]
+            }
+        }
+        let hello = await call("initialize", ["protocolVersion": "2025-06-18",
+                                              "capabilities": [String: Any](),
+                                              "clientInfo": ["name": "sidebot", "version": "2"]])
+        if let code = hello?["__http"] as? Int { return (false, 0, [], "HTTP \(code)") }
+        if let message = hello?["__error"] as? String { return (false, 0, [], message) }
+        guard hello != nil else { return (false, 0, [], "no answer") }
+        let list = await call("tools/list", [:])
+        if let message = list?["__error"] as? String { return (false, 0, [], message) }
+        let tools = (list?["tools"] as? [[String: Any]]) ?? []
+        let names = tools.compactMap { $0["name"] as? String }
+        return (true, names.count, names, "")
+    }
+
     var statusPayload: [String: Any] {
         ["ok": true,
          "enabled": enabled,
@@ -98,9 +152,20 @@ final class MCPServer: ObservableObject {
          "error": lastError ?? ""]
     }
 
+    /// How many tools `tools/list` offers, for the Autoclicker's MCP row.
+    static var toolCount: Int { tools.count }
+    /// The tools' names, so the page can list them without calling `tools/list` itself.
+    static var toolNames: [String] { tools.compactMap { ($0["name"] as? String) } }
+
     var statusText: String {
         if !enabled { return L10n.t("MCP вимкнено", "MCP is off") }
-        if running { return L10n.t("MCP · 127.0.0.1:8787 · Працює", "MCP · 127.0.0.1:8787 · Running") }
+        if running {
+            if let lan = MCPServer.lanEndpoint {
+                return L10n.t("MCP · 127.0.0.1:8787 · Працює · \(lan)", "MCP · 127.0.0.1:8787 · Running · \(lan)",
+                              ru: "MCP · 127.0.0.1:8787 · Работает · \(lan)", de: "MCP · 127.0.0.1:8787 · Läuft · \(lan)")
+            }
+            return L10n.t("MCP · 127.0.0.1:8787 · Працює", "MCP · 127.0.0.1:8787 · Running")
+        }
         return L10n.t("MCP · не слухає", "MCP · not listening")
     }
 

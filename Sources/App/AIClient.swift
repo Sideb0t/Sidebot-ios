@@ -319,4 +319,71 @@ enum AIAgent {
         }
         return L10n.t("Модель не завершила виклик інструментів.", "The model did not finish its tool calls.")
     }
+
+    // MARK: Screenshot-driven step
+
+    /// Asks a model that can see a picture what the next step is, from one screenshot and the goal.
+    ///
+    /// The OpenAI-compatible providers SideBot offers (Gemini 2.5 Flash, GPT-4.1 mini, Claude over OpenRouter) all
+    /// take an image as an `image_url` data URL on the same `/chat/completions` endpoint, so this needs no second
+    /// protocol. The answer is one step in the shape `LocalAgent.play` runs — a tap (`x`, `y`), a swipe (`x1`, `y1`),
+    /// a button, a line of text — or `{"done": true}` with a line of what is on screen.
+    static func visionStep(baseURL: String, model: String, apiKey: String,
+                           screenshot: Data, goal: String) async throws -> [String: Any] {
+        var base = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        while base.hasSuffix("/") { base.removeLast() }
+        let endpoint = base.hasSuffix("/chat/completions") ? base : base + "/chat/completions"
+        guard let url = URL(string: endpoint), !apiKey.isEmpty else {
+            throw CloudFailure(message: L10n.t("Немає хмарного ключа або адреси API.",
+                                               "There is no cloud key or API address."))
+        }
+        let instruction = """
+        You drive an Android phone by looking at its screen. The screenshot is the phone's screen now; the goal is \
+        what the person wants done.
+        Answer with exactly one JSON object and nothing else, choosing one of:
+          {"x": <0-100>, "y": <0-100}}        a tap, in percent of the screen
+          {"x1": <0-100>, "y1": <0-100>, "x2": <0-100>, "y2": <0-100}}  a swipe
+          {"button": "home"|"back"|"recents"}  a system button
+          {"done": true, "text": "<what is on screen>"}  when the goal is reached
+        Goal: \(goal)
+        """
+        let image = "data:image/png;base64," + screenshot.base64EncodedString()
+        let body: [String: Any] = [
+            "model": model,
+            "max_tokens": 200,
+            "temperature": 0.1,
+            "messages": [[
+                "role": "user",
+                "content": [
+                    ["type": "text", "text": instruction],
+                    ["type": "image_url", "image_url": ["url": image]],
+                ],
+            ]],
+        ]
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 90
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+            let text = String(data: data, encoding: .utf8) ?? ""
+            throw CloudFailure(message: "HTTP \(http.statusCode): \(text.prefix(300))")
+        }
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let choices = object["choices"] as? [[String: Any]],
+              let first = choices.first,
+              let message = first["message"] as? [String: Any],
+              let content = message["content"] as? String else {
+            throw CloudFailure(message: L10n.t("Відповідь API без choices.", "The API answer has no choices."))
+        }
+        guard let start = content.firstIndex(of: "{"), let end = content.lastIndex(of: "}"), start < end,
+              let stepData = String(content[start...end]).data(using: .utf8),
+              let step = try? JSONSerialization.jsonObject(with: stepData) as? [String: Any] else {
+            throw CloudFailure(message: L10n.t("Модель не дала кроку: \(content.prefix(200))",
+                                               "The model gave no step: \(content.prefix(200))"))
+        }
+        return step
+    }
 }

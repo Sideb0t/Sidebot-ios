@@ -680,9 +680,8 @@ final class LocalBotServer {
         case "tool_tapd_ai":
             return await toolTapdAI(sub: sub, body: body)
         case "tool_agent_run":
-            return ["ok": false, "running": false,
-                    "text": L10n.t("AI-агент керує екраном через модель, яка бачить знімок; у SideBot.ipa локальна модель текстова. Запустіть агента у вкладці AI (локальна модель або хмарний ключ) — кроки сценаріїв із «Пульта» виконуються тут через SBAAgent.",
-                                   "The AI agent drives the screen with a model that can see the screenshot; the local model in SideBot.ipa is text-only. Run the agent in the AI tab (local model or cloud key) — recorded scenario steps run here through SBAAgent.")]
+            // The same path the Autoclicker's «Запустити агента» takes: one step from a model that can see the screen.
+            return await agentStep(body)
         default:
             break
         }
@@ -905,15 +904,152 @@ final class LocalBotServer {
             LocalAgent.stopPlay()
             return ["ok": true, "running": false, "text": L10n.t("Зупинено.", "Stopped.")]
         case "run", "step":
-            return ["ok": false, "running": false,
-                    "text": L10n.t("AI-агент керує екраном через модель, яка бачить знімок; локальна модель у SideBot.ipa текстова. Запустіть агента у вкладці AI (локальна модель або хмарний ключ), а кроки «Пульта» виконуються тут через SBAAgent.",
-                                   "The AI agent drives the screen with a model that can see the screenshot; the local model in SideBot.ipa is text-only. Run the agent in the AI tab (local model or cloud key); Пульт steps run here through SBAAgent.")]
+            return await agentStep(body)
         case "mcp_test", "mcp_start":
-            return ["ok": false,
-                    "text": L10n.t("MCP-сервер агента — окремий пакет. Вбудований MCP SideBot працює на 127.0.0.1:8787 (вкладка AI, «інструменти MCP»).",
-                                   "The agent's MCP server is a separate package. SideBot's own MCP runs on 127.0.0.1:8787 (AI tab, “MCP tools”).")]
+            // A URL that is not this app's own server is another MCP server the page lists: probe it instead of
+            // answering about SideBot's.
+            if let target = mcpTarget(body), !isOwnMCPEndpoint(target.url) {
+                let probe = await MCPServer.probe(url: target.url, token: target.token)
+                let server: [String: Any] = ["name": target.name, "url": target.url, "ok": probe.ok,
+                                             "tools": probe.tools, "names": probe.names, "error": probe.error]
+                return ["ok": probe.ok, "servers": [server], "tools": probe.tools, "names": probe.names,
+                        "text": probe.ok
+                            ? L10n.t("MCP \(target.url): \(probe.tools) інструментів.", "\(target.url): \(probe.tools) tools.")
+                            : L10n.t("MCP \(target.url) не відповів: \(probe.error)", "\(target.url) did not answer: \(probe.error)")]
+            }
+            MCPServer.shared.enabled = true
+            MCPServer.shared.autoStart()
+            return mcpReply(started: true)
+        case "mcp_stop":
+            MCPServer.shared.stop()
+            return ["ok": true, "running": false,
+                    "text": L10n.t("MCP-сервер зупинено.", "The MCP server is stopped.")]
         default:
             return ["ok": false, "text": L10n.t("Невідомий крок AI-агента «\(sub)».", "Unknown AI agent step “\(sub)”.")]
+        }
+    }
+
+    /// The server a `mcp_test` / `mcp_start` call is about: a name, a URL and an optional token, from either
+    /// `servers: [{…}]`, `servers: ["url"]` or a bare `url`.
+    private static func mcpTarget(_ body: [String: Any]) -> (name: String, url: String, token: String)? {
+        if let rows = body["servers"] as? [[String: Any]], let first = rows.first,
+           let url = first["url"] as? String, !url.isEmpty {
+            return ((first["name"] as? String) ?? "MCP", url, (first["token"] as? String) ?? "")
+        }
+        if let rows = body["servers"] as? [String], let first = rows.first, !first.isEmpty {
+            return ("MCP", first, "")
+        }
+        let url = string(body, "url")
+        return url.isEmpty ? nil : ("MCP", url, string(body, "token"))
+    }
+
+    /// Whether a URL is this app's own MCP server, over loopback or the phone's Wi-Fi address.
+    private static func isOwnMCPEndpoint(_ url: String) -> Bool {
+        guard url.contains(":8787") else { return false }
+        if url.contains("127.0.0.1") || url.contains("localhost") { return true }
+        return url == MCPServer.lanEndpoint
+    }
+
+    /// The MCP half of the Autoclicker screen: the server is SideBot's own, so it is started, stopped and reported
+    /// here instead of being described as a separate package.
+    @MainActor
+    private static func mcpReply(started: Bool) -> [String: Any] {
+        let mcp = MCPServer.shared
+        let lan = MCPServer.lanEndpoint
+        var text: [String] = []
+        if !mcp.enabled {
+            text.append(L10n.t("MCP вимкнено в налаштуваннях.", "MCP is off in Settings."))
+        } else if mcp.running {
+            text.append(L10n.t("MCP слухає на всіх інтерфейсах: \(MCPServer.endpoint)",
+                               "MCP listens on every interface: \(MCPServer.endpoint)"))
+            if let lan { text.append(L10n.t("З іншого пристрою: \(lan)", "From another device: \(lan)")) }
+            text.append(L10n.t("\(MCPServer.toolCount) інструментів: додатки, контейнер, ROM-профілі, сертифікат, файли, Пульт.",
+                               "\(MCPServer.toolCount) tools: apps, the container, ROM profiles, the certificate, files, the remote."))
+        } else {
+            text.append(L10n.t("MCP не слухає: \(mcp.lastError ?? "порт 8787 зайнятий або listener не піднявся")",
+                               "MCP is not listening: \(mcp.lastError ?? "port 8787 is taken or the listener did not start")"))
+        }
+        // Both shapes: the page's own MCP row reads `servers[0]` (name, ok, tools, names), the rest of the reply is
+        // for a client that just wants the endpoint.
+        let server: [String: Any] = ["name": "SideBot", "url": MCPServer.endpoint, "ok": mcp.running,
+                                     "tools": MCPServer.toolCount, "names": MCPServer.toolNames]
+        return ["ok": mcp.running, "running": mcp.running, "endpoint": MCPServer.endpoint,
+                "lan_endpoint": lan ?? "", "tools": MCPServer.toolCount, "names": MCPServer.toolNames,
+                "started": started, "servers": [server],
+                "text": text.joined(separator: "\n")]
+    }
+
+    /// `run` / `step` of the Autoclicker's AI agent.
+    ///
+    /// With `steps` in the body it is the remote itself: the steps run through SBAAgent. With a `goal` it takes one
+    /// screenshot and asks a cloud model that can see it for the next step, which then runs through SBAAgent — one
+    /// step per call, so the page can show what happened before the next one. Without either, the answer says exactly
+    /// what is missing instead of "not supported".
+    @MainActor
+    private static func agentStep(_ body: [String: Any]) async -> [String: Any] {
+        let steps = (body["steps"] as? [[String: Any]]) ?? []
+        if !steps.isEmpty {
+            return await toolPlay(body: body)
+        }
+        let goal = string(body, "goal").isEmpty
+            ? (string(body, "text").isEmpty ? string(body, "command") : string(body, "text"))
+            : string(body, "goal")
+        let agent = await LocalAgent.status()
+        // What the caller stated wins (the Autoclicker page keeps its own provider choice and can point at a local
+        // OpenAI-compatible server); otherwise the provider the AI tab is set to, with its key from the Keychain.
+        let store = AIStore.shared
+        let statedKey = string(body, "api_key")
+        let statedModel = string(body, "model")
+        let statedBase = string(body, "api_url")
+        let key = statedKey.isEmpty ? store.cloudKey : statedKey
+        let model = statedModel.isEmpty ? store.cloudModel : statedModel
+        let base = statedBase.isEmpty ? store.cloudBase : statedBase
+        guard agent.ok else {
+            return ["ok": false, "running": false,
+                    "text": noAgentTouch + "\n" + agent.text + "\n"
+                        + L10n.t("Пульт і агент працюють через SBAAgent: відкрийте його (вкладка «Контейнер» → «Пульт») і повторіть.",
+                                 "The remote and the agent work through SBAAgent: open it (Container tab → Пульт) and try again.")]
+        }
+        guard !goal.isEmpty else {
+            return ["ok": false, "running": false,
+                    "text": L10n.t("Немає мети: передайте goal (що зробити) або steps (готові кроки Пульта).",
+                                   "No goal: pass goal (what to do) or steps (ready-made remote steps).")]
+        }
+        // A model on this machine (Ollama, LM Studio) needs no key; a cloud one does.
+        let isLocalServer = base.contains("127.0.0.1") || base.contains("localhost") || base.contains("10.")
+        guard !model.isEmpty, !base.isEmpty, (!key.isEmpty || isLocalServer) else {
+            return ["ok": false, "running": false,
+                    "text": L10n.t("Агент бачить екран через модель, яка розуміє знімки: у вкладці AI (або в «API-ключ» цієї сторінки) виберіть провайдера й вставте ключ — Gemini, GPT-4.1 mini або Claude. Без ключа кроки Пульта і сценарії виконуються, а «подивись і зроби» — ні.",
+                                   "The agent sees the screen through a model that understands pictures: pick a provider and paste a key in the AI tab (or in this page's «API key») — Gemini, GPT-4.1 mini or Claude. Without a key the remote's steps and scenarios run, but “look and do” cannot.")]
+        }
+        guard let shot = await LocalAgent.screenshot() else {
+            return ["ok": false, "running": false,
+                    "text": L10n.t("SBAAgent не дав знімок екрана.", "SBAAgent gave no screenshot.")]
+        }
+        do {
+            let step = try await AIAgent.visionStep(baseURL: base, model: model,
+                                                    apiKey: key.isEmpty ? "local" : key,
+                                                    screenshot: shot, goal: goal)
+            if (step["done"] as? Bool) == true {
+                let text = (step["text"] as? String) ?? ""
+                return ["ok": true, "running": false, "done": true,
+                        "text": L10n.t("Готово: \(text)", "Done: \(text)")]
+            }
+            var runnable = step
+            if let button = step["button"] as? String {
+                runnable = ["button": button]
+            }
+            guard runnable["x"] != nil || runnable["button"] != nil || runnable["text"] != nil
+                    || runnable["x1"] != nil else {
+                return ["ok": false, "running": false,
+                        "text": L10n.t("Модель не дала виконуваного кроку: \(step)", "The model gave no runnable step: \(step)")]
+            }
+            LocalAgent.play(steps: [runnable], interval: 0.4)
+            return ["ok": true, "running": true, "step": runnable,
+                    "text": L10n.t("Крок моделі виконується через SBAAgent: \(runnable)",
+                                   "The model's step is running through SBAAgent: \(runnable)")]
+        } catch {
+            return ["ok": false, "running": false, "text": error.localizedDescription]
         }
     }
 

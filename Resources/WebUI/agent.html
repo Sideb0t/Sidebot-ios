@@ -280,6 +280,18 @@
     <button data-tab="scen" data-i18n="tabScen">Сценарії</button>
   </div>
 
+  <!-- ============ Посібник ============ -->
+  <details class="guide" id="sbGuide">
+    <summary>
+      <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.7 2.4c-.8.4-1.2 1-1.2 1.8v.4"/><path d="M12 17h.01"/></svg>
+      <span data-i18n="sbGuide">Посібник</span>
+    </summary>
+    <div class="gStep"><span class="gn">1</span><span class="gt"><b data-i18n="sg1t">Пульт</b> — <span data-i18n="sg1">тапи, свайпи й кнопки на екрані гостьового додатка; «Запис дій» перетворює їх на сценарій, що відтворюється без AI. Працює через SBAAgent у Контейнері, без VPN.</span></span></div>
+    <div class="gStep"><span class="gn">2</span><span class="gt"><b data-i18n="sg2t">AI-агент</b> — <span data-i18n="sg2">впиши мету і дай ключ хмарної моделі, яка бачить знімок екрана (Gemini, GPT-4.1 mini, Claude): агент дивиться на екран і робить кроки. Без ключа лишається режим «тільки MCP».</span></span></div>
+    <div class="gStep"><span class="gn">3</span><span class="gt"><b data-i18n="sg3t">MCP-сервер</b> — <span data-i18n="sg3">«Запустити MCP» піднімає http://127.0.0.1:8787/mcp для застосунків на цьому iPhone, а http://&lt;Wi-Fi IP&gt;:8787/mcp — для nanoMuse, Claude Desktop і Cursor у тій самій мережі. «Копіювати JSON» дає готовий конфіг.</span></span></div>
+    <div class="gStep"><span class="gn">4</span><span class="gt"><b data-i18n="sg4t">Контейнер чи весь iPhone</b> — <span data-i18n="sg4">Контейнер (SBAAgent) керує лише гостьовими додатками всередині SideBot, без VPN. Керування всім iPhone — це tapd у Minis через LocalDevVPN (10.7.0.1): Пульт бачить системні застосунки, але потрібен тунель.</span></span></div>
+  </details>
+
   <!-- ============ AI-Агент ============ -->
   <section class="view on" id="v-agent">
     <div class="shotCard">
@@ -574,6 +586,14 @@
       mcpGuide:"Інструкція підключення", gStep1:"Запусти сервер — або натисни «Перевірити» вище:",
       gStep2:"Локальні MCP-клієнти на цьому iPhone (без тунелю):",
       gStep3:"Зовнішні клієнти (ПК / хмара): прокинець порт через Tailscale або тунель і додай токен.",
+      sbGuide:"Посібник", sg1t:"Пульт",
+      sg1:"тапи, свайпи й кнопки на екрані гостьового додатка; «Запис дій» перетворює їх на сценарій, що відтворюється без AI. Працює через SBAAgent у Контейнері, без VPN.",
+      sg2t:"AI-агент",
+      sg2:"впиши мету і дай ключ хмарної моделі, яка бачить знімок екрана (Gemini, GPT-4.1 mini, Claude): агент дивиться на екран і робить кроки. Без ключа лишається режим «тільки MCP».",
+      sg3t:"MCP-сервер",
+      sg3:"«Запустити MCP» піднімає http://127.0.0.1:8787/mcp для застосунків на цьому iPhone, а http://<Wi-Fi IP>:8787/mcp — для nanoMuse, Claude Desktop і Cursor у тій самій мережі. «Копіювати JSON» дає готовий конфіг.",
+      sg4t:"Контейнер чи весь iPhone",
+      sg4:"Контейнер (SBAAgent) керує лише гостьовими додатками всередині SideBot, без VPN. Керування всім iPhone — це tapd у Minis через LocalDevVPN (10.7.0.1): Пульт бачить системні застосунки, але потрібен тунель.",
       setAgent:"Агент", stepsLbl:"Кроків за запуск", confirmLbl:"Підтверджувати кожен крок",
       setDevices:"Пристрої", devicesHint:"Цей iPhone, iPhone у Wi-Fi або віддалений tapd.", setAbout:"Про сторінку",
       targets:"Пристрої", myPhone:"Мій iPhone", thisPhone:"Цей iPhone", wifi:"Wi-Fi", remoteT:"Віддалений tapd",
@@ -625,6 +645,14 @@
       mcpGuide:"Инструкция подключения", gStep1:"Запусти сервер — или нажми «Проверить» выше:",
       gStep2:"Локальные MCP-клиенты на этом iPhone (без туннеля):",
       gStep3:"Внешние клиенты (ПК / облако): прокинь порт через Tailscale или туннель и добавь токен.",
+      sbGuide:"Руководство", sg1t:"Пульт",
+      sg1:"тапы, свайпы и кнопки на экране гостевого приложения; «Запись действий» превращает их в сценарий, который воспроизводится без AI. Работает через SBAAgent в Контейнере, без VPN.",
+      sg2t:"AI-агент",
+      sg2:"впиши цель и дай ключ облачной модели, которая видит снимок экрана (Gemini, GPT-4.1 mini, Claude): агент смотрит на экран и делает шаги. Без ключа остаётся режим «только MCP».",
+      sg3t:"MCP-сервер",
+      sg3:"«Запустить MCP» поднимает http://127.0.0.1:8787/mcp для приложений на этом iPhone, а http://<Wi-Fi IP>:8787/mcp — для nanoMuse, Claude Desktop и Cursor в той же сети. «Копировать JSON» даёт готовый конфиг.",
+      sg4t:"Контейнер или весь iPhone",
+      sg4:"Контейнер (SBAAgent) управляет только гостевыми приложениями внутри SideBot, без VPN. Управление всем iPhone — это tapd в Minis через LocalDevVPN (10.7.0.1): Пульт видит системные приложения, но нужен туннель.",
       setAgent:"Агент", stepsLbl:"Шагов за запуск", confirmLbl:"Подтверждать каждый шаг",
       setDevices:"Устройства", devicesHint:"Этот iPhone, iPhone в Wi-Fi или удалённый tapd.", setAbout:"О странице",
       targets:"Устройства", myPhone:"Мой iPhone", thisPhone:"Этот iPhone", wifi:"Wi-Fi", remoteT:"Удалённый tapd",
@@ -676,6 +704,14 @@
       mcpGuide:"How to connect", gStep1:"Start the server — or tap Check above:",
       gStep2:"Local MCP clients on this iPhone (no tunnel):",
       gStep3:"External clients (PC / cloud): expose the port over Tailscale or a tunnel and add a token.",
+      sbGuide:"Guide", sg1t:"Remote",
+      sg1:"taps, swipes and buttons on a guest app's screen; recording turns them into a scenario that plays without AI. It runs through SBAAgent in the Container, with no VPN.",
+      sg2t:"AI agent",
+      sg2:"write a goal and give a key for a cloud model that can see a screenshot (Gemini, GPT-4.1 mini, Claude): the agent looks at the screen and takes the steps. Without a key, only the MCP mode is left.",
+      sg3t:"MCP server",
+      sg3:"Start MCP brings up http://127.0.0.1:8787/mcp for apps on this iPhone, and http://<Wi-Fi IP>:8787/mcp for nanoMuse, Claude Desktop and Cursor on the same network. Copy JSON gives a ready config.",
+      sg4t:"Container or the whole iPhone",
+      sg4:"The Container (SBAAgent) drives only the guest apps inside SideBot, with no VPN. Driving the whole iPhone is tapd in Minis over LocalDevVPN (10.7.0.1): the remote then sees system apps, but a tunnel is needed.",
       setAgent:"Agent", stepsLbl:"Steps per run", confirmLbl:"Confirm every step",
       setDevices:"Devices", devicesHint:"This iPhone, an iPhone on Wi-Fi, or a remote tapd.", setAbout:"About",
       targets:"Devices", myPhone:"My iPhone", thisPhone:"This iPhone", wifi:"Wi-Fi", remoteT:"Remote tapd",
@@ -727,6 +763,14 @@
       mcpGuide:"Verbindungsanleitung", gStep1:"Server starten — oder oben auf Prüfen tippen:",
       gStep2:"Lokale MCP-Clients auf diesem iPhone (ohne Tunnel):",
       gStep3:"Externe Clients (PC / Cloud): Port über Tailscale oder Tunnel öffnen und ein Token setzen.",
+      sbGuide:"Anleitung", sg1t:"Fernbedienung",
+      sg1:"Tipps, Wischgesten und Tasten auf dem Bildschirm einer Gast-App; die Aufzeichnung macht daraus ein Szenario, das ohne KI abläuft. Läuft über SBAAgent im Container, ohne VPN.",
+      sg2t:"KI-Agent",
+      sg2:"Ziel eintragen und einen Schlüssel für ein Cloud-Modell mit Bildsicht angeben (Gemini, GPT-4.1 mini, Claude): der Agent schaut auf den Bildschirm und geht die Schritte. Ohne Schlüssel bleibt nur der MCP-Modus.",
+      sg3t:"MCP-Server",
+      sg3:"„MCP starten“ bringt http://127.0.0.1:8787/mcp für Apps auf diesem iPhone hoch, und http://<Wi-Fi-IP>:8787/mcp für nanoMuse, Claude Desktop und Cursor im selben Netz. „JSON kopieren“ gibt eine fertige Konfiguration.",
+      sg4t:"Container oder das ganze iPhone",
+      sg4:"Der Container (SBAAgent) steuert nur die Gast-Apps in SideBot, ohne VPN. Das ganze iPhone steuert tapd in Minis über LocalDevVPN (10.7.0.1): die Fernbedienung sieht dann System-Apps, braucht aber einen Tunnel.",
       setAgent:"Agent", stepsLbl:"Schritte pro Lauf", confirmLbl:"Jeden Schritt bestätigen",
       setDevices:"Geräte", devicesHint:"Dieses iPhone, ein iPhone im WLAN oder ein entferntes tapd.", setAbout:"Über diese Seite",
       targets:"Geräte", myPhone:"Mein iPhone", thisPhone:"Dieses iPhone", wifi:"WLAN", remoteT:"Entferntes tapd",

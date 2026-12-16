@@ -149,7 +149,7 @@ enum AppleIDJobs {
                     let signature = pending.need + pending.text
                     if signature != shown {
                         shown = signature
-                        MiniappJobs.shared.setNeed(id, pending.need, text: pending.text, options: options)
+                        MiniappJobs.shared.setNeed(id, webStatus(pending.need), text: pending.text, options: options)
                     }
                 } else if !shown.isEmpty {
                     shown = ""
@@ -157,6 +157,22 @@ enum AppleIDJobs {
                 }
                 try? await Task.sleep(nanoseconds: 600_000_000)
             }
+        }
+    }
+
+    /// What the page is told a job is waiting for.
+    ///
+    /// The Rust side publishes `need` as `2fa`, `choice` and `need_revoke` (`vendor/sideloader/crate/src/apple.rs`),
+    /// while `sidebot.html` looks for `need_2fa`, `need_choice` and `need_revoke` and draws the code field or the
+    /// choice buttons only for those. Passing the raw value through meant the page showed Apple's sentence with no
+    /// field to type the code into (IMG_3241): one spelling is fixed here, where the page and the runtime meet, and
+    /// both the job screen and the onboarding step get the status they check for.
+    static func webStatus(_ need: String) -> String {
+        switch need {
+        case "2fa": return "need_2fa"
+        case "choice": return "need_choice"
+        case "revoke": return "need_revoke"
+        default: return need
         }
     }
 
