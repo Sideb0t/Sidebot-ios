@@ -399,3 +399,109 @@ enum NativeChromeScript {
 })();
 """#
 }
+
+struct WebTab: View {
+    @EnvironmentObject private var model: SideBotModel
+    @StateObject private var controller = WebController()
+    @ObservedObject private var chrome = TabChrome.shared
+
+    var body: some View {
+        VStack(spacing: 0) {
+            AppHeader()
+            ZStack(alignment: .top) {
+                WebViewContainer(controller: controller)
+                if controller.isLoading {
+                    ProgressView(value: controller.progress)
+                        .progressViewStyle(.linear)
+                        .tint(Theme.accent)
+                }
+                if controller.showingOffline {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(Theme.accent)
+                            .frame(width: 6, height: 6)
+                        Text(model.serverMode == "local"
+                             ? L10n.t("Локальний бот · 127.0.0.1:8080", "Local bot · 127.0.0.1:8080")
+                             : L10n.t("Автономний інтерфейс", "Embedded interface"))
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Theme.background.opacity(0.85)))
+                    .overlay(Capsule().stroke(Theme.stroke))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.top, 6)
+                    .allowsHitTesting(false)
+                }
+            }
+            .padding(.bottom, chrome.globalBarVisible ? 74 : 34)
+        }
+        .ignoresSafeArea(.keyboard)
+        .background(Theme.background.ignoresSafeArea())
+        .onAppear {
+            model.attach(web: controller)
+            controller.start(model: model)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .sideBotServerChanged)) { _ in
+            controller.connect(to: model.serverURL, model: model)
+        }
+        .onChange(of: model.certificateDays) { _, _ in controller.pushState() }
+        .onChange(of: model.keeper.mode) { _, _ in controller.pushState() }
+        .onChange(of: chrome.globalBarVisible) { _, _ in controller.applyNativeChrome() }
+        .onChange(of: chrome.pinned) { _, _ in controller.applyNativeChrome() }
+        .onReceive(NotificationCenter.default.publisher(for: .sideBotLanguageChanged)) { _ in
+            controller.applyNativeChrome()
+        }
+    }
+}
+
+extension Notification.Name {
+    static let sideBotServerChanged = Notification.Name("SideBotServerChanged")
+}
+
+struct ServerSheet: View {
+    @EnvironmentObject private var model: SideBotModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var value = ""
+
+    private let presets = ["http://127.0.0.1:8080", "http://localhost:8080", "http://10.7.0.1:8080"]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section(L10n.t("Адреса SideBot", "SideBot address")) {
+                    TextField("http://127.0.0.1:8080", text: $value)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                        .font(.footnote.monospaced())
+                }
+                Section(L10n.t("Швидкий вибір", "Presets")) {
+                    ForEach(presets, id: \.self) { preset in
+                        Button(preset) { value = preset }
+                    }
+                }
+                Section {
+                    Text(L10n.t("Адреса зберігається у налаштуваннях. Якщо сервер не відповідає, SideBot показує вшитий автономний інтерфейс — без чорного екрана й помилок з'єднання.",
+                                "The address is saved. When the server does not answer, SideBot shows its embedded offline interface — no black screen, no connection errors."))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle(L10n.t("Сервер", "Server"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.t("Закрити", "Close")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.t("Зберегти", "Save")) {
+                        model.saveServerURL(value)
+                        dismiss()
+                        NotificationCenter.default.post(name: .sideBotServerChanged, object: nil)
+                    }
+                }
+            }
+            .onAppear { value = model.serverURL }
+        }
+    }
+}
