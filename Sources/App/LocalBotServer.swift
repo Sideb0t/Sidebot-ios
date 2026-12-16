@@ -606,7 +606,6 @@ final class LocalBotServer {
     }
 
     private static func provisioningData() -> Data? {
-        let fm = FileManager.default
         var candidates: [URL] = []
         if let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision") { candidates.append(url) }
         candidates.append(contentsOf: ProvisioningProfile.candidateFiles())

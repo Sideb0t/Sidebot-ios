@@ -104,7 +104,7 @@ final class AndroidStore: ObservableObject {
         let cached = entry.apkURL.deletingLastPathComponent().appendingPathComponent("report.json")
         try? FileManager.default.removeItem(at: cached)
         let result = TLBridge.scan(paths: [entry.apkURL.path])
-        if let report = result.report {
+        if result.report != nil {
             try? Data(result.rawJSON.utf8).write(to: cached)
         }
         reload()

@@ -5,7 +5,7 @@ enum WebSettings {
     private static let key = "sidebot.web.settings"
 
     static func all() -> [String: Any] {
-        (UserDefaults.standard.dictionary(forKey: key) as? [String: Any]) ?? [:]
+        UserDefaults.standard.dictionary(forKey: key) ?? [:]
     }
 
     static func value(_ name: String) -> Any? { all()[name] }
