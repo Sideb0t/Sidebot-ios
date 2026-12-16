@@ -20,7 +20,9 @@ final class MCPServer: ObservableObject {
     static let defaultPort: UInt16 = 8787
     static let endpoint = "http://127.0.0.1:8787/mcp"
     /// The same server over the phone's Wi-Fi address, when it has one: what another device on the network opens.
-    static var lanEndpoint: String? {
+    /// `nonisolated`: it reads the interfaces and nothing of the server's state, so a request handler on any thread
+    /// can ask for it.
+    nonisolated static var lanEndpoint: String? {
         for line in LocalNetworkDiscovery.interfaceAddresses() where line.hasPrefix("en0 · ") {
             let address = line.replacingOccurrences(of: "en0 · ", with: "")
             if address.contains(":") { continue }   // an IPv6 literal needs brackets; the IPv4 one is the simple case

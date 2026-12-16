@@ -35,12 +35,19 @@ final class KernariumRuntime: ObservableObject {
     /// Whether the iSH guest kernel in this build has been booted from the Linux tab.
     @Published private(set) var guestRunning = false
     @Published var input = ""
+    /// The shell commands the person ran, newest first, without duplicates: they outlive the app (#52945) and are
+    /// what the ↑ / ↓ buttons and the «Історія» menu offer instead of retyping.
+    @Published private(set) var commandHistory: [String] = []
 
+    private static let historyKey = "sidebot.terminal.history"
+    private static let historyLimit = 25
     private var history: [String] = []
     private var bootedDirs = false
     private var guestBooting = false
 
-    private init() {}
+    private init() {
+        commandHistory = UserDefaults.standard.stringArray(forKey: Self.historyKey) ?? []
+    }
 
     /// Where the guest file system lives: `Documents/Kernarium`, so it survives reinstalls of the app.
     var root: URL {
@@ -222,8 +229,41 @@ final class KernariumRuntime: ObservableObject {
         input = ""
         guard !command.isEmpty else { return }
         history.append(command)
+        remember(command)
         append(prompt + command, .command)
         await execute(command)
+    }
+
+    // MARK: History
+
+    /// Remembers a command for the ↑ / ↓ buttons and the «Історія» menu: newest first, one copy of each, 25 at most,
+    /// in `UserDefaults` so it is still there after the app is closed.
+    @MainActor private func remember(_ command: String) {
+        let trimmed = command.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        var list = commandHistory.filter { $0 != trimmed }
+        list.insert(trimmed, at: 0)
+        if list.count > Self.historyLimit { list.removeLast(list.count - Self.historyLimit) }
+        commandHistory = list
+        UserDefaults.standard.set(list, forKey: Self.historyKey)
+    }
+
+    /// One tap on a remembered command: put it in the field and run it.
+    @MainActor func runAgain(_ command: String) {
+        input = command
+        Task { @MainActor in await self.submit(command) }
+    }
+
+    @MainActor func clearHistory() {
+        commandHistory = []
+        UserDefaults.standard.removeObject(forKey: Self.historyKey)
+    }
+
+    // MARK: Output
+
+    /// The whole console as one string, for the one-tap «Копіювати» (#52954).
+    var transcriptText: String {
+        lines.map { $0.text }.joined(separator: "\n")
     }
 
     var lastHistory: String? { history.last }

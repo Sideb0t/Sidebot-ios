@@ -61,6 +61,10 @@ struct KernariumScreen: View {
     @ObservedObject private var chrome = TabChrome.shared
     @ObservedObject private var paneStore = LinuxPaneStore.shared
     @FocusState private var inputFocused: Bool
+    /// Where the ↑ / ↓ buttons are in the command history: -1 is the line being typed (#52945).
+    @State private var historyCursor = -1
+    /// Brief «Скопійовано» under the copy button (#52954).
+    @State private var copiedTranscript = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -148,6 +152,26 @@ struct KernariumScreen: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            // One tap copies everything the terminal shows, so a report or a bug can be pasted anywhere (#52954).
+            Button {
+                copyTranscript()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: copiedTranscript ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 12, weight: .semibold))
+                    if copiedTranscript {
+                        Text(L10n.t("Скопійовано", "Copied", ru: "Скопировано", de: "Kopiert"))
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(copiedTranscript ? Color.green.opacity(0.18) : Theme.card))
+                .overlay(Capsule().stroke(copiedTranscript ? Color.green.opacity(0.45) : Theme.stroke))
+                .foregroundStyle(copiedTranscript ? Color.green : Theme.accent)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.t("Копіювати весь лог", "Copy the whole log"))
             Button {
                 showKernelNote = true
             } label: {
@@ -158,6 +182,18 @@ struct KernariumScreen: View {
             .buttonStyle(.plain)
         }
         .padding(.top, 4)
+    }
+
+    /// The whole terminal transcript into the pasteboard, with a short visible confirmation.
+    private func copyTranscript() {
+        let text = kernarium.transcriptText
+        UIPasteboard.general.string = text
+        SideBotModel.shared.statusLine = L10n.t("Лог термінала скопійовано (\(text.count) символів)",
+                                                "The terminal log is copied (\(text.count) characters)",
+                                                ru: "Лог терминала скопирован (\(text.count) символов)",
+                                                de: "Das Terminal-Log ist kopiert (\(text.count) Zeichen)")
+        copiedTranscript = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { copiedTranscript = false }
     }
 
     private var metrics: some View {
@@ -308,6 +344,36 @@ struct KernariumScreen: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
+                    if !paneStore.inputIsAI && !kernarium.commandHistory.isEmpty {
+                        // The last commands in one tap, and ↑ / ↓ walk the same list from the input bar (#52945).
+                        Menu {
+                            ForEach(kernarium.commandHistory, id: \.self) { command in
+                                Button {
+                                    run(command)
+                                } label: {
+                                    Text(command).font(.system(size: 12, design: .monospaced))
+                                }
+                            }
+                            Divider()
+                            Button(role: .destructive) {
+                                kernarium.clearHistory()
+                                historyCursor = -1
+                            } label: {
+                                Label(L10n.t("Очистити історію", "Clear the history"), systemImage: "trash")
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "clock.arrow.circlepath").font(.system(size: 10, weight: .semibold))
+                                Text(L10n.t("Історія", "History", ru: "История", de: "Verlauf"))
+                                    .font(.system(size: 11, weight: .semibold))
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(Theme.accent.opacity(0.12)))
+                            .overlay(Capsule().stroke(Theme.accent.opacity(0.35)))
+                            .foregroundStyle(Theme.accent)
+                        }
+                    }
                     ForEach(paneStore.inputIsAI
                             ? ["status", "Які моделі є?", "Що вміє SideBot?"]
                             : ["help", "status", "free", "ls", "apk", "bot start"], id: \.self) { chip in
@@ -346,6 +412,33 @@ struct KernariumScreen: View {
                     .submitLabel(.send)
                     .focused($inputFocused)
                     .onSubmit { submit() }
+                if !paneStore.inputIsAI {
+                    // ↑ walks back through the commands that were run, ↓ forward again to the empty line.
+                    Button {
+                        stepHistory(back: true)
+                    } label: {
+                        Image(systemName: "chevron.up")
+                            .font(.system(size: 11, weight: .bold))
+                            .frame(width: 26, height: 26)
+                            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.card))
+                            .foregroundStyle(kernarium.commandHistory.isEmpty ? Color.white.opacity(0.25) : Theme.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(kernarium.commandHistory.isEmpty)
+                    .accessibilityLabel(L10n.t("Попередня команда", "The previous command"))
+                    Button {
+                        stepHistory(back: false)
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 11, weight: .bold))
+                            .frame(width: 26, height: 26)
+                            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.card))
+                            .foregroundStyle(historyCursor < 0 ? Color.white.opacity(0.25) : Theme.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(historyCursor < 0)
+                    .accessibilityLabel(L10n.t("Наступна команда", "The next command"))
+                }
                 Button {
                     submit()
                 } label: {
@@ -366,10 +459,31 @@ struct KernariumScreen: View {
         .background(Theme.background)
     }
 
+    /// ↑ / ↓ over the remembered commands: the last one first, then older, and ↓ back to the empty line.
+    private func stepHistory(back: Bool) {
+        let list = kernarium.commandHistory
+        guard !list.isEmpty else { return }
+        if back {
+            historyCursor = min(historyCursor + 1, list.count - 1)
+            kernarium.input = list[historyCursor]
+        } else {
+            historyCursor -= 1
+            kernarium.input = historyCursor >= 0 ? list[historyCursor] : ""
+        }
+    }
+
+    /// One tap on a remembered command runs it again, the way the suggestion chips do.
+    private func run(_ command: String) {
+        historyCursor = -1
+        kernarium.input = ""
+        Task { await kernarium.submit(command) }
+    }
+
     /// The input goes to the shell or to the local model, whichever the toggle says.
     private func submit() {
         let value = kernarium.input
         kernarium.input = ""
+        historyCursor = -1
         if paneStore.inputIsAI {
             Task { await AIStore.shared.ask(value) }
             paneStore.pane = .ai

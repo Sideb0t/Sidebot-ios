@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 #if canImport(FoundationModels)
@@ -424,6 +425,175 @@ final class ModelDownloader: NSObject, URLSessionDownloadDelegate {
 
 /// The AI pane: the engine's state, the model manager, the cloud key, MCP tools and a chat that answers through
 /// whichever engine is really selected.
+
+/// A piece of an assistant answer: prose, or one fenced code block with its own «Копіювати» (#52991).
+struct AISegment: Identifiable {
+    enum Kind { case text, code }
+
+    let id: Int
+    let kind: Kind
+    var text: String
+    var language: String = ""
+
+    /// Splits an answer at its ``` fences. An unclosed fence runs to the end, which is what a streamed answer looks
+    /// like while it is still arriving, and a fence with no language gives an empty `language`.
+    static func split(_ raw: String) -> [AISegment] {
+        var segments: [AISegment] = []
+        var buffer: [String] = []
+        var language = ""
+        var inCode = false
+        var index = 0
+        func flush() {
+            let text = buffer.joined(separator: "\n")
+            buffer.removeAll()
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            segments.append(AISegment(id: index, kind: inCode ? .code : .text, text: text, language: language))
+            index += 1
+        }
+        for line in raw.components(separatedBy: "\n") {
+            if line.hasPrefix("```") {
+                flush()
+                if inCode {
+                    inCode = false
+                    language = ""
+                } else {
+                    inCode = true
+                    language = String(line.dropFirst(3)).trimmingCharacters(in: .whitespaces)
+                }
+                continue
+            }
+            buffer.append(line)
+        }
+        flush()
+        return segments
+    }
+}
+
+/// A code block in an answer: the language, the code itself, one tap that copies it without the fences (#52991),
+/// and — for a shell command — one tap that runs it in the terminal so the live output is right there (#53011).
+struct AICodeBlock: View {
+    let language: String
+    let code: String
+    @State private var copied = false
+    @State private var ran = false
+
+    /// A block whose language says it is a command rather than a piece of a program.
+    private var isShell: Bool {
+        ["sh", "bash", "zsh", "shell", "console", "terminal", "command", "cmd", "fish"].contains(language.lowercased())
+    }
+
+    /// The command as a shell would take it: a leading `$ ` or `> ` prompt is not part of it, and a comment line is
+    /// skipped, so a block copied out of a guide runs.
+    private var command: String {
+        code.components(separatedBy: "\n")
+            .map { line -> String in
+                var text = line
+                while text.hasPrefix("$ ") || text.hasPrefix("> ") { text.removeFirst(2) }
+                return text
+            }
+            .filter { line in
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                return !trimmed.isEmpty && !trimmed.hasPrefix("#")
+            }
+            .joined(separator: "\n")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text(language.isEmpty ? "code" : language)
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 6)
+                if isShell {
+                    Button {
+                        runInTerminal()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: ran ? "checkmark" : "play.fill")
+                                .font(.system(size: 9, weight: .semibold))
+                            Text(ran ? L10n.t("У терміналі", "In the terminal", ru: "В терминале", de: "Im Terminal")
+                                     : L10n.t("В термінал", "To the terminal", ru: "В терминал", de: "Ins Terminal"))
+                                .font(.system(size: 10, weight: .semibold))
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(ran ? Color.green.opacity(0.22) : Theme.accent.opacity(0.16)))
+                        .foregroundStyle(ran ? Color.green : Theme.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(command.isEmpty)
+                    .accessibilityLabel(L10n.t("Виконати в терміналі", "Run it in the terminal"))
+                }
+                Button {
+                    UIPasteboard.general.string = code
+                    copied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(copied ? L10n.t("Скопійовано", "Copied", ru: "Скопировано", de: "Kopiert")
+                                    : L10n.t("Копіювати", "Copy", ru: "Копировать", de: "Kopieren"))
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(copied ? Color.green.opacity(0.22) : Color.white.opacity(0.10)))
+                    .foregroundStyle(copied ? Color.green : Color.white.opacity(0.85))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.t("Копіювати код", "Copy the code"))
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            ScrollView(.horizontal, showsIndicators: false) {
+                Text(code)
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .foregroundStyle(Color(white: 0.92))
+                    .textSelection(.enabled)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 9)
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.45)))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.10)))
+    }
+
+    /// Runs the block in `KernariumRuntime` and takes the person to the terminal pane, where the output appears.
+    private func runInTerminal() {
+        let value = command
+        guard !value.isEmpty else { return }
+        LinuxPaneStore.shared.inputIsAI = false
+        LinuxPaneStore.shared.pane = .terminal
+        LinuxSurfaceStore.shared.surface = .linux
+        ran = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { ran = false }
+        Task { @MainActor in await KernariumRuntime.shared.submit(value) }
+    }
+}
+
+/// An assistant answer with its code blocks cut out of the prose, so each one can be copied on its own.
+struct AIMessageBody: View {
+    let text: String
+
+    var body: some View {
+        let segments = AISegment.split(text)
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(segments) { segment in
+                if segment.kind == .code {
+                    AICodeBlock(language: segment.language, code: segment.text)
+                } else {
+                    Text(segment.text)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.white)
+                        .textSelection(.enabled)
+                }
+            }
+        }
+    }
+}
+
 struct AIView: View {
     @ObservedObject private var store = AIStore.shared
     @ObservedObject private var kernarium = KernariumRuntime.shared
@@ -666,13 +836,20 @@ struct AIView: View {
                     ForEach(store.messages) { message in
                         HStack {
                             if message.role == .user { Spacer(minLength: 40) }
-                            Text(message.text)
-                                .font(.system(size: 12.5))
-                                .padding(10)
-                                .background(RoundedRectangle(cornerRadius: 12)
-                                    .fill(message.role == .user ? Theme.accent.opacity(0.18) : Color.white.opacity(0.06)))
-                                .foregroundStyle(.white)
-                                .textSelection(.enabled)
+                            Group {
+                                if message.role == .assistant {
+                                    // A code block gets its own card and its own one-tap «Копіювати» (#52991).
+                                    AIMessageBody(text: message.text)
+                                } else {
+                                    Text(message.text)
+                                        .font(.system(size: 12.5))
+                                        .foregroundStyle(.white)
+                                        .textSelection(.enabled)
+                                }
+                            }
+                            .padding(10)
+                            .background(RoundedRectangle(cornerRadius: 12)
+                                .fill(message.role == .user ? Theme.accent.opacity(0.18) : Color.white.opacity(0.06)))
                             if message.role == .assistant { Spacer(minLength: 40) }
                         }
                         .padding(.horizontal, 12)

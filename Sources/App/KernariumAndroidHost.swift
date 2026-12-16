@@ -173,7 +173,8 @@ final class KernariumAndroidHost: ObservableObject {
     /// The guest RAM and the vCPU count a start would ask for, from the runtime's own budget, so a size this host
     /// refuses is never offered.
     var virtualProcessorCount: UInt32 {
-        let cores = UInt32(max(1, ProcessInfo.processInfo.physicalProcessorCount))
+        // `activeProcessorCount` is the one iOS offers; the runtime caps it for its memory budget anyway.
+        let cores = UInt32(max(1, ProcessInfo.processInfo.activeProcessorCount))
         return max(1, kernarium_runtime_loader_application_vcpu_limit(cores))
     }
 
