@@ -15,6 +15,8 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate {
     private var showingServer = false
     /// Loopback retries after a failed provisional load, so a listener that is a moment late is not read as down.
     private var localRetries = 0
+    /// The interface language the injected script was built with.
+    private var loadedLanguage = L10n.language.rawValue
 
     @Published var progress: Double = 0
     @Published var isLoading = false
@@ -35,7 +37,8 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate {
         // The native tabs are the bottom bar: the page's own bottom navigation is replaced by a compact top row
         // (see `NativeChromeScript`), so the screen never carries two bars one above the other.
         configuration.userContentController.addUserScript(
-            WKUserScript(source: NativeChromeScript.source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            WKUserScript(source: NativeChromeScript.source(language: L10n.language.rawValue),
+                         injectionTime: .atDocumentStart, forMainFrameOnly: true))
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         configuration.userContentController.add(bridge, name: SideBotWebBridge.handlerName)
@@ -206,8 +209,13 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate {
     func applyNativeChrome() {
         let chrome = TabChrome.shared
         let oneBar = chrome.globalBarVisible || chrome.pinned
-        let language = L10n.language.rawValue
-        webView.evaluateJavaScript("window.__sbNativeChrome && window.__sbNativeChrome(\(oneBar), '\(language)')")
+        webView.evaluateJavaScript("window.__sbNativeChrome && window.__sbNativeChrome(\(oneBar), '\(L10n.language.rawValue)')")
+        // The script is baked with the language of the moment it was injected; a later change of the app's language
+        // reloads the page once, so the pinned script picks the new value up.
+        if loadedLanguage != L10n.language.rawValue {
+            loadedLanguage = L10n.language.rawValue
+            webView.evaluateJavaScript("try{localStorage.setItem('sidebot_lang','\(L10n.language.rawValue)')}catch(e){}; location.reload();")
+        }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -269,9 +277,18 @@ struct WebViewContainer: UIViewRepresentable {
 ///
 /// Nothing here exists outside the app: a browser or the Minis Web Clip gets the page exactly as written.
 enum NativeChromeScript {
-    static let source: String = #"""
+    /// The script, with the app's interface language baked in: the page reads `sidebot_lang` from its own
+    /// `localStorage` while it starts, so writing it here (before any page script runs) is what makes the first
+    /// paint come up in the app's language instead of the page's default.
+    static func source(language: String) -> String {
+        body.replacingOccurrences(of: "__SB_LANG__", with: language)
+    }
+
+    private static let body: String = #"""
 (function () {
   window.__sbNativeHost = true;
+  var APP_LANG = '__SB_LANG__';
+  try { localStorage.setItem('sidebot_lang', APP_LANG); } catch (e) {}
 
   var CSS = [
     'html.sb-one-bar nav.tabbar{display:none!important}',
@@ -293,6 +310,8 @@ enum NativeChromeScript {
     (document.head || document.documentElement).appendChild(style);
   }
 
+  function nav() { return document.querySelector('nav.tabbar'); }
+
   function currentTab() {
     var active = document.querySelector('nav.tabbar button[data-tab].active');
     return (active && active.getAttribute('data-tab')) || window._curTab || 'apps';
@@ -307,27 +326,30 @@ enum NativeChromeScript {
     });
   }
 
+  /* The page's navigation lives inside its own closure, so `showTab` is not on `window`: the row clicks the page's
+     real button, which runs exactly the handler the page wired for itself. */
   function build() {
     var row = document.getElementById('sbNativeSections');
-    if (!row) return;
-    var nav = document.querySelector('nav.tabbar');
-    if (!nav) return;
+    var bar = nav();
+    if (!row || !bar) return;
     if (row.getAttribute('data-built') === '1' && row.querySelectorAll('button[data-tab]').length) { sync(); return; }
     row.innerHTML = '';
-    Array.prototype.forEach.call(nav.querySelectorAll('button[data-tab]'), function (src) {
+    Array.prototype.forEach.call(bar.querySelectorAll('button[data-tab]'), function (src) {
       var b = document.createElement('button');
       b.type = 'button';
       b.setAttribute('role', 'tab');
       b.setAttribute('data-tab', src.getAttribute('data-tab'));
       b.innerHTML = src.innerHTML;
+      // A section the page hides through its own tab settings stays hidden in this row too.
+      try { if (getComputedStyle(src).display === 'none') b.style.display = 'none'; } catch (e) {}
       b.addEventListener('click', function () {
-        if (typeof window.showTab === 'function') window.showTab(b.getAttribute('data-tab'));
+        var original = document.querySelector('nav.tabbar button[data-tab="' + b.getAttribute('data-tab') + '"]');
+        if (original) original.click();
         sync();
       });
       row.appendChild(b);
     });
     row.setAttribute('data-built', '1');
-    if (typeof window.applyTabVisibility === 'function') { try { window.applyTabVisibility(); } catch (e) {} }
     sync();
   }
 
@@ -342,25 +364,19 @@ enum NativeChromeScript {
     build();
   }
 
-  function wrapShowTab() {
-    var raw = window.showTab;
-    if (typeof raw !== 'function' || raw.__sbWrapped) return;
-    var wrapped = function () {
-      var answer = raw.apply(this, arguments);
-      try { sync(); } catch (e) {}
-      return answer;
-    };
-    wrapped.__sbWrapped = true;
-    window.showTab = wrapped;
+  function pageLanguage() {
+    var declared = (document.documentElement.getAttribute('lang') || '').toLowerCase();
+    if (declared) return declared.slice(0, 2);
+    var selected = document.querySelector('#langRow .chip.sel');
+    return selected ? (selected.getAttribute('data-l') || '') : '';
   }
 
-  function setLanguage(tag) {
-    if (!tag || !window.I18N || !window.I18N[tag]) return;
-    if (window.LANG === tag) return;
-    window.LANG = tag;
-    try { window.S.lang = tag; } catch (e) {}
-    try { localStorage.setItem('sidebot_lang', tag); } catch (e) {}
-    if (typeof window.applyI18n === 'function') { try { window.applyI18n(); } catch (e) {} }
+  /* The page's own language row is the switch the page listens to: one click re-renders every string through its
+     `setLang`, which also persists the choice and (with the local bot up) tells the native side. */
+  function applyLanguage(tag) {
+    if (!tag || pageLanguage() === tag) return;
+    var chip = document.querySelector('#langRow .chip[data-l="' + tag + '"]');
+    if (chip) { try { chip.click(); } catch (e) {} }
   }
 
   window.__sbNativeChrome = function (oneBar, language) {
@@ -368,126 +384,18 @@ enum NativeChromeScript {
     var root = document.documentElement;
     if (oneBar) {
       root.classList.add('sb-one-bar');
-      wrapShowTab();
-      if (document.body) mount();
-      else document.addEventListener('DOMContentLoaded', mount, { once: true });
+      if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount, { once: true });
     } else {
       root.classList.remove('sb-one-bar');
     }
-    if (language) setLanguage(language);
+    if (language) applyLanguage(language);
     sync();
   };
 
   document.addEventListener('DOMContentLoaded', function () {
-    if (document.documentElement.classList.contains('sb-one-bar')) { wrapShowTab(); build(); }
+    if (document.documentElement.classList.contains('sb-one-bar')) build();
     sync();
   }, { once: true });
 })();
-"""
-}
-
-struct WebTab: View {
-    @EnvironmentObject private var model: SideBotModel
-    @StateObject private var controller = WebController()
-    @ObservedObject private var chrome = TabChrome.shared
-
-    var body: some View {
-        VStack(spacing: 0) {
-            AppHeader()
-            ZStack(alignment: .top) {
-                WebViewContainer(controller: controller)
-                if controller.isLoading {
-                    ProgressView(value: controller.progress)
-                        .progressViewStyle(.linear)
-                        .tint(Theme.accent)
-                }
-                if controller.showingOffline {
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(Theme.accent)
-                            .frame(width: 6, height: 6)
-                        Text(model.serverMode == "local"
-                             ? L10n.t("Локальний бот · 127.0.0.1:8080", "Local bot · 127.0.0.1:8080")
-                             : L10n.t("Автономний інтерфейс", "Embedded interface"))
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(Theme.background.opacity(0.85)))
-                    .overlay(Capsule().stroke(Theme.stroke))
-                    .foregroundStyle(Theme.accent)
-                    .padding(.top, 6)
-                    .allowsHitTesting(false)
-                }
-            }
-            .padding(.bottom, chrome.globalBarVisible ? 74 : 34)
-        }
-        .ignoresSafeArea(.keyboard)
-        .background(Theme.background.ignoresSafeArea())
-        .onAppear {
-            model.attach(web: controller)
-            controller.start(model: model)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .sideBotServerChanged)) { _ in
-            controller.connect(to: model.serverURL, model: model)
-        }
-        .onChange(of: model.certificateDays) { _, _ in controller.pushState() }
-        .onChange(of: model.keeper.mode) { _, _ in controller.pushState() }
-        .onChange(of: chrome.globalBarVisible) { _, _ in controller.applyNativeChrome() }
-        .onChange(of: chrome.pinned) { _, _ in controller.applyNativeChrome() }
-        .onReceive(NotificationCenter.default.publisher(for: .sideBotLanguageChanged)) { _ in
-            controller.applyNativeChrome()
-        }
-    }
-}
-
-extension Notification.Name {
-    static let sideBotServerChanged = Notification.Name("SideBotServerChanged")
-}
-
-struct ServerSheet: View {
-    @EnvironmentObject private var model: SideBotModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var value = ""
-
-    private let presets = ["http://127.0.0.1:8080", "http://localhost:8080", "http://10.7.0.1:8080"]
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section(L10n.t("Адреса SideBot", "SideBot address")) {
-                    TextField("http://127.0.0.1:8080", text: $value)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                        .font(.footnote.monospaced())
-                }
-                Section(L10n.t("Швидкий вибір", "Presets")) {
-                    ForEach(presets, id: \.self) { preset in
-                        Button(preset) { value = preset }
-                    }
-                }
-                Section {
-                    Text(L10n.t("Адреса зберігається у налаштуваннях. Якщо сервер не відповідає, SideBot показує вшитий автономний інтерфейс — без чорного екрана й помилок з'єднання.",
-                                "The address is saved. When the server does not answer, SideBot shows its embedded offline interface — no black screen, no connection errors."))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .navigationTitle(L10n.t("Сервер", "Server"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.t("Закрити", "Close")) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.t("Зберегти", "Save")) {
-                        model.saveServerURL(value)
-                        dismiss()
-                        NotificationCenter.default.post(name: .sideBotServerChanged, object: nil)
-                    }
-                }
-            }
-            .onAppear { value = model.serverURL }
-        }
-    }
+"""#
 }
