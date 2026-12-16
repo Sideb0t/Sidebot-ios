@@ -541,6 +541,7 @@ struct SettingsTab: View {
     }
 
     private var commandsSection: some View {
+        Group {
         Section {
             Text(L10n.t("Готові дії SideBot для застосунку «Команди»: оновити додатки, запустити гру, тримати фон, перевірити сертифікат, встановити .ipa. Один тап нижче відкриває їх у «Командах» — там же створюється автоматизація.",
                         "SideBot's ready actions for the Shortcuts app: refresh apps, launch a game, keep the background alive, check the certificate, install an .ipa. One tap below opens them in Shortcuts, where an automation is created."))
@@ -580,6 +581,7 @@ struct SettingsTab: View {
                  ? L10n.t("Торкніться, щоб скопіювати. Ті самі дії є в застосунку «Команди».",
                           "Tap to copy. The same actions are in the Shortcuts app.")
                  : L10n.t("Скопійовано: \(copied!)", "Copied: \(copied!)", ru: "Скопировано: \(copied!)", de: "Kopiert aus: \(copied!)"))
+        }
         }
     }
 
