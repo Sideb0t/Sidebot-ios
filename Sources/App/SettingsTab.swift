@@ -23,6 +23,8 @@ struct SettingsTab: View {
     @ObservedObject private var kernarium = KernariumRuntime.shared
     @ObservedObject private var mcp = MCPServer.shared
     @AppStorage("sidebot.floating.backButton") private var floatingBackButton = true
+    /// The same idea for a guest that owns the whole screen: one draggable glass «Назад» instead of a bar.
+    @AppStorage("sidebot.fullscreen.backButton") private var fullScreenBackButton = true
 
     var body: some View {
         NavigationStack {
@@ -361,8 +363,14 @@ struct SettingsTab: View {
                 Label(L10n.t("Плаваюча кнопка Back у гостьовому вікні", "The floating Back button in a guest window"),
                       systemImage: "chevron.backward.circle")
             }
+            Toggle(isOn: $fullScreenBackButton) {
+                Label(L10n.t("Плаваюча «Назад» у повноекранному запуску", "The floating Back button over a full-screen guest"),
+                      systemImage: "hand.draw")
+            }
             Text(L10n.t("Подвійний тап двома пальцями будь-де відкриває швидке перемикання між гостьовими додатками. Вікно можна перетягувати та міняти його розмір.",
                         "A double tap with two fingers anywhere opens the quick switcher. The guest window can be dragged and resized."))
+            Text(L10n.t("Контейнер і Android-спроба запускаються на весь екран, без верхньої панелі: назад веде скляна кнопка «Назад», яку можна перетягнути будь-куди — вона запам'ятовує місце.",
+                        "The container and an Android attempt run full screen with no top bar: the glass «Назад» button leads back and can be dragged anywhere — it remembers where it was left."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text(L10n.t("Картинка-в-картинці (PiP) потребує AVPlayerLayer: гостьове вікно малює UIKit, тому PiP тут не вдається — це чесно, а не приховано.",

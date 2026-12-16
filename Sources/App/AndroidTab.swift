@@ -31,6 +31,8 @@ final class AndroidStore: ObservableObject {
     @Published var errorMessage: String?
     /// A run the embedded UI (or the tab) asked to open full screen.
     @Published var attempt: Entry?
+    /// The scan/settings screen of one APK: shown by tapping the card, while its «Запустити» starts the attempt.
+    @Published var detail: Entry?
     /// Whether the attempt runs in the Dalvik interpreter without JIT (no MAP_JIT needed).
     @Published var attemptInterp = false
 
@@ -418,12 +420,19 @@ struct AndroidAttemptView: View {
     @State private var timer: Timer?
     @State private var generation: UInt64 = 0
     @State private var frameSize = CGSize(width: 720, height: 1280)
+    @State private var copied = false
+
+    /// No bar over the attempt (IMG_3228, #52090, #52106): the guest gets the screen, the log stays reachable at the
+    /// bottom with a one-tap «Копіювати», and the way out is the same draggable glass «Назад» the .ipa guest uses.
+    private var logHeight: CGFloat {
+        if image == nil && finished { return 320 }
+        return image == nil ? 200 : 150
+    }
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             VStack(spacing: 0) {
-                header
                 if let image {
                     GeometryReader { proxy in
                         Image(decorative: image, scale: 1)
@@ -445,9 +454,15 @@ struct AndroidAttemptView: View {
                     }
                 } else {
                     VStack(spacing: 12) {
-                        ProgressView()
+                        if finished {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.system(size: 30))
+                                .foregroundStyle(.orange)
+                        } else {
+                            ProgressView()
+                        }
                         Text(finished
-                             ? L10n.t("Кадрів не було.", "No frames were produced.")
+                             ? L10n.t("Кадрів не було — лог нижче.", "No frames were produced — the log is below.")
                              : L10n.t("Запускаю гостьові бібліотеки…", "Starting the guest libraries…"))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -455,18 +470,16 @@ struct AndroidAttemptView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 if !log.isEmpty {
-                    ScrollView {
-                        Text(log)
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(10)
-                    }
-                    .frame(height: 140)
-                    .background(Color.white.opacity(0.04))
+                    logPanel
                 }
             }
+            FullScreenBackButton {
+                TLBridge.attemptStop()
+                TLBridge.attemptReset()
+                dismiss()
+            }
         }
+        .statusBarHidden(true)
         .onAppear(perform: start)
         .onDisappear {
             timer?.invalidate()
@@ -474,26 +487,43 @@ struct AndroidAttemptView: View {
         }
     }
 
-    private var header: some View {
-        HStack {
-            Text(entry.name).font(.caption.weight(.semibold)).lineLimit(1)
-            Text("· \(interpOnly ? L10n.t("без JIT", "no JIT") : "JIT") · \(frames) fps\(finished ? " · done" : "")")
-                .font(.caption2.monospaced())
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button {
-                TLBridge.attemptStop()
-                TLBridge.attemptReset()
-                dismiss()
-            } label: {
-                Label(L10n.t("Закрити", "Close"), systemImage: "xmark")
-                    .font(.caption.weight(.semibold))
+    private var logPanel: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text("\(entry.name) · \(interpOnly ? L10n.t("без JIT", "no JIT") : "JIT") · \(frames) fps\(finished ? L10n.t(" · завершено", " · done") : "")")
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 6)
+                Button {
+                    UIPasteboard.general.string = log
+                    copied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
+                } label: {
+                    Label(copied ? L10n.t("Скопійовано", "Copied") : L10n.t("Копіювати", "Copy"),
+                          systemImage: copied ? "checkmark" : "doc.on.doc")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(copied ? Color.green.opacity(0.22) : Color.white.opacity(0.12)))
+                        .foregroundStyle(copied ? Color.green : Color.white)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.t("Копіювати лог", "Copy the log"))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.red.opacity(0.85))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            ScrollView {
+                Text(log)
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+            }
+            .frame(height: logHeight - 40)
+            .background(Color.white.opacity(0.04))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
         .background(.ultraThinMaterial)
     }
 

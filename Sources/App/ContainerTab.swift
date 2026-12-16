@@ -187,6 +187,19 @@ struct ContainerTab: View {
                     .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
+            // Tapping an APK card opens its scan and mode choice; its «Запустити» starts the attempt right away.
+            .sheet(item: $android.detail) { entry in
+                NavigationStack {
+                    AndroidDetailView(entry: entry)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button(L10n.t("Закрити", "Close")) { android.detail = nil }
+                            }
+                        }
+                }
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+            }
             .alert(L10n.t("Помилка", "Error"),
                    isPresented: Binding(get: { model.errorMessage != nil },
                                         set: { if !$0 { model.errorMessage = nil } })) {
@@ -407,12 +420,19 @@ struct ContainerTab: View {
         AndroidAppBanner(entry: entry,
                          romName: activeROM.displayName,
                          onRun: { android.attemptInterp = false; android.attempt = entry })
+        .contentShape(Rectangle())
+        .onTapGesture { android.detail = entry }
         .contextMenu {
             Button {
                 android.attemptInterp = false
                 android.attempt = entry
             } label: {
                 Label(L10n.t("Запустити", "Launch"), systemImage: "play.fill")
+            }
+            Button {
+                android.detail = entry
+            } label: {
+                Label(L10n.t("Налаштування й режим", "Settings and mode"), systemImage: "slider.horizontal.3")
             }
             Button {
                 _ = android.rescan(entry)
@@ -452,8 +472,8 @@ struct ContainerTab: View {
 
     private func apkGridCell(_ entry: AndroidStore.Entry) -> some View {
         Button {
-            android.attemptInterp = false
-            android.attempt = entry
+            // A tap on the card is the scan/mode screen; «Запустити» lives on the card's menu and in the banner.
+            android.detail = entry
         } label: {
             VStack(spacing: 6) {
                 ZStack {
@@ -851,7 +871,7 @@ struct GuestScreen: View {
     @State private var failing: String?
 
     var body: some View {
-        ZStack(alignment: .top) {
+        ZStack {
             Color.black.ignoresSafeArea()
             GuestHostView(app: app,
                           onStart: { pid in model.guestStarted(pid: pid) },
@@ -865,38 +885,67 @@ struct GuestScreen: View {
                               dismiss()
                           })
             .ignoresSafeArea()
-            topBar
+            // No bar over the guest (IMG_3234): the app owns the whole screen and the way back is one small glass
+            // button the user can drag out of the way.
+            FullScreenBackButton {
+                model.guestExited()
+                dismiss()
+            }
         }
         .statusBarHidden(true)
     }
+}
 
-    private var topBar: some View {
-        HStack(spacing: 10) {
-            Text(app.displayName)
-                .font(.caption.weight(.semibold))
-                .lineLimit(1)
-            if jit {
-                Text("JIT")
-                    .font(.caption2.monospaced().weight(.bold))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Color.orange.opacity(0.25)))
-                    .foregroundStyle(.orange)
+/// The only control over a full-screen guest: a thumb-sized glass «Назад» pill. It can be dragged anywhere and
+/// remembers where it was left, so it never sits on top of the app's own buttons. Turned off in Settings when the
+/// guest should have the entire screen to itself.
+struct FullScreenBackButton: View {
+    var onBack: () -> Void
+    @AppStorage("sidebot.fullscreen.backButton") private var enabled = true
+    @AppStorage("sidebot.fullscreen.backX") private var storedX = 0.14
+    @AppStorage("sidebot.fullscreen.backY") private var storedY = 0.88
+
+    @State private var position: CGPoint?
+
+    var body: some View {
+        GeometryReader { geometry in
+            if enabled {
+                let size = geometry.size
+                let point = clamp(position ?? CGPoint(x: storedX * size.width, y: storedY * size.height), in: size)
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.left").font(.system(size: 12, weight: .bold))
+                    Text(L10n.t("Назад", "Back")).font(.system(size: 13, weight: .bold))
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(Capsule().fill(.ultraThinMaterial))
+                .overlay(Capsule().stroke(Color.white.opacity(0.22)))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
+                .contentShape(Capsule())
+                .position(point)
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in position = clamp(value.location, in: size) }
+                        .onEnded { value in
+                            let moved = abs(value.translation.width) + abs(value.translation.height)
+                            if moved < 8 { onBack(); return }
+                            let landed = clamp(value.location, in: size)
+                            position = landed
+                            storedX = min(1, max(0, landed.x / max(1, size.width)))
+                            storedY = min(1, max(0, landed.y / max(1, size.height)))
+                        }
+                )
+                .accessibilityLabel(L10n.t("Назад", "Back"))
             }
-            Spacer()
-            Button {
-                model.guestExited()
-                dismiss()
-            } label: {
-                Label(L10n.t("Зупинити", "Stop"), systemImage: "stop.fill")
-                    .font(.caption.weight(.semibold))
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(.red.opacity(0.85))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(.ultraThinMaterial)
+        .ignoresSafeArea()
+    }
+
+    private func clamp(_ point: CGPoint, in size: CGSize) -> CGPoint {
+        let margin: CGFloat = 46
+        return CGPoint(x: min(max(point.x, margin), max(margin, size.width - margin)),
+                       y: min(max(point.y, margin), max(margin, size.height - margin)))
     }
 }
 
