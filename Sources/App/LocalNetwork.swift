@@ -135,6 +135,8 @@ struct LocalNetworkScreen: View {
     @ObservedObject private var kernarium = KernariumRuntime.shared
     @Environment(\.dismiss) private var dismiss
     @State private var probeResult: String?
+    @State private var sideloaderResult: String?
+    @State private var sideloaderBusy = false
 
     var body: some View {
         NavigationStack {
@@ -209,6 +211,47 @@ struct LocalNetworkScreen: View {
                     }
                 } header: {
                     Text("Loopback")
+                }
+
+                // The in-process sideloader, tried without a VPN: pair-verify with the pairing record, the
+                // RemotePairing tunnel, RSD and lockdownd, on every address SideloaderEndpoints knows.
+                Section {
+                    Button {
+                        sideloaderBusy = true
+                        sideloaderResult = nil
+                        Task {
+                            if SideloaderEndpoints.needsRefresh { _ = await SideloaderEndpoints.refresh() }
+                            let outcome = await Task.detached(priority: .userInitiated) { () -> String in
+                                switch SideloaderClient.checkFirst() {
+                                case .success(let found):
+                                    let identity = found.identity
+                                    return "\(found.endpoint) · ✓ \(identity.name), iOS \(identity.ios) · \(identity.model) · \(identity.udid)"
+                                case .failure(let failure):
+                                    return "✗ \(failure.message)"
+                                }
+                            }.value
+                            sideloaderResult = outcome
+                            sideloaderBusy = false
+                        }
+                    } label: {
+                        Label(sideloaderBusy
+                              ? L10n.t("Перевіряю…", "Checking…")
+                              : L10n.t("Перевірити підключення (без VPN)", "Check the connection (no VPN)"),
+                              systemImage: "bolt.horizontal.circle")
+                    }
+                    .disabled(sideloaderBusy || !SideloaderClient.isReal)
+                    if let sideloaderResult {
+                        Text(sideloaderResult)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("sideloader")
+                } footer: {
+                    Text(SideloaderClient.isReal
+                         ? L10n.t("Rust idevice у застосунку: адреса з _remotepairing._tcp, 10.7.0.1:49152 — коли ввімкнено VPN, далі власна адреса Wi-Fi і loopback.",
+                                  "Rust idevice inside the app: the _remotepairing._tcp address, 10.7.0.1:49152 while the VPN is on, then this phone's Wi-Fi address and loopback.")
+                         : L10n.t("У цій збірці лише заглушка sideloader.", "This build carries only the sideloader stub."))
                 }
             }
             .navigationTitle(L10n.t("Локальна мережа", "Local network"))

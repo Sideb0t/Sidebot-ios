@@ -131,7 +131,9 @@ targets:
         # -lsideloader_ios is always present: scripts/fetch-sideloader.sh builds the real Rust library for
         # aarch64-apple-ios (vendor/sideloader/crate over vendor/minis-sideloader) and fails the build when it
         # cannot, so CI never links a stub again. The C stub is only written when SIDELOADER_STUB=1 asks for it.
-        OTHER_LDFLAGS: ["-lc++", "-lish", "-lish_emu", "-lfakefs", "-lsqlite3", "-lz", "-lresolv", "-lsideloader_ios"]
+        # -u keeps the whole C surface: nothing in the interface installs through it yet, and dead-code stripping
+        # would otherwise drop install.rs from the app binary while the archive still carried it.
+        OTHER_LDFLAGS: ["-lc++", "-lish", "-lish_emu", "-lfakefs", "-lsqlite3", "-lz", "-lresolv", "-lsideloader_ios", "-Wl,-u,_sideloader_check_connection", "-Wl,-u,_sideloader_install_app"]
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks"]
 
   # ---- Vendored LiveContainer runtime (loaded by LiveProcess and by the host) ----
