@@ -31,6 +31,8 @@ final class AndroidStore: ObservableObject {
     @Published var errorMessage: String?
     /// A run the embedded UI (or the tab) asked to open full screen.
     @Published var attempt: Entry?
+    /// Whether the attempt runs in the Dalvik interpreter without JIT (no MAP_JIT needed).
+    @Published var attemptInterp = false
 
     private var root: URL {
         let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -264,9 +266,10 @@ struct AndroidDetailView: View {
                 }
 
                 Button {
+                    store.attemptInterp = false
                     store.attempt = entry
                 } label: {
-                    Label(L10n.t("Спробувати запуск (експериментально)", "Try running it (experimental)"),
+                    Label(L10n.t("Спробувати запуск (JIT → інтерпретатор)", "Try running it (JIT → interpreter)"),
                           systemImage: "play.circle.fill")
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
@@ -274,6 +277,23 @@ struct AndroidDetailView: View {
                         .foregroundStyle(Theme.accent)
                 }
                 .buttonStyle(.plain)
+
+                Button {
+                    store.attemptInterp = true
+                    store.attempt = entry
+                } label: {
+                    Label(L10n.t("Запуск без JIT (інтерпретатор DEX)", "Run without JIT (DEX interpreter)"),
+                          systemImage: "cpu")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Color.green.opacity(0.16)))
+                        .foregroundStyle(.green)
+                }
+                .buttonStyle(.plain)
+                Text(L10n.t("Без JIT arm64-бібліотеки APK не завантажуються (їм потрібен MAP_JIT). Режим без JIT виконує класи APK у вбудованому інтерпретаторі Dalvik: без виконуваної пам'яті й без втручання інших застосунків.",
+                            "Without JIT the APK's arm64 libraries are not loaded (they need MAP_JIT). The no-JIT mode runs the APK's classes in the built-in Dalvik interpreter: no executable memory and no other app involved."))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
 
                 Button {
                     _ = store.rescan(entry)
@@ -361,6 +381,7 @@ struct AndroidDetailView: View {
 /// Full-screen experimental run: the engine's attempt, its frames and its log.
 struct AndroidAttemptView: View {
     let entry: AndroidStore.Entry
+    var interpOnly: Bool = false
     @Environment(\.dismiss) private var dismiss
 
     @State private var image: CGImage?
@@ -429,7 +450,7 @@ struct AndroidAttemptView: View {
     private var header: some View {
         HStack {
             Text(entry.name).font(.caption.weight(.semibold)).lineLimit(1)
-            Text("· \(frames) fps\(finished ? " · done" : "")")
+            Text("· \(interpOnly ? L10n.t("без JIT", "no JIT") : "JIT") · \(frames) fps\(finished ? " · done" : "")")
                 .font(.caption2.monospaced())
                 .foregroundStyle(.secondary)
             Spacer()
@@ -451,7 +472,10 @@ struct AndroidAttemptView: View {
 
     private func start() {
         TLBridge.attemptReset()
-        guard TLBridge.attemptStart(paths: [entry.apkURL.path], seconds: 60) else {
+        let started = interpOnly
+            ? TLBridge.attemptStartInterp(paths: [entry.apkURL.path], seconds: 60)
+            : TLBridge.attemptStart(paths: [entry.apkURL.path], seconds: 60)
+        guard started else {
             log = L10n.t("Рушій SideBot Android відмовився стартувати.", "The SideBot Android engine refused to start.")
             finished = true
             return

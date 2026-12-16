@@ -9,6 +9,8 @@ struct RomProfilesView: View {
     @ObservedObject private var library = GuestLibraryPublisher.shared
     @State private var editing: RomProfile?
     @State private var showNew = false
+    @State private var showCreate = false
+    @State private var workspaceID: String?
 
     @State private var newName = ""
     @State private var copyCurrent = false
@@ -24,9 +26,7 @@ struct RomProfilesView: View {
                 }
                 HStack(spacing: 10) {
                     Button {
-                        newName = ""
-                        copyCurrent = false
-                        showNew = true
+                        showCreate = true
                     } label: {
                         Label(L10n.t("Новий ROM", "New ROM"), systemImage: "plus")
                             .frame(maxWidth: .infinity)
@@ -61,6 +61,16 @@ struct RomProfilesView: View {
                 roms.update(updated)
             }
             .presentationDetents([.large])
+        }
+        .sheet(isPresented: $showCreate) {
+            RomCreateView()
+                .presentationDetents([.large])
+        }
+        .fullScreenCover(isPresented: Binding(get: { workspaceID != nil }, set: { if !$0 { workspaceID = nil } })) {
+            if let workspaceID {
+                RomWorkspaceView(profileID: workspaceID)
+                    .environmentObject(SideBotModel.shared)
+            }
         }
         .alert(L10n.t("Новий ROM", "New ROM"), isPresented: $showNew) {
             TextField(L10n.t("Назва", "Name"), text: $newName)
@@ -130,10 +140,7 @@ struct RomProfilesView: View {
 
     private func profileCard(_ profile: RomProfile) -> some View {
         let isActive = profile.id == roms.current.id
-        return Button {
-            roms.activate(profile)
-        } label: {
-            HStack(spacing: 12) {
+        return HStack(spacing: 12) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(Color(hex: profile.colorHex).opacity(0.28))
@@ -159,10 +166,25 @@ struct RomProfilesView: View {
                     }
                 }
                 Spacer()
-                if isActive {
-                    Text(L10n.t("активний", "active"))
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Theme.accent)
+                VStack(alignment: .trailing, spacing: 6) {
+                    if isActive {
+                        Text(L10n.t("активний", "active"))
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Theme.accent)
+                    }
+                    Button {
+                        roms.activate(profile)
+                        workspaceID = profile.id
+                    } label: {
+                        Label(L10n.t("Робочий стіл", "Desktop", ru: "Рабочий стол", de: "Schreibtisch"), systemImage: "iphone")
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Theme.accent)
+                            .padding(6)
+                            .background(Circle().fill(Theme.accent.opacity(0.14)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.t("Відкрити робочий стіл ROM", "Open the ROM desktop"))
                 }
             }
             .padding(12)
@@ -170,9 +192,15 @@ struct RomProfilesView: View {
                 .fill(isActive ? Theme.accent.opacity(0.12) : Theme.card))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .stroke(isActive ? Theme.accent.opacity(0.45) : Theme.stroke))
-        }
-        .buttonStyle(.plain)
+        .contentShape(Rectangle())
+        .onTapGesture { roms.activate(profile) }
         .contextMenu {
+            Button {
+                roms.activate(profile)
+                workspaceID = profile.id
+            } label: {
+                Label(L10n.t("Відкрити робочий стіл", "Open the desktop"), systemImage: "iphone")
+            }
             Button {
                 editing = profile
             } label: {

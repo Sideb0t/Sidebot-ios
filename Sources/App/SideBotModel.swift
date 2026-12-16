@@ -137,9 +137,7 @@ final class SideBotModel: ObservableObject {
         let fm = FileManager.default
         let documents = RuntimePaths.documents
         let candidates = [
-            documents.appendingPathComponent("SideStore/Documents/ALTPairingFile.mobiledevicepairing"),
             documents.appendingPathComponent("ALTPairingFile.mobiledevicepairing"),
-            documents.appendingPathComponent("SideStore/Documents/ALTPairingFile.mobiledevicepairingrecord"),
             documents.appendingPathComponent("ALTPairingFile.mobiledevicepairingrecord"),
         ]
         let destinationDirectory = documents.appendingPathComponent("Pairing", isDirectory: true)
@@ -240,9 +238,11 @@ final class SideBotModel: ObservableObject {
         case .starting(let name): detail = L10n.t("Запуск: \(name)", "Starting: \(name)", ru: "Запуск: \(name)", de: "Start: \(name)")
         default: detail = "\(serverURL) · \(keeper.mode.title)"
         }
+        let expiry = certificate?.expiresAt ?? ProfileExpiry.current()?.expiresAt
         LiveActivityManager.shared.update(status: L10n.t("SideBot працює", "SideBot is running"),
                                           detail: detail,
-                                          certificateDays: certificateDays)
+                                          certificateDays: certificateDays,
+                                          expiresAt: expiry)
         SideBotSharedState.write(certificateDays: certificateDays,
                                  mode: keeper.mode,
                                  status: L10n.t("SideBot працює", "SideBot is running"),
@@ -481,8 +481,7 @@ final class SideBotModel: ObservableObject {
         }
     }
 
-    /// Stores a pairing record in `Documents/Pairing`. This host's runtime does not consume it (SideStore's
-    /// XPC/Idevice support is not vendored); it is kept for the SideBot sideloader flows.
+    /// Stores a pairing record in `Documents/Pairing`, where the in-process sideloader finds it for pair-verify.
     @discardableResult
     func importPairing(fileURL: URL) -> String? {
         RuntimePaths.prepareDirectories()

@@ -95,6 +95,10 @@ targets:
       - target: SideBotActivity
       - framework: vendor/LiveContainer/Dependencies/OpenSSL.xcframework
         embed: true
+      # Local AI: llama.cpp's prebuilt llama.framework (scripts/fetch-llama.sh downloads the pinned xcframework).
+      - framework: vendor/llama/llama.xcframework
+        embed: true
+      - sdk: Accelerate.framework
       - sdk: Security.framework
       - sdk: SystemConfiguration.framework
       - sdk: IOKit.framework

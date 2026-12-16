@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -540,6 +541,22 @@ struct SettingsTab: View {
     }
 
     private var commandsSection: some View {
+        Section {
+            Text(L10n.t("Готові дії SideBot для застосунку «Команди»: оновити додатки, запустити гру, тримати фон, перевірити сертифікат, встановити .ipa. Один тап нижче відкриває їх у «Командах» — там же створюється автоматизація.",
+                        "SideBot's ready actions for the Shortcuts app: refresh apps, launch a game, keep the background alive, check the certificate, install an .ipa. One tap below opens them in Shortcuts, where an automation is created."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            ShortcutsLink()
+            Button {
+                if let url = URL(string: "shortcuts://") {
+                    UIApplication.shared.open(url, options: [:], completionHandler: nil)
+                }
+            } label: {
+                Label(L10n.t("Створити автоматизацію в Командах", "Create an automation in Shortcuts"), systemImage: "bolt.horizontal.circle")
+            }
+        } header: {
+            Text(L10n.t("Команди й автоматизації", "Shortcuts & automations"))
+        }
         Section {
             ForEach(DeepLinkCatalog.entries, id: \.scheme) { entry in
                 Button {

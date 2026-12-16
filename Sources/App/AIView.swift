@@ -55,10 +55,11 @@ struct AIModel: Identifiable, Hashable {
 
 /// The offline AI of the Linux tab.
 ///
-/// Two engines are aimed at, and the app says which one is actually here:
-/// * **Apple FoundationModels** (iOS 26+, `canImport(FoundationModels)`) — in-process, no download.
-/// * **llama.cpp on Metal** — needs the engine and a `.gguf`. This build downloads and keeps the `.gguf` files and
-///   reports the engine as not linked instead of pretending to generate text.
+/// The engine that answers is whichever one is really loaded here:
+/// * **llama.cpp** (linked as `llama.framework`) on a downloaded `.gguf` — the default once a model is on disk.
+/// * **Cloud API** (OpenAI-compatible: Gemini, OpenAI, OpenRouter, DeepSeek, Ollama) with an API key in the Keychain.
+/// * **Apple FoundationModels** (iOS 26+) as a fallback when neither is chosen.
+/// Both working engines get the local MCP tools (`127.0.0.1:8787/mcp`) when the switch below is on.
 @MainActor
 final class AIStore: ObservableObject {
     static let shared = AIStore()
@@ -69,6 +70,14 @@ final class AIStore: ObservableObject {
     @Published var selectedModel: String?
     @Published var busy = false
 
+    // Cloud provider (OpenAI-compatible), kept in UserDefaults; the key itself lives in the Keychain.
+    @Published var useCloud = false
+    @Published var cloudPreset = "gemini"
+    @Published var cloudBase = ""
+    @Published var cloudModel = ""
+    @Published var cloudKey = ""
+    @Published var mcpToolsEnabled = true
+
     private var tasks: [String: URLSessionDownloadTask] = [:]
     private var delegates: [String: ModelDownloader] = [:]
     // The session has to outlive the call: a released URLSession cancels the tasks it owns.
@@ -76,6 +85,36 @@ final class AIStore: ObservableObject {
 
     private init() {
         selectedModel = installedModels.first?.id
+        let defaults = UserDefaults.standard
+        useCloud = defaults.bool(forKey: "sidebot.ai.useCloud")
+        cloudPreset = defaults.string(forKey: "sidebot.ai.cloudPreset") ?? "gemini"
+        let preset = AIStore.preset(id: cloudPreset)
+        cloudBase = defaults.string(forKey: "sidebot.ai.cloudBase") ?? preset.baseURL
+        cloudModel = defaults.string(forKey: "sidebot.ai.cloudModel") ?? preset.model
+        cloudKey = AIKeychain.read() ?? ""
+        mcpToolsEnabled = defaults.object(forKey: "sidebot.ai.mcpTools") as? Bool ?? true
+    }
+
+    static func preset(id: String) -> CloudPreset {
+        CloudPreset.all.first { $0.id == id } ?? CloudPreset.all[0]
+    }
+
+    func applyPreset(_ id: String) {
+        cloudPreset = id
+        let preset = AIStore.preset(id: id)
+        cloudBase = preset.baseURL
+        cloudModel = preset.model
+        saveCloudSettings()
+    }
+
+    func saveCloudSettings() {
+        let defaults = UserDefaults.standard
+        defaults.set(useCloud, forKey: "sidebot.ai.useCloud")
+        defaults.set(cloudPreset, forKey: "sidebot.ai.cloudPreset")
+        defaults.set(cloudBase, forKey: "sidebot.ai.cloudBase")
+        defaults.set(cloudModel, forKey: "sidebot.ai.cloudModel")
+        defaults.set(mcpToolsEnabled, forKey: "sidebot.ai.mcpTools")
+        AIKeychain.save(cloudKey)
     }
 
     var modelsDirectory: URL {
@@ -121,6 +160,34 @@ final class AIStore: ObservableObject {
         return files.filter { $0.hasSuffix(".gguf") }.sorted()
     }
 
+    var extraModels: [String] {
+        let known = Set(AIStore.catalog.map { $0.fileName })
+        return customModels.filter { !known.contains($0) }
+    }
+
+    /// The `.gguf` on disk the user selected (a catalog model or an imported file).
+    var selectedModelFile: URL? {
+        if let id = selectedModel {
+            if let model = AIStore.catalog.first(where: { $0.id == id }) {
+                let url = modelsDirectory.appendingPathComponent(model.fileName)
+                if FileManager.default.fileExists(atPath: url.path) { return url }
+            }
+            let custom = modelsDirectory.appendingPathComponent(id)
+            if FileManager.default.fileExists(atPath: custom.path), id.hasSuffix(".gguf") { return custom }
+        }
+        if let first = installedModels.first {
+            return modelsDirectory.appendingPathComponent(first.fileName)
+        }
+        return nil
+    }
+
+    var selectedModelTitle: String {
+        if let id = selectedModel, let model = AIStore.catalog.first(where: { $0.id == id }) { return model.name }
+        if let id = selectedModel, id.hasSuffix(".gguf") { return id }
+        if let first = installedModels.first { return first.name }
+        return L10n.t("модель не вибрано", "no model selected")
+    }
+
     var engineStatus: String { AIEngine.status }
 
     func isInstalled(_ model: AIModel) -> Bool {
@@ -147,6 +214,8 @@ final class AIStore: ObservableObject {
                         try FileManager.default.moveItem(at: temporary, to: destination)
                         self.status = L10n.t("\(model.name) завантажено", "\(model.name) downloaded", ru: "\(model.name) загружен", de: "\(model.name) geladen")
                         self.selectedModel = model.id
+                        self.useCloud = false
+                        self.saveCloudSettings()
                     } catch {
                         self.status = error.localizedDescription
                     }
@@ -176,8 +245,23 @@ final class AIStore: ObservableObject {
     }
 
     func remove(_ model: AIModel) {
-        try? FileManager.default.removeItem(at: modelsDirectory.appendingPathComponent(model.fileName))
+        let url = modelsDirectory.appendingPathComponent(model.fileName)
+        if LlamaEngine.shared.loadedModelPath == url.path { LlamaEngine.shared.unload() }
+        try? FileManager.default.removeItem(at: url)
+        if selectedModel == model.id {
+            selectedModel = installedModels.first(where: { $0.id != model.id })?.id
+        }
         status = L10n.t("\(model.name) видалено", "\(model.name) removed", ru: "\(model.name) удалено", de: "\(model.name) gelöscht")
+    }
+
+    func removeCustom(_ name: String) {
+        let url = modelsDirectory.appendingPathComponent(name)
+        if LlamaEngine.shared.loadedModelPath == url.path { LlamaEngine.shared.unload() }
+        try? FileManager.default.removeItem(at: url)
+        if selectedModel == name {
+            selectedModel = installedModels.first?.id
+        }
+        status = L10n.t("\(name) видалено", "\(name) removed")
     }
 
     func importModel(from url: URL) {
@@ -187,19 +271,29 @@ final class AIStore: ObservableObject {
         do {
             if FileManager.default.fileExists(atPath: destination.path) { try FileManager.default.removeItem(at: destination) }
             try FileManager.default.copyItem(at: url, to: destination)
+            selectedModel = url.lastPathComponent
+            useCloud = false
+            saveCloudSettings()
             status = L10n.t("Модель додано: \(url.lastPathComponent)", "Model added: \(url.lastPathComponent)", ru: "Модель добавлена: \(url.lastPathComponent)", de: "Modell hinzugefügt: \(url.lastPathComponent)")
         } catch {
             status = error.localizedDescription
         }
     }
 
+    func selectLocal(_ id: String) {
+        selectedModel = id
+        useCloud = false
+        saveCloudSettings()
+    }
+
     func ask(_ prompt: String) async {
         let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        let history = messages
         messages.append(AIMessage(role: .user, text: trimmed))
         busy = true
         defer { busy = false }
-        let answer = await AIEngine.answer(trimmed)
+        let answer = await AIEngine.answer(trimmed, history: history)
         messages.append(AIMessage(role: .assistant, text: answer))
     }
 }
@@ -213,33 +307,69 @@ struct AIMessage: Identifiable, Equatable {
 
 /// The engines, and exactly what each can do here.
 enum AIEngine {
+    @MainActor
     static var status: String {
+        let store = AIStore.shared
+        if store.useCloud {
+            if store.cloudKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return L10n.t("Хмарний API вибрано, але ключа немає — введіть ключ або перемкніться на локальну модель.",
+                              "Cloud API is selected but there is no key — enter one or switch to a local model.")
+            }
+            return L10n.t("Хмарний API · \(store.cloudModel)", "Cloud API · \(store.cloudModel)")
+                + (store.mcpToolsEnabled ? " · MCP" : "")
+        }
+        if let _ = store.selectedModelFile {
+            return L10n.t("llama.cpp · \(store.selectedModelTitle) · Metal", "llama.cpp · \(store.selectedModelTitle) · Metal")
+                + (store.mcpToolsEnabled ? " · MCP" : "")
+        }
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             if SystemLanguageModel.default.isAvailable {
                 return L10n.t("Apple FoundationModels · працює в процесі", "Apple FoundationModels · runs in process")
             }
-            return L10n.t("Apple FoundationModels є, але модель недоступна (потрібен Apple Intelligence)",
-                          "Apple FoundationModels is present, but the model is unavailable (Apple Intelligence is needed)")
+            return L10n.t("Apple FoundationModels є, але модель недоступна (потрібен Apple Intelligence). Завантажте .gguf модель нижче — вона працює без Apple Intelligence.",
+                          "Apple FoundationModels is present, but the model is unavailable (Apple Intelligence is needed). Download a .gguf model below — it works without Apple Intelligence.")
         }
         #endif
-        if isLlamaLinked {
-            return L10n.t("llama.cpp підключено · Metal", "llama.cpp is linked · Metal")
+        return L10n.t("Немає локальної моделі: завантажте .gguf нижче (рушій llama.cpp у збірці) або вкажіть хмарний API-ключ.",
+                      "No local model: download a .gguf below (the llama.cpp engine is in the build) or enter a cloud API key.")
+    }
+
+    static var isLlamaLinked: Bool { LlamaEngine.isLinked }
+
+    @MainActor
+    static func answer(_ prompt: String, history: [AIMessage]) async -> String {
+        let store = AIStore.shared
+        var tools: [MCPToolInfo] = []
+        if store.mcpToolsEnabled {
+            tools = await MCPClient.listTools()
         }
-        return L10n.t("Локальний рушій не підключений: FoundationModels потребує iOS 26, llama.cpp у цій збірці немає. Моделі .gguf завантажуються й лежать готові.",
-                      "No local engine is linked: FoundationModels needs iOS 26 and this build carries no llama.cpp. The .gguf models still download and stay ready.")
-    }
-
-    static var isLlamaLinked: Bool {
-        dlopen("llama.framework/llama", RTLD_LAZY | RTLD_NOLOAD) != nil || NSClassFromString("LlamaContext") != nil
-    }
-
-    static func answer(_ prompt: String) async -> String {
+        if store.useCloud {
+            let key = store.cloudKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !key.isEmpty else {
+                return L10n.t("Вкажіть API-ключ хмарного провайдера в блоці «Хмарний API».",
+                              "Enter the cloud provider's API key in the “Cloud API” block.")
+            }
+            do {
+                return try await AIAgent.cloudAnswer(baseURL: store.cloudBase, model: store.cloudModel,
+                                                     apiKey: key, history: history, prompt: prompt, tools: tools)
+            } catch {
+                return L10n.t("Хмарний API: \(error.localizedDescription)", "Cloud API: \(error.localizedDescription)")
+            }
+        }
+        if let file = store.selectedModelFile {
+            do {
+                return try await AIAgent.localAnswer(modelPath: file.path, history: history,
+                                                     prompt: prompt, tools: tools)
+            } catch {
+                return L10n.t("llama.cpp: \(error.localizedDescription)", "llama.cpp: \(error.localizedDescription)")
+            }
+        }
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             if !SystemLanguageModel.default.isAvailable {
-                return L10n.t("Apple Intelligence недоступний на цьому пристрої — увімкніть його в Налаштуваннях.",
-                              "Apple Intelligence is unavailable on this device — turn it on in Settings.")
+                return L10n.t("Apple Intelligence недоступний на цьому пристрої — завантажте .gguf модель нижче або вкажіть хмарний ключ.",
+                              "Apple Intelligence is unavailable on this device — download a .gguf model below or enter a cloud key.")
             }
             do {
                 let session = LanguageModelSession()
@@ -250,18 +380,8 @@ enum AIEngine {
             }
         }
         #endif
-        return L10n.t("""
-        Локальний AI ще не підключений у цій збірці.
-        Що є насправді: моделі .gguf (SmolLM2, Qwen, Llama, Gemma) завантажуються у Documents/AI/Models і можуть бути обрані; \
-        рушій llama.cpp (Metal) і Apple FoundationModels — окремі кроки, і жоден із них не ввімкнений тут.
-        Поки що я можу виконати команду в Терміналі: напишіть її там, і вона піде в Kernarium.
-        """,
-        """
-        The local AI is not linked in this build yet.
-        What is real: the .gguf models (SmolLM2, Qwen, Llama, Gemma) download into Documents/AI/Models and can be chosen; \
-        the llama.cpp (Metal) engine and Apple FoundationModels are separate steps, and neither is enabled here.
-        For now the Terminal still runs commands: type one there and it goes to Kernarium.
-        """)
+        return L10n.t("Локальний AI не вибрано: завантажте модель .gguf або вкажіть хмарний API-ключ.",
+                      "No local AI is selected: download a .gguf model or enter a cloud API key.")
     }
 }
 
@@ -302,19 +422,21 @@ final class ModelDownloader: NSObject, URLSessionDownloadDelegate {
     }
 }
 
-/// The AI pane: the engine's state, the model manager, and a chat that answers through whatever engine is here.
+/// The AI pane: the engine's state, the model manager, the cloud key, MCP tools and a chat that answers through
+/// whichever engine is really selected.
 struct AIView: View {
     @ObservedObject private var store = AIStore.shared
     @ObservedObject private var kernarium = KernariumRuntime.shared
     @ObservedObject private var chrome = TabChrome.shared
     @State private var input = ""
     @State private var showImporter = false
+    @State private var showCloud = false
 
     var body: some View {
         VStack(spacing: 0) {
             engineCard
-            messagesList
             inputBar
+            messagesList
         }
         .padding(.bottom, chrome.globalBarVisible ? 74 : 30)
         .fileImporter(isPresented: $showImporter,
@@ -337,6 +459,9 @@ struct AIView: View {
                     ForEach(AIStore.catalog) { model in
                         modelChip(model)
                     }
+                    ForEach(store.extraModels, id: \.self) { name in
+                        customChip(name)
+                    }
                     Button {
                         showImporter = true
                     } label: {
@@ -350,26 +475,121 @@ struct AIView: View {
                     .buttonStyle(.plain)
                 }
             }
-            if !store.status.isEmpty {
-                Text(store.status).font(.system(size: 10)).foregroundStyle(Theme.accent)
-            }
-            if !store.customModels.isEmpty {
-                Text(store.customModels.joined(separator: " · "))
+            HStack(spacing: 8) {
+                modeChip(L10n.t("Локальна модель", "Local model"), active: !store.useCloud) {
+                    store.useCloud = false
+                    store.saveCloudSettings()
+                }
+                modeChip(L10n.t("Хмарний API", "Cloud API"), active: store.useCloud) {
+                    store.useCloud = true
+                    store.saveCloudSettings()
+                }
+                Button {
+                    showCloud.toggle()
+                } label: {
+                    Image(systemName: showCloud ? "chevron.up.circle" : "gearshape.circle")
+                        .font(.system(size: 16))
+                        .foregroundStyle(Theme.accent)
+                }
+                .buttonStyle(.plain)
+                Spacer()
+                Toggle(isOn: Binding(get: { store.mcpToolsEnabled },
+                                     set: { store.mcpToolsEnabled = $0; store.saveCloudSettings() })) {
+                    Text("MCP")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(store.mcpToolsEnabled ? Theme.accent : .secondary)
+                }
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+                Text(store.mcpToolsEnabled ? L10n.t("інструменти MCP:", "MCP tools:") + " 8787" : L10n.t("MCP вимкнено", "MCP off"))
                     .font(.system(size: 9, design: .monospaced))
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            }
+            if showCloud {
+                Divider().overlay(Color.white.opacity(0.08))
+                cloudForm
+            }
+            if !store.status.isEmpty {
+                Text(store.status).font(.system(size: 10)).foregroundStyle(Theme.accent)
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
     }
 
+    private var cloudForm: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Picker(selection: Binding(get: { store.cloudPreset },
+                                      set: { store.applyPreset($0) })) {
+                ForEach(CloudPreset.all) { preset in
+                    Text(preset.title).tag(preset.id)
+                }
+            } label: {
+                Text(L10n.t("Провайдер", "Provider")).font(.system(size: 11, weight: .semibold))
+            }
+            .font(.system(size: 11))
+            TextField("Base URL", text: Binding(get: { store.cloudBase },
+                                                set: { store.cloudBase = $0 }))
+                .font(.system(size: 10, design: .monospaced))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .padding(7)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.06)))
+            TextField(L10n.t("Модель", "Model"), text: Binding(get: { store.cloudModel },
+                                                               set: { store.cloudModel = $0 }))
+                .font(.system(size: 10, design: .monospaced))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .padding(7)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.06)))
+            SecureField(L10n.t("API-ключ (зберігається в Keychain)", "API key (kept in the Keychain)"), text: Binding(get: { store.cloudKey },
+                                                                                                                    set: { store.cloudKey = $0 }))
+                .font(.system(size: 10, design: .monospaced))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .padding(7)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.06)))
+            Button {
+                store.saveCloudSettings()
+                store.status = L10n.t("Хмарний API збережено", "Cloud API saved")
+            } label: {
+                Text(L10n.t("Зберегти ключ", "Save the key"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 9).fill(Theme.accent.opacity(0.2)))
+                    .foregroundStyle(Theme.accent)
+            }
+            .buttonStyle(.plain)
+            Text(L10n.t("Обидва режими можуть викликати інструменти MCP (127.0.0.1:8787/mcp), коли перемикач MCP увімкнено.",
+                        "Both modes can call the MCP tools (127.0.0.1:8787/mcp) while the MCP switch is on."))
+                .font(.system(size: 9))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func modeChip(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 10.5, weight: .semibold))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(active ? Theme.accent.opacity(0.2) : Color.white.opacity(0.05)))
+                .overlay(Capsule().stroke(active ? Theme.accent.opacity(0.5) : Color.clear))
+                .foregroundStyle(active ? Theme.accent : .white.opacity(0.65))
+        }
+        .buttonStyle(.plain)
+    }
+
     private func modelChip(_ model: AIModel) -> some View {
         let installed = store.isInstalled(model)
         let progress = store.progress(for: model)
+        let selected = installed && (store.selectedModel == model.id || (store.selectedModel == nil && store.installedModels.first?.id == model.id))
         return Button {
             if installed {
-                store.selectedModel = model.id
+                store.selectLocal(model.id)
             } else if progress != nil {
                 store.cancel(model)
             } else {
@@ -377,7 +597,7 @@ struct AIView: View {
             }
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: installed ? (store.selectedModel == model.id ? "checkmark.circle.fill" : "circle.dashed")
+                Image(systemName: installed ? (selected ? "checkmark.circle.fill" : "circle.dashed")
                                             : (progress != nil ? "xmark.circle" : "arrow.down.circle"))
                     .font(.system(size: 12, weight: .semibold))
                 VStack(alignment: .leading, spacing: 1) {
@@ -389,8 +609,8 @@ struct AIView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(Capsule().fill(installed ? Theme.accent.opacity(0.18) : Color.white.opacity(0.06)))
-            .overlay(Capsule().stroke(installed ? Theme.accent.opacity(0.4) : Color.clear))
+            .background(Capsule().fill(selected ? Theme.accent.opacity(0.22) : (installed ? Theme.accent.opacity(0.10) : Color.white.opacity(0.06))))
+            .overlay(Capsule().stroke(selected ? Theme.accent.opacity(0.6) : (installed ? Theme.accent.opacity(0.3) : Color.clear)))
             .foregroundStyle(installed ? Theme.accent : .white)
         }
         .buttonStyle(.plain)
@@ -407,13 +627,37 @@ struct AIView: View {
         }
     }
 
+    private func customChip(_ name: String) -> some View {
+        let selected = store.selectedModel == name && !store.useCloud
+        return Button {
+            store.selectLocal(name)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle.dashed")
+                    .font(.system(size: 11, weight: .semibold))
+                Text(name).font(.system(size: 10.5, weight: .semibold)).lineLimit(1)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(Capsule().fill(selected ? Theme.accent.opacity(0.22) : Color.white.opacity(0.06)))
+            .overlay(Capsule().stroke(selected ? Theme.accent.opacity(0.6) : Color.clear))
+            .foregroundStyle(selected ? Theme.accent : .white)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button(role: .destructive) { store.removeCustom(name) } label: {
+                Label(L10n.t("Видалити модель", "Remove the model"), systemImage: "trash")
+            }
+        }
+    }
+
     private var messagesList: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     if store.messages.isEmpty {
-                        Text(L10n.t("Запитайте що-небудь — відповідь дасть той рушій, який реально є в збірці.",
-                                    "Ask anything — the answer comes from whichever engine the build really has."))
+                        Text(L10n.t("Запитайте що-небудь — відповідь дасть вибраний рушій: llama.cpp на завантаженій .gguf або хмарний API.",
+                                    "Ask anything — the selected engine answers: llama.cpp on the downloaded .gguf or the cloud API."))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 14)
@@ -428,6 +672,7 @@ struct AIView: View {
                                 .background(RoundedRectangle(cornerRadius: 12)
                                     .fill(message.role == .user ? Theme.accent.opacity(0.18) : Color.white.opacity(0.06)))
                                 .foregroundStyle(.white)
+                                .textSelection(.enabled)
                             if message.role == .assistant { Spacer(minLength: 40) }
                         }
                         .padding(.horizontal, 12)
@@ -451,7 +696,7 @@ struct AIView: View {
 
     private var inputBar: some View {
         HStack(spacing: 8) {
-            TextField(L10n.t("Запитання до локального AI", "A question for the local AI"), text: $input)
+            TextField(L10n.t("Запитання до AI", "A question for the AI"), text: $input)
                 .font(.system(size: 12.5))
                 .textFieldStyle(.plain)
                 .padding(.horizontal, 10)

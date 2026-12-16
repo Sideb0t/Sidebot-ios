@@ -16,7 +16,7 @@ struct KernariumLine: Identifiable {
 /// root file system inside the app's sandbox, the app's own process list and memory numbers, and a shell that
 /// executes against them. The mainline 6.18 kernel is named in the header as the target the runtime is being
 /// brought up on; a guest kernel needs JIT (`com.apple.security.cs.allow-jit`, only with a signing profile that
-/// grants it) and ptrace/fork, which an unsigned SideStore build does not have. `status` prints exactly that.
+/// grants it) and ptrace/fork, which an unsigned sideloaded build does not have. `status` prints exactly that.
 @MainActor
 final class KernariumRuntime: ObservableObject {
     static let shared = KernariumRuntime()
@@ -237,7 +237,7 @@ final class KernariumRuntime: ObservableObject {
         let args = Array(words.dropFirst())
 
         // With the real kernel up, everything that is not a native SideBot command runs inside the guest.
-        let nativeOnly: Set<String> = ["help", "?", "clear", "status", "bot", "boot", "net", "apk", "docker", "poweroff", "exit"]
+        let nativeOnly: Set<String> = ["help", "?", "clear", "status", "bot", "boot", "net", "apk", "docker", "poweroff", "exit", "notify", "live"]
         if ISHBridge.shared.booted, !nativeOnly.contains(verb),
            let output = await ISHBridge.shared.run(raw) {
             append(output.isEmpty ? "(без виводу)" : output, .out)
@@ -257,6 +257,8 @@ final class KernariumRuntime: ObservableObject {
               mkdir <dir> | rm [-r] <path> | cp <src> <dst> | mv <src> <dst>
               df | free | ps | uptime | date | env
               bot start|stop|status|url    локальний бекенд SideBot на 127.0.0.1:8080
+              notify \"Заголовок\" \"Текст\"   локальне сповіщення
+              live \"Текст\" [%]             рядок і прогрес у Live Activity
               boot                 розпакувати Alpine і завантажити гостьове ядро iSH
               net                  адреси en0, loopback, знайдені сервіси
               apk                  встановлені .apk (Android)
@@ -266,6 +268,12 @@ final class KernariumRuntime: ObservableObject {
 
         case "clear":
             clear()
+
+        case "notify":
+            Self.runNotify(args)
+
+        case "live":
+            Self.runLive(args)
 
         case "boot":
             // Explicit only: the guest is never started by launching the app.
@@ -489,6 +497,31 @@ final class KernariumRuntime: ObservableObject {
     }
 
     // MARK: Local bot
+
+    /// `notify "Заголовок" "Текст"` — the same local notification as `POST /notify`.
+    @MainActor private static func runNotify(_ args: [String]) {
+        let parsed = SideBotTerminal.arguments(args.joined(separator: " "))
+        let title = parsed.first?.isEmpty == false ? parsed[0] : "SideBot"
+        let body = parsed.count > 1 ? parsed.dropFirst().joined(separator: " ") : L10n.t("Готово", "Done")
+        BackgroundServices.notify(title: title, body: body, sound: true)
+        shared.append("✓ сповіщення: \(title) — \(body)", .ok)
+    }
+
+    /// `live "Текст" [%]` — writes the line and optional percentage into the Live Activity.
+    @MainActor private static func runLive(_ args: [String]) {
+        let parsed = SideBotTerminal.arguments(args.joined(separator: " "))
+        guard let text = parsed.first, !text.isEmpty else {
+            shared.append("Використання: live \"Текст\" [0-100]", .err)
+            return
+        }
+        guard LiveActivityManager.shared.isEnabled else {
+            shared.append("Live Activity вимкнено (Налаштування → Live Activity)", .err)
+            return
+        }
+        let pct = parsed.count > 1 ? Int(parsed[1].replacingOccurrences(of: "%", with: "")) : nil
+        LiveActivityManager.shared.updateLive(text: text, pct: pct)
+        shared.append("✓ live: \(text)\(pct.map { " · \($0)%" } ?? "")", .ok)
+    }
 
     @MainActor func startBot() async {
         if botRunning && LocalBotServer.shared.ready {

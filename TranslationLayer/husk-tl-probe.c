@@ -603,7 +603,7 @@ static void check_dualmap(tl_json *j, size_t page, tl_dual_mapping *stik)
 
     if (!strcmp(status, "pass")) {
         result(j, "dualmap", title, "pass",
-               "StikDebug dual-mapped JIT memory is live (rw=%p, rx=%p, size=%zu MiB). "
+               "prewarmed JIT dual-mapped JIT memory is live (rw=%p, rx=%p, size=%zu MiB). "
                "Generated code written to the RW alias executed cleanly from the RX alias.",
                (void *)stik->rw_addr, (void *)stik->rx_addr, stik->size / (1024 * 1024));
     } else {
@@ -621,7 +621,7 @@ static void check_memory(tl_json *j, bool may_execute, size_t page)
         check_place(j, page);
     } else {
         const char *why = "Skipped on TXM devices (A17 Pro and newer) or where unprivileged "
-                          "MAP_JIT is blocked. StikDebug dual mapping is used instead.";
+                          "MAP_JIT is blocked. prewarmed JIT mapping is used instead.";
         result(j, "carve", "Code beside data, carved from JIT memory", "skip", "%s", why);
         result(j, "place", "Code placed in front of data", "skip", "%s", why);
     }
@@ -631,7 +631,7 @@ static void check_memory(tl_json *j, bool may_execute, size_t page)
         check_dualmap(j, page, stik);
     } else {
         result(j, "dualmap", "Code beside data, in debugger-granted memory", "skip",
-               "StikDebug JIT region has not been claimed yet. Start QEMU or run an attempt with StikDebug attached.");
+               "prewarmed JIT JIT region has not been claimed yet. A JIT-enabling debugger has not prepared the process.");
     }
 #else
     (void)may_execute;

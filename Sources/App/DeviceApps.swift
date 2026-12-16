@@ -30,7 +30,8 @@ struct DeviceApp: Identifiable, Codable, Hashable {
 ///
 /// Two sources feed it, in this order:
 /// 1. **InstallationProxy** — the real device list, read through a pairing record. It needs a pairing client in
-///    the build (`StikPairFFI` / `idevice`); `status` says whether one is linked, and the list is used when it is.
+///    the build (`idevice` behind the in-app sideloader); `status` says whether one is linked, and the list is used
+///    when it is.
 /// 2. **The sideloader's cache** — `Documents/DeviceApps/apps.json`, which the SideBot sideloader pushes over
 ///    HouseArrest after each install together with the app's icon. This is what a build without a pairing client
 ///    shows, and it is labelled as such in Settings.
@@ -56,8 +57,7 @@ final class DeviceAppsStore: ObservableObject {
     private var candidateFiles: [URL] {
         [root.appendingPathComponent("apps.json"),
          RuntimePaths.documents.appendingPathComponent("installed.json"),
-         RuntimePaths.documents.appendingPathComponent("SideStore/Documents/apps.json"),
-         RuntimePaths.documents.appendingPathComponent("SideStore/Documents/installed.json")]
+         ]
     }
 
     func reload() {
@@ -190,12 +190,12 @@ final class DeviceAppsStore: ObservableObject {
 /// The InstallationProxy side of the device list.
 ///
 /// Reading the phone's installed apps needs the `installation_proxy` service of a paired device, which needs a
-/// pairing client (the `idevice` crate behind `StikPairFFI`, or an equivalent). Nothing like that is linked into
-/// this build, so `status` reports exactly that and `availableList()` returns nil instead of guessing. When a
-/// client is linked, its list is decoded with the same `DeviceApp` shape the cache uses.
+/// pairing client (the `idevice` crate behind the in-app sideloader, or an equivalent). `status` reports exactly
+/// whether one is linked, and `availableList()` returns nil instead of guessing. When a client is linked, its
+/// list is decoded with the same `DeviceApp` shape the cache uses.
 enum InstallationProxy {
     /// Frameworks a pairing client would be embedded as.
-    private static let candidates = ["StikPairFFI", "IDeviceKit", "SideBotPairing"]
+    private static let candidates = ["SideBotPairing", "IDeviceKit"]
 
     private static var linkedHandle: UnsafeMutableRawPointer?
 
@@ -216,7 +216,7 @@ enum InstallationProxy {
                           ru: "sideloader в приложении (без VPN)", de: "sideloader in der App (ohne VPN)")
         }
         if isLinked {
-            return L10n.t("StikPairFFI підключено", "StikPairFFI is linked")
+            return L10n.t("клієнт парування підключено", "pairing client is linked")
         }
         return L10n.t("InstallationProxy недоступний: у збірці немає клієнта парування (sideloader / idevice)",
                       "InstallationProxy unavailable: this build carries no pairing client (sideloader / idevice)")

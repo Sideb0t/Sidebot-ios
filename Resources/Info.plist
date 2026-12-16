@@ -113,9 +113,6 @@
 	</array>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
-		<string>sidestore</string>
-		<string>altstore</string>
-		<string>altstore-classic</string>
 		<string>localdevvpn</string>
 		<string>wireguard</string>
 		<string>clashmi</string>

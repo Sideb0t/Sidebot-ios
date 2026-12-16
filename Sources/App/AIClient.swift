@@ -1,0 +1,283 @@
+import Foundation
+import Security
+
+/// The API key of the cloud AI provider, kept in the Keychain (like the signing certificate), never in defaults.
+enum AIKeychain {
+    private static let service = "com.sidebot.ios.ai"
+    private static let account = "cloud.apiKey"
+
+    static func read() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func save(_ value: String) {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        SecItemDelete(query as CFDictionary)
+        guard !trimmed.isEmpty, let data = trimmed.data(using: .utf8) else { return }
+        var attributes = query
+        attributes[kSecValueData as String] = data
+        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(attributes as CFDictionary, nil)
+    }
+}
+
+/// One cloud provider preset. Every entry speaks the OpenAI-compatible `/chat/completions` protocol, which Gemini,
+/// OpenRouter, DeepSeek, OpenAI and local Ollama servers all offer.
+struct CloudPreset: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let baseURL: String
+    let model: String
+
+    static let all: [CloudPreset] = [
+        CloudPreset(id: "gemini", title: "Gemini 2.5 Flash",
+                    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.5-flash"),
+        CloudPreset(id: "openai", title: "GPT-4.1 mini",
+                    baseURL: "https://api.openai.com/v1", model: "gpt-4.1-mini"),
+        CloudPreset(id: "openrouter", title: "Claude Sonnet 4.5 (OpenRouter)",
+                    baseURL: "https://openrouter.ai/api/v1", model: "anthropic/claude-sonnet-4.5"),
+        CloudPreset(id: "deepseek", title: "DeepSeek",
+                    baseURL: "https://api.deepseek.com/v1", model: "deepseek-chat"),
+        CloudPreset(id: "ollama", title: "Ollama (локальний сервер)",
+                    baseURL: "http://127.0.0.1:11434/v1", model: "qwen2.5:3b"),
+    ]
+}
+
+/// A tool listed by the local MCP server, with its JSON schema.
+struct MCPToolInfo {
+    let name: String
+    let description: String
+    let schema: [String: Any]
+}
+
+/// Client side of the app's own MCP server (`127.0.0.1:8787/mcp`): JSON-RPC 2.0 over the Streamable HTTP endpoint.
+/// Both the local llama.cpp chat and the cloud model use it, so a model on the phone can really call the same tools
+/// an external agent would.
+enum MCPClient {
+    static let endpointURL = URL(string: "http://127.0.0.1:8787/mcp")!
+
+    static func rpc(method: String, params: [String: Any] = [:]) async -> [String: Any]? {
+        await MainActor.run { MCPServer.shared.autoStart() }
+        var payload: [String: Any] = [
+            "jsonrpc": "2.0",
+            "id": UUID().uuidString,
+            "method": method,
+            "params": params,
+        ]
+        if payload["params"] == nil { payload["params"] = [:] }
+        var request = URLRequest(url: endpointURL)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 30
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("sidebot-local", forHTTPHeaderField: "Mcp-Session-Id")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: payload)
+        for attempt in 0..<2 {
+            do {
+                let (data, _) = try await URLSession.shared.data(for: request)
+                guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+                if let error = object["error"] as? [String: Any] {
+                    let message = error["message"] as? String ?? "MCP error"
+                    _ = message
+                    return nil
+                }
+                return (object["result"] as? [String: Any]) ?? [:]
+            } catch {
+                // The listener may still be coming up right after launch; one short retry covers it.
+                if attempt == 0 { try? await Task.sleep(nanoseconds: 400_000_000) }
+            }
+        }
+        return nil
+    }
+
+    static func initialize() async -> Bool {
+        await rpc(method: "initialize", params: [
+            "protocolVersion": "2025-06-18",
+            "capabilities": [String: Any](),
+            "clientInfo": ["name": "sidebot-ai", "version": "2"],
+        ]) != nil
+    }
+
+    static func listTools() async -> [MCPToolInfo] {
+        _ = await initialize()
+        guard let result = await rpc(method: "tools/list"),
+              let tools = result["tools"] as? [[String: Any]] else { return [] }
+        return tools.compactMap { raw in
+            guard let name = raw["name"] as? String else { return nil }
+            return MCPToolInfo(name: name,
+                               description: (raw["description"] as? String) ?? "",
+                               schema: (raw["inputSchema"] as? [String: Any]) ?? ["type": "object", "properties": [String: Any]()])
+        }
+    }
+
+    static func callTool(name: String, arguments: [String: Any]) async -> String {
+        guard let result = await rpc(method: "tools/call", params: ["name": name, "arguments": arguments]) else {
+            return "MCP unavailable"
+        }
+        if let content = result["content"] as? [[String: Any]], let text = content.first?["text"] as? String {
+            return text
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: result),
+           let text = String(data: data, encoding: .utf8) {
+            return text
+        }
+        return "{}"
+    }
+}
+
+/// The agent brain shared by the local llama.cpp model and the cloud provider: both see the MCP tool list and can
+/// call a tool, read its result, and then answer. The local model is asked for a small JSON tool call; the cloud
+/// provider gets the standard OpenAI `tools` array.
+enum AIAgent {
+    static let maxToolRounds = 4
+
+    static func systemPrompt(tools: [MCPToolInfo]) -> String {
+        var lines = [
+            "You are SideBot, an AI assistant running on this iPhone.",
+            "You can use the phone's local MCP tools to read state and act on the device.",
+            "To call a tool, reply with ONLY a JSON object and nothing else: {\"tool\":\"tool_name\",\"arguments\":{...}}",
+            "After a message starting with 'TOOL RESULT', use the result to either call another tool or answer the user.",
+            "Answer in the language the user writes in.",
+        ]
+        if !tools.isEmpty {
+            lines.append("")
+            lines.append("Available tools:")
+            for tool in tools {
+                var summary = "- \(tool.name): \(tool.description)"
+                if let data = try? JSONSerialization.data(withJSONObject: tool.schema),
+                   let json = String(data: data, encoding: .utf8) {
+                    summary += " [schema: \(json.prefix(260))]"
+                }
+                lines.append(summary)
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    static func parseToolCall(_ text: String) -> (name: String, arguments: [String: Any])? {
+        guard let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}"), start < end else { return nil }
+        let slice = String(text[start...end])
+        guard let data = slice.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        let name = (object["tool"] as? String) ?? (object["name"] as? String)
+        guard let name, !name.isEmpty else { return nil }
+        var arguments = (object["arguments"] as? [String: Any]) ?? (object["args"] as? [String: Any]) ?? [:]
+        if let parameters = object["parameters"] as? [String: Any] { arguments = parameters }
+        return (name, arguments)
+    }
+
+    // MARK: Local llama.cpp
+
+    static func localAnswer(modelPath: String, history: [AIMessage], prompt: String, tools: [MCPToolInfo]) async throws -> String {
+        var transcript: [(role: String, content: String)] = [("system", systemPrompt(tools: tools))]
+        for message in history.suffix(8) {
+            transcript.append((message.role == .user ? "user" : "assistant", message.text))
+        }
+        transcript.append(("user", prompt))
+        var answer = ""
+        for _ in 0..<maxToolRounds {
+            let messages = transcript
+            let path = modelPath
+            let reply = try await Task.detached(priority: .userInitiated) {
+                try LlamaEngine.shared.generate(modelPath: path, messages: messages, maxTokens: 420)
+            }.value
+            answer = reply
+            guard !tools.isEmpty,
+                  let call = parseToolCall(reply),
+                  tools.contains(where: { $0.name == call.name }) else { break }
+            transcript.append(("assistant", reply))
+            let result = await MCPClient.callTool(name: call.name, arguments: call.arguments)
+            transcript.append(("user", "TOOL RESULT \(call.name):\n\(String(result.prefix(4000)))\nAnswer the user or call another tool."))
+        }
+        return answer
+    }
+
+    // MARK: Cloud (OpenAI-compatible)
+
+    struct CloudFailure: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    static func cloudAnswer(baseURL: String, model: String, apiKey: String,
+                            history: [AIMessage], prompt: String, tools: [MCPToolInfo]) async throws -> String {
+        var base = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        while base.hasSuffix("/") { base.removeLast() }
+        let endpoint = base.hasSuffix("/chat/completions") ? base : base + "/chat/completions"
+        guard let url = URL(string: endpoint) else { throw CloudFailure(message: "Bad API URL: \(baseURL)") }
+
+        var messages: [[String: Any]] = [["role": "system", "content": systemPrompt(tools: tools)]]
+        for message in history.suffix(8) {
+            messages.append(["role": message.role == .user ? "user" : "assistant", "content": message.text])
+        }
+        messages.append(["role": "user", "content": prompt])
+
+        var toolDefinitions: [[String: Any]] = []
+        for tool in tools {
+            toolDefinitions.append([
+                "type": "function",
+                "function": ["name": tool.name, "description": tool.description, "parameters": tool.schema],
+            ])
+        }
+
+        for _ in 0..<maxToolRounds {
+            var body: [String: Any] = ["model": model, "messages": messages, "max_tokens": 700, "temperature": 0.3]
+            if !toolDefinitions.isEmpty {
+                body["tools"] = toolDefinitions
+                body["tool_choice"] = "auto"
+            }
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.timeoutInterval = 90
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            let (data, response) = try await URLSession.shared.data(for: request)
+            if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                let text = String(data: data, encoding: .utf8) ?? ""
+                throw CloudFailure(message: "HTTP \(http.statusCode): \(text.prefix(300))")
+            }
+            guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let choices = object["choices"] as? [[String: Any]],
+                  let first = choices.first,
+                  let message = first["message"] as? [String: Any] else {
+                throw CloudFailure(message: L10n.t("Відповідь API без choices.", "The API answer has no choices."))
+            }
+            if let toolCalls = message["tool_calls"] as? [[String: Any]], !toolCalls.isEmpty {
+                var assistant: [String: Any] = ["role": "assistant", "content": message["content"] ?? ""]
+                assistant["tool_calls"] = toolCalls
+                messages.append(assistant)
+                for call in toolCalls {
+                    let id = (call["id"] as? String) ?? ""
+                    let function = (call["function"] as? [String: Any]) ?? [:]
+                    let name = (function["name"] as? String) ?? ""
+                    let rawArguments = (function["arguments"] as? String) ?? "{}"
+                    let arguments = (try? JSONSerialization.jsonObject(with: Data(rawArguments.utf8)) as? [String: Any]) ?? [:]
+                    let result = await MCPClient.callTool(name: name, arguments: arguments)
+                    messages.append(["role": "tool", "tool_call_id": id, "content": String(result.prefix(8000))])
+                }
+                continue
+            }
+            if let content = message["content"] as? String {
+                return content
+            }
+            return ""
+        }
+        return L10n.t("Модель не завершила виклик інструментів.", "The model did not finish its tool calls.")
+    }
+}

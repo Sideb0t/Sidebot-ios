@@ -23,6 +23,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Team id of a p12 (ZSign), or nil when the certificate cannot be read.
 + (nullable NSString *)teamIDForCertificate:(NSData *)p12Data password:(NSString *)password;
 
+/// Signs an unpacked .app bundle in place with ZSign and the injected certificate (the straight App Store
+/// signature an install to the iPhone needs, not the dylib patch `signAppAtPath:force:` applies for LiveContainer).
++ (void)signAppBundleAtPath:(NSString *)path completion:(void (^)(BOOL success, NSString * _Nullable message))completion;
+
 /// Marks the guest as JIT-needing in its LCAppInfo.plist (LiveContainer then keeps the JIT-less signing path and
 /// expects a debugger/JIT enabler to attach to the launched process). Persisted in the bundle.
 + (void)setJITNeeded:(BOOL)needed forAppAtPath:(NSString *)path;

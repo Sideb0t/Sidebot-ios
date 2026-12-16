@@ -77,6 +77,15 @@ extern NSBundle *lcMainBundle;
     }];
 }
 
++ (void)signAppBundleAtPath:(NSString *)path completion:(void (^)(BOOL, NSString * _Nullable))completion {
+    [LCUtils signAppBundleWithZSign:[NSURL fileURLWithPath:path]
+                  completionHandler:^(BOOL success, NSError * _Nullable error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            completion(success, success ? nil : (error.localizedDescription.length > 0 ? error.localizedDescription : @"ZSign failed"));
+        });
+    }];
+}
+
 @end
 
 @interface SideBotGuestHostController () <AppSceneViewControllerDelegate>

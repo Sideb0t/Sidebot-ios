@@ -58,11 +58,21 @@ sideloader_stage() {
   }
 }
 
+# The local AI engine: llama.cpp's prebuilt XCFramework (llama.framework). project.yml links it, so a missing
+# download fails here instead of leaving xcodegen with a dangling framework reference.
+llama_stage() {
+  "$ROOT/scripts/fetch-llama.sh" || {
+    echo "the llama.cpp xcframework did not arrive — the AI tab needs it" >&2
+    exit 1
+  }
+}
+
 if [[ -d "$DEPS/OpenSSL.xcframework" && -f "$STAMP" && $(cat "$STAMP") == "$SHA256" ]]; then
   echo "OpenSSL.xcframework present ($SHA256)"
   fetch_ish_stage
   fetch_swipterm_stage
   sideloader_stage
+  llama_stage
   exit 0
 fi
 
@@ -81,6 +91,7 @@ echo "OpenSSL.xcframework fetched and verified ($SHA256)"
 fetch_ish_stage
 fetch_swipterm_stage
 sideloader_stage
+llama_stage
 
 # The dylib step of .github/workflows/build-ipa.yml cannot be edited by this repository's token (`workflows`
 # permission), and it calls `xcodebuild -target … -derivedDataPath …`, which xcodebuild rejects with exit 64 while

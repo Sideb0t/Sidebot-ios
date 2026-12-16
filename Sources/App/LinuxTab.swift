@@ -720,6 +720,10 @@ struct AndariumScreen: View {
                         de: "Ohne JIT bekommt der Kernel keinen ausführbaren Speicher. Der Zustand wird aus den Prozess-Flags gelesen, nicht aus einem Schalter."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            Text(L10n.t("APK без JIT: у модулі APK виберіть «Запуск без JIT (інтерпретатор DEX)» — класи виконуються вбудованим інтерпретатором Dalvik, виконувана пам'ять не потрібна.",
+                        "APK without JIT: in the APK module choose “Run without JIT (DEX interpreter)” — the classes run in the built-in Dalvik interpreter and need no executable memory."))
+                .font(.caption2)
+                .foregroundStyle(Theme.accent)
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))

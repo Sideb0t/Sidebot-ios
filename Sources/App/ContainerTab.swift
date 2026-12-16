@@ -406,9 +406,10 @@ struct ContainerTab: View {
     private func apkBanner(_ entry: AndroidStore.Entry) -> some View {
         AndroidAppBanner(entry: entry,
                          romName: activeROM.name,
-                         onRun: { android.attempt = entry })
+                         onRun: { android.attemptInterp = false; android.attempt = entry })
         .contextMenu {
             Button {
+                android.attemptInterp = false
                 android.attempt = entry
             } label: {
                 Label(L10n.t("Запустити", "Launch"), systemImage: "play.fill")
@@ -451,6 +452,7 @@ struct ContainerTab: View {
 
     private func apkGridCell(_ entry: AndroidStore.Entry) -> some View {
         Button {
+            android.attemptInterp = false
             android.attempt = entry
         } label: {
             VStack(spacing: 6) {
@@ -521,6 +523,30 @@ struct ContainerTab: View {
             Label(runtime.isRunning(app.bundleID) ? L10n.t("Відкрити вікно", "Open the window")
                                                   : L10n.t("Запустити", "Launch"),
                   systemImage: "play.fill")
+        }
+        Button {
+            working.insert(app.bundleID)
+            message = L10n.t("Підписую ZSign і встановлюю на iPhone…", "Signing with ZSign and installing on the iPhone…")
+            Task { @MainActor in
+                let result = await PhoneInstaller.installToPhone(app) { line in
+                    Task { @MainActor in message = line }
+                }
+                working.remove(app.bundleID)
+                switch result {
+                case .success(let text):
+                    message = L10n.t("Встановлено на iPhone: \(app.displayName)", "Installed on the iPhone: \(app.displayName)")
+                    model.statusLine = text
+                case .failure(let failure):
+                    message = nil
+                    model.errorMessage = failure.message
+                }
+            }
+        } label: {
+            Label(L10n.t("Встановити на iPhone", "Install on the iPhone"), systemImage: "iphone.and.arrow.forward")
+        }
+        if !SideloaderClient.isReal {
+            Text(L10n.t("Встановлення на iPhone потребує вбудованого sideloader-а.", "Installing on the iPhone needs the built-in sideloader."))
+                .font(.caption2)
         }
         Button {
             MultitaskStore.shared.open(app, jit: isJIT(app))

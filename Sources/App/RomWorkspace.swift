@@ -285,6 +285,7 @@ struct RomSettingsView: View {
                 wallpaperSection
                 securitySection
                 clipboardSection
+                snapshotsSection
             }
             .listStyle(.insetGrouped)
             .navigationTitle(L10n.t("Налаштування ROM", "ROM Settings", ru: "Настройки ROM", de: "ROM-Einstellungen"))
@@ -310,14 +311,21 @@ struct RomSettingsView: View {
                 Spacer()
                 Text(profile.name).foregroundStyle(.secondary)
             }
+            HStack {
+                Text(L10n.t("Keychain namespace", "Keychain namespace"))
+                Spacer()
+                Text(profile.keychainNamespace)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(Theme.accent)
+            }
             TextField("Device Name", text: optionalBinding(\.deviceName))
             TextField(L10n.t("Модель", "Model", ru: "Модель", de: "Modell"), text: stringBinding(\.deviceModel))
             TextField(L10n.t("Версія iOS", "iOS version", ru: "Версия iOS", de: "iOS-Version"), text: stringBinding(\.iosVersion))
             TextField(L10n.t("Мова", "Language", ru: "Язык", de: "Sprache"), text: optionalBinding(\.language))
             TextField(L10n.t("Регіон", "Region", ru: "Регион", de: "Region"), text: optionalBinding(\.region))
             Picker(selection: optionalBinding(\.appearance)) {
-                Text(L10n.t("Темне", "Dark", ru: "Тёмное", de: "Dunkel")).tag("dark")
-                Text(L10n.t("Світле", "Light", ru: "Светлое", de: "Hell")).tag("light")
+                Text(L10n.t("Темне", "Dark", ru: "Тёмное", de: "Dunkel")).tag("dark" as String?)
+                Text(L10n.t("Світле", "Light", ru: "Светлое", de: "Hell")).tag("light" as String?)
             } label: {
                 Text(L10n.t("Оформлення", "Appearance", ru: "Оформление", de: "Erscheinungsbild"))
             }
@@ -408,6 +416,13 @@ struct RomSettingsView: View {
         }
     }
 
+    private var snapshotsSection: some View {
+        Section {
+            sectionTitle(L10n.t("Знімки даних", "Data snapshots", ru: "Снимки данных", de: "Daten-Schnappschüsse"))
+            RomSnapshotsView(profileID: profileID)
+        }
+    }
+
     private var latitudeBinding: Binding<String> {
         Binding<String>(get: { String(profile.location?.latitude ?? 0) },
                 set: { updateLocation($0, profile.location?.longitude, profile.location?.label) })
@@ -451,6 +466,77 @@ struct RomSettingsView: View {
     private func save(_ next: RomProfile) {
         draft = next
         roms.update(next)
+    }
+}
+
+/// Per-app data snapshots of one ROM: make a zip of the app's data folder in this ROM and restore it later.
+/// The same `RomStore.snapshot` / `restore` the container settings use, so both screens share the archive format.
+struct RomSnapshotsView: View {
+    let profileID: String
+    @ObservedObject private var roms = RomStore.shared
+    @ObservedObject private var library = GuestLibraryPublisher.shared
+    @State private var reloadToken = UUID()
+
+    private var profile: RomProfile {
+        roms.profiles.first { $0.id == profileID } ?? roms.current
+    }
+
+    var body: some View {
+        Group {
+            if library.apps.isEmpty {
+                Text(L10n.t("У контейнері немає .ipa для знімків.", "No .ipa apps in the container to snapshot."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(library.apps) { app in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 8) {
+                            Text(app.displayName).font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Button {
+                                let previous = roms.currentID
+                                if previous != profile.id { roms.activate(profile) }
+                                _ = roms.snapshot(app: app)
+                                reloadToken = UUID()
+                            } label: {
+                                Label(L10n.t("Знімок", "Snapshot", ru: "Снимок", de: "Schnappschuss"), systemImage: "camera")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Theme.accent)
+                        }
+                        let snapshots = roms.snapshots(for: app)
+                        if snapshots.isEmpty {
+                            Text(L10n.t("Знімків ще немає", "No snapshots yet"))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ForEach(Array(snapshots.enumerated()), id: \.offset) { pair in
+                                HStack(spacing: 6) {
+                                    Text(pair.element.lastPathComponent)
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .lineLimit(1)
+                                    Spacer()
+                                    Button(L10n.t("Відновити", "Restore", ru: "Восстановить", de: "Wiederherstellen")) {
+                                        let previous = roms.currentID
+                                        if previous != profile.id { roms.activate(profile) }
+                                        _ = roms.restore(app: app, from: pair.element)
+                                        reloadToken = UUID()
+                                    }
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.orange)
+                                }
+                            }
+                        }
+                    }
+                    .id("\(app.bundleID)-\(reloadToken.uuidString)")
+                }
+            }
+            if !roms.statusLine.isEmpty {
+                Text(roms.statusLine).font(.caption2).foregroundStyle(Theme.accent)
+            }
+        }
+        .onAppear { library.reload() }
     }
 }
 

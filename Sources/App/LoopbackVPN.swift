@@ -32,7 +32,7 @@ enum LoopbackVPN {
                storeHint: L10n.t("профіль з 10.7.0.1", "a profile with 10.7.0.1")),
     ]
 
-    /// TCP ports a running 10.7.0.1 tunnel answers on, in the order StikDebug-style tools try them:
+    /// TCP ports a running 10.7.0.1 tunnel answers on, in the order loopback tools try them:
     /// lockdownd, SSH, a SOCKS proxy, then plain HTTP.
     static let probePorts: [UInt16] = [62078, 22, 1080, 8080]
 
@@ -43,8 +43,7 @@ enum LoopbackVPN {
         case down(String?)
     }
 
-    /// Whether `10.7.0.1` accepts a connection right now — the same question StikDebug's TunnelManager asks
-    /// before it starts talking to the device. Runs off the main thread; `completion` comes back on it.
+    /// Whether `10.7.0.1` accepts a connection right now. Runs off the main thread; `completion` comes back on it.
     static func probe(completion: @escaping (ProbeResult) -> Void) {
         DispatchQueue.global(qos: .utility).async {
             for port in probePorts {

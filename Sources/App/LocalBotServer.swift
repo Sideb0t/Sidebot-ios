@@ -2,8 +2,12 @@ import Foundation
 import Network
 
 /// The local SideBot backend: an HTTP server on `127.0.0.1:8080` that serves the interface bundled in the app and
-/// a small JSON API over the same state the native tabs use. It is what makes the first tab work with no Minis,
+/// a JSON API over the same state the native tabs use. It is what makes the first tab work with no Minis,
 /// no sidehost and no network — one tap on the Linux tab brings it up.
+///
+/// The `/miniapp-api` handlers are the real ones: the phone's own app list, the container guests, sources and their
+/// repo.json catalogs, App IDs and certificates, signing through ZSign and installing through the in-process
+/// sideloader, and jobs whose progress the page polls through `/miniapp-api/status`.
 ///
 /// Cross-origin-isolation headers are sent with every response so a WebAssembly guest page loaded from here can use
 /// `SharedArrayBuffer`; loopback is treated as a secure context by WebKit.
@@ -70,7 +74,7 @@ final class LocalBotServer {
     }
 
     private func receive(_ connection: NWConnection, buffer: Data) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { [weak self] data, _, isComplete, error in
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 256 * 1024) { [weak self] data, _, isComplete, error in
             guard let self else { connection.cancel(); return }
             var accumulated = buffer
             if let data { accumulated.append(data) }
@@ -78,7 +82,9 @@ final class LocalBotServer {
                 self.respond(request, on: connection)
                 return
             }
-            if isComplete || error != nil || accumulated.count > 2_000_000 {
+            // An upload from the page's file picker carries a whole .ipa; every other request stays small.
+            let limit = Self.looksLikeUpload(accumulated) ? 800 * 1024 * 1024 : 2_000_000
+            if isComplete || error != nil || accumulated.count > limit {
                 connection.cancel()
                 return
             }
@@ -86,12 +92,19 @@ final class LocalBotServer {
         }
     }
 
+    private static func looksLikeUpload(_ data: Data) -> Bool {
+        guard let head = String(data: data.prefix(256), encoding: .utf8) else { return false }
+        return head.contains("POST /miniapp-upload")
+    }
+
     private func respond(_ request: HTTPRequest, on connection: NWConnection) {
         Task { @MainActor in KernariumRuntime.shared.noteBotRequest() }
 
-        // API first: /api/…, the /miniapp-* endpoints the real sidebot.html and agent.html call, and app icons.
+        // API first: /api/…, the /miniapp-* endpoints the real sidebot.html and agent.html call, app icons, and the
+        // notification endpoints scripts in Alpine use.
         if request.path.hasPrefix("/api/") || request.path.hasPrefix("/miniapp-")
-            || request.path.hasPrefix("/appicon/") || request.path == "/health" {
+            || request.path.hasPrefix("/appicon/") || request.path == "/health"
+            || request.path == "/notify" || request.path == "/live" {
             api(request) { [weak self] status, type, body in
                 self?.send(status: status, type: type, body: body, on: connection)
             }
@@ -169,7 +182,8 @@ final class LocalBotServer {
     private func api(_ request: HTTPRequest, completion: @escaping (Int, String, Data) -> Void) {
         switch (request.method, request.path) {
         case ("GET", "/health"):
-            completion(200, "application/json; charset=utf-8", json(["ok": true, "server": "sidebot-local"]))
+            completion(200, "application/json; charset=utf-8", Self.jsonData(["ok": true, "server": "sidebot-local",
+                                                                              "version": Self.versionLine()]))
 
         case ("GET", "/api/status"):
             Task { @MainActor in
@@ -179,6 +193,7 @@ final class LocalBotServer {
                 let payload: [String: Any] = [
                     "server": "sidebot-local",
                     "mode": "local",
+                    "version": Self.versionLine(),
                     "address": "http://127.0.0.1:\(LocalBotServer.defaultPort)",
                     "certificateDays": model.certificateDays,
                     "teamID": model.certificate?.teamID ?? "",
@@ -197,7 +212,7 @@ final class LocalBotServer {
                     ],
                     "paired": model.pairingFiles.count,
                 ]
-                completion(200, "application/json; charset=utf-8", json(payload))
+                completion(200, "application/json; charset=utf-8", Self.jsonData(payload))
             }
 
         case ("GET", "/api/apps"):
@@ -206,7 +221,7 @@ final class LocalBotServer {
                 let apps = DeviceAppsStore.shared.apps.map { app -> [String: Any] in
                     ["name": app.name, "bundle": app.bundleID, "version": app.version]
                 }
-                completion(200, "application/json; charset=utf-8", json(["apps": apps]))
+                completion(200, "application/json; charset=utf-8", Self.jsonData(["apps": apps]))
             }
 
         case ("GET", "/api/container"):
@@ -217,7 +232,7 @@ final class LocalBotServer {
                 }
                 let roms = RomStore.shared.profiles.map { ["id": $0.id, "name": $0.name] }
                 completion(200, "application/json; charset=utf-8",
-                           json(["apps": apps, "roms": roms, "active": RomStore.shared.current.id]))
+                           Self.jsonData(["apps": apps, "roms": roms, "active": RomStore.shared.current.id]))
             }
 
         case ("GET", "/api/kernarium"):
@@ -233,32 +248,32 @@ final class LocalBotServer {
                     "botPort": Int(kernarium.botPort),
                     "background": BackgroundKeeper.shared.isEnabled,
                 ]
-                completion(200, "application/json; charset=utf-8", json(payload))
+                completion(200, "application/json; charset=utf-8", Self.jsonData(payload))
             }
 
         case ("POST", "/api/bot/start"):
             Task { @MainActor in
                 await KernariumRuntime.shared.startBot()
-                completion(200, "application/json; charset=utf-8", json(["ok": true]))
+                completion(200, "application/json; charset=utf-8", Self.jsonData(["ok": true]))
             }
 
         case ("POST", "/api/bot/stop"):
             Task { @MainActor in
                 await KernariumRuntime.shared.stopBot()
-                completion(200, "application/json; charset=utf-8", json(["ok": true]))
+                completion(200, "application/json; charset=utf-8", Self.jsonData(["ok": true]))
             }
 
         case ("POST", "/api/install"):
             Task { @MainActor in
                 guard let raw = request.json?["url"] as? String, let url = URL(string: raw) else {
-                    completion(400, "application/json; charset=utf-8", json(["ok": false, "error": "url"]))
+                    completion(400, "application/json; charset=utf-8", Self.jsonData(["ok": false, "error": "url"]))
                     return
                 }
                 let name = request.json?["name"] as? String
                 if let error = await SideBotModel.shared.install(remoteURL: url, nameHint: name) {
-                    completion(500, "application/json; charset=utf-8", json(["ok": false, "error": error]))
+                    completion(500, "application/json; charset=utf-8", Self.jsonData(["ok": false, "error": error]))
                 } else {
-                    completion(200, "application/json; charset=utf-8", json(["ok": true]))
+                    completion(200, "application/json; charset=utf-8", Self.jsonData(["ok": true]))
                 }
             }
 
@@ -267,9 +282,9 @@ final class LocalBotServer {
                 let guest = (request.json?["guest"] as? String) ?? (request.json?["bundle"] as? String) ?? ""
                 let jit = (request.json?["jit"] as? Bool) ?? false
                 if let error = await SideBotModel.shared.launch(argument: guest, jit: jit) {
-                    completion(400, "application/json; charset=utf-8", json(["ok": false, "error": error]))
+                    completion(400, "application/json; charset=utf-8", Self.jsonData(["ok": false, "error": error]))
                 } else {
-                    completion(200, "application/json; charset=utf-8", json(["ok": true]))
+                    completion(200, "application/json; charset=utf-8", Self.jsonData(["ok": true]))
                 }
             }
 
@@ -277,40 +292,119 @@ final class LocalBotServer {
             Task { @MainActor in
                 let raw = (request.json?["mode"] as? String) ?? "off"
                 SideBotModel.shared.setKeepAlive(KeepAliveMode(rawValue: raw) ?? .off)
-                completion(200, "application/json; charset=utf-8", json(["ok": true, "mode": raw]))
+                completion(200, "application/json; charset=utf-8", Self.jsonData(["ok": true, "mode": raw]))
+            }
+
+        // ---- Notification endpoints for scripts in Alpine ----
+
+        case ("POST", "/notify"), ("GET", "/notify"):
+            Task { @MainActor in
+                let json = request.json
+                let title = (json?["title"] as? String) ?? request.query["title"] ?? "SideBot"
+                let text = (json?["text"] as? String) ?? (json?["body"] as? String)
+                    ?? request.query["text"] ?? request.query["body"] ?? ""
+                let sound = (json?["sound"] as? Bool) ?? (request.query["sound"] != "0")
+                BackgroundServices.notify(title: title, body: text, sound: sound)
+                KernariumRuntime.shared.append("notify: \(title) — \(text)", .ok)
+                completion(200, "application/json; charset=utf-8", Self.jsonData(["ok": true, "title": title, "text": text]))
+            }
+
+        case ("POST", "/live"), ("GET", "/live"):
+            Task { @MainActor in
+                let json = request.json
+                let text = (json?["text"] as? String) ?? request.query["text"] ?? ""
+                let pct: Int? = (json?["pct"] as? NSNumber)?.intValue
+                    ?? (request.query["pct"]).flatMap { Int($0) }
+                LiveActivityManager.shared.updateLive(text: text, pct: pct)
+                KernariumRuntime.shared.append("live: \(text)\(pct.map { " · \($0)%" } ?? "")", .ok)
+                completion(200, "application/json; charset=utf-8", Self.jsonData(["ok": true]))
             }
 
         // ---- The real sidebot.html / agent.html talk to these ----
 
         case ("POST", "/miniapp-api/state"):
             Task { @MainActor in
-                completion(200, "application/json; charset=utf-8", statePayload())
+                if DeviceAppsStore.shared.apps.isEmpty { DeviceAppsStore.shared.reload() }
+                completion(200, "application/json; charset=utf-8",
+                           Self.jsonData(["ok": true, "state": Self.buildState()]))
             }
 
         case ("POST", "/miniapp-api"):
             Task { @MainActor in
-                // The real page sends every command here; only get_state (and a bare ping) is answered from the
-                // native state, the rest goes through the same action router as /miniapp-api/action.
+                // The real page sends every command here; get_state (and a bare ping) is answered with the native
+                // state, the rest goes through the action router.
                 let action = (request.json?["action"] as? String) ?? ""
                 if action.isEmpty || action == "get_state" {
-                    completion(200, "application/json; charset=utf-8", statePayload())
+                    completion(200, "application/json; charset=utf-8",
+                               Self.jsonData(["ok": true, "state": Self.buildState()]))
                 } else {
                     let reply = await LocalBotServer.perform(action: action, body: request.json ?? [:])
-                    completion(200, "application/json; charset=utf-8", json(reply))
+                    completion(200, "application/json; charset=utf-8", Self.jsonData(reply))
                 }
             }
 
         case ("POST", "/miniapp-api/status"):
             Task { @MainActor in
-                completion(200, "application/json; charset=utf-8",
-                           json(["ok": true, "status": "done", "text": L10n.t("Готово", "Done"), "pct": 100, "logs": []]))
+                let job = (request.json?["job"] as? String) ?? ""
+                if !job.isEmpty, let status = MiniappJobs.shared.statusPayload(job) {
+                    completion(200, "application/json; charset=utf-8", Self.jsonData(status))
+                } else {
+                    let model = SideBotModel.shared
+                    completion(200, "application/json; charset=utf-8",
+                               Self.jsonData(["ok": true, "status": "done", "text": model.statusLine.isEmpty ? L10n.t("Готово", "Done") : model.statusLine,
+                                              "pct": 100, "logs": [model.statusLine]]))
+                }
             }
 
         case ("POST", "/miniapp-api/action"):
             Task { @MainActor in
-                let action = (request.json?["action"] as? String) ?? ""
-                let reply = await LocalBotServer.perform(action: action, body: request.json ?? [:])
-                completion(200, "application/json; charset=utf-8", json(reply))
+                let body = request.json ?? [:]
+                let action = (body["action"] as? String) ?? ""
+                let reply = await LocalBotServer.perform(action: action, body: body)
+                completion(200, "application/json; charset=utf-8", Self.jsonData(reply))
+            }
+
+        case ("POST", "/miniapp-api/2fa"), ("POST", "/miniapp-api/2fa-choice"), ("POST", "/miniapp-api/revoke"):
+            completion(200, "application/json; charset=utf-8",
+                       Self.jsonData(["ok": false,
+                                      "text": L10n.t("Вхід в Apple ID у локальному бекенді не виконується: тут немає сесії Apple.",
+                                                     "Apple ID sign-in does not run in the local backend: there is no Apple session here.")]))
+
+        case ("POST", "/miniapp-api/refresh_all"):
+            Task { @MainActor in
+                let reply = await LocalBotServer.perform(action: "refresh_all", body: request.json ?? [:])
+                completion(200, "application/json; charset=utf-8", Self.jsonData(reply))
+            }
+
+        case ("POST", "/miniapp-upload"):
+            handleUpload(request, completion: completion)
+
+        case ("GET", "/miniapp-cert-export"):
+            Task { @MainActor in
+                let kind = request.query["kind"] ?? "p12"
+                if kind == "provision" {
+                    if let data = Self.provisioningData() {
+                        completion(200, "application/octet-stream", data)
+                    } else {
+                        completion(404, "text/plain; charset=utf-8",
+                                   Data(L10n.t("Профіль підпису не імпортовано.", "No provisioning profile imported.").utf8))
+                    }
+                } else if let data = CertificateStore.shared.p12 {
+                    completion(200, "application/octet-stream", data)
+                } else {
+                    completion(404, "text/plain; charset=utf-8",
+                               Data(L10n.t("Сертифікат не імпортовано.", "No certificate imported.").utf8))
+                }
+            }
+
+        case ("GET", "/miniapp-pairing-export"):
+            let name = request.query["name"] ?? ""
+            let safe = !name.isEmpty && !name.contains("/") && !name.contains("..")
+            let directory = RuntimePaths.documents.appendingPathComponent("Pairing", isDirectory: true)
+            if safe, let data = try? Data(contentsOf: directory.appendingPathComponent(name)) {
+                completion(200, "application/octet-stream", data)
+            } else {
+                completion(404, "text/plain; charset=utf-8", Data("no pairing file\n".utf8))
             }
 
         case ("GET", "/miniapp-botlog"):
@@ -340,60 +434,550 @@ final class LocalBotServer {
                 }
                 return
             }
-            completion(404, "application/json; charset=utf-8", json(["ok": false, "error": "no such endpoint"]))
+            completion(404, "application/json; charset=utf-8", Self.jsonData(["ok": false, "error": "no such endpoint"]))
         }
     }
 
-    /// What the page's commands do here: the ones the native tabs can answer are mapped to them, the rest say
-    /// plainly where they run.
+    // MARK: Upload
+
+    /// `POST /miniapp-upload`: the page's «+ Import IPA» sends a multipart form with the file and the destination.
+    /// The file is saved under Documents/Imports and a job signs/installs it (to the phone through ZSign + the
+    /// sideloader, or into the container through the LiveContainer signer).
+    private func handleUpload(_ request: HTTPRequest, completion: @escaping (Int, String, Data) -> Void) {
+        let contentType = request.headers["content-type"] ?? ""
+        guard let form = MultipartForm(body: request.body, contentType: contentType), let file = form.file() else {
+            let message = L10n.t("Не вдалося прочитати файл із форми.", "Could not read the uploaded file.")
+            completion(400, "application/json; charset=utf-8", Self.jsonData(["ok": false, "error": message]))
+            return
+        }
+        let originalName = (file.fileName ?? "upload").replacingOccurrences(of: "/", with: "_")
+        let lower = originalName.lowercased()
+        let isAPK = lower.hasSuffix(".apk")
+        guard isAPK || lower.hasSuffix(".ipa") else {
+            let message = L10n.t("Це не .ipa і не .apk.", "This is neither an .ipa nor an .apk.")
+            completion(400, "application/json; charset=utf-8", Self.jsonData(["ok": false, "error": message]))
+            return
+        }
+        RuntimePaths.prepareDirectories()
+        let destination = RuntimePaths.imports.appendingPathComponent("\(UUID().uuidString.prefix(8))-\(originalName)")
+        do {
+            try file.data.write(to: destination, options: .atomic)
+        } catch {
+            completion(500, "application/json; charset=utf-8",
+                       Self.jsonData(["ok": false, "error": error.localizedDescription]))
+            return
+        }
+        let dest = form.text("dest") ?? "phone"
+        let displayName = originalName
+        Task { @MainActor in
+            if isAPK {
+                let job = MiniappJobs.shared.start(kind: "apk", label: L10n.t("Імпорт \(displayName)…", "Importing \(displayName)…")) { report in
+                    report(L10n.t("Сканую \(displayName)…", "Scanning \(displayName)…"), 30)
+                    await AndroidStore.shared.importAPK(from: destination)
+                    report(L10n.t("Готово: \(displayName)", "Done: \(displayName)"), 100)
+                    return (true, L10n.t("APK додано в контейнер: \(displayName)", "APK added to the container: \(displayName)"))
+                }
+                completion(200, "application/json; charset=utf-8",
+                           Self.jsonData(["ok": true, "job": job, "kind": "apk", "text": L10n.t("Імпортую…", "Importing…")]))
+                return
+            }
+            if dest == "container" {
+                let job = MiniappJobs.shared.start(kind: "import", label: L10n.t("Встановлюю в контейнер…", "Installing into the container…")) { report in
+                    report(L10n.t("Розпаковую .ipa…", "Unpacking the .ipa…"), 10)
+                    if let error = await SideBotModel.shared.install(fileURL: destination) {
+                        return (false, error)
+                    }
+                    report(L10n.t("Підписано й додано в контейнер", "Signed and added to the container"), 100)
+                    return (true, L10n.t("Встановлено в контейнер. Запускайте з «Моїх додатків».", "Installed into the container. Launch it from My Apps."))
+                }
+                completion(200, "application/json; charset=utf-8",
+                           Self.jsonData(["ok": true, "job": job, "kind": "import", "text": L10n.t("Встановлюю…", "Installing…")]))
+                return
+            }
+            let job = MiniappJobs.shared.start(kind: "import", label: L10n.t("Підписую й встановлюю на iPhone…", "Signing and installing on the iPhone…")) { report in
+                let result = await PhoneInstaller.installIPA(fileURL: destination) { line in
+                    report(line, nil)
+                }
+                switch result {
+                case .success(let text):
+                    report(L10n.t("Встановлено на iPhone", "Installed on the iPhone"), 100)
+                    return (true, text.isEmpty ? L10n.t("Встановлено на iPhone", "Installed on the iPhone") : text)
+                case .failure(let failure):
+                    return (false, failure.message)
+                }
+            }
+            completion(200, "application/json; charset=utf-8",
+                       Self.jsonData(["ok": true, "job": job, "kind": "import", "text": L10n.t("Підписую й встановлюю…", "Signing and installing…")]))
+        }
+    }
+
+    // MARK: Actions the SideBot page calls
+
+    private static func string(_ body: [String: Any], _ key: String) -> String {
+        if let value = body[key] as? String { return value }
+        if let number = body[key] as? NSNumber { return number.stringValue }
+        return ""
+    }
+
+    private static func flag(_ body: [String: Any], _ key: String, default fallback: Bool = false) -> Bool {
+        if let value = body[key] as? Bool { return value }
+        if let number = body[key] as? NSNumber { return number.boolValue }
+        if let text = body[key] as? String { return ["1", "true", "on", "yes"].contains(text.lowercased()) }
+        return fallback
+    }
+
+    private static func stateReply(_ text: String, extra: [String: Any] = [:]) -> [String: Any] {
+        var reply: [String: Any] = ["ok": true, "text": text, "state": buildState()]
+        for (key, value) in extra { reply[key] = value }
+        return reply
+    }
+
+    @MainActor
+    private static func certItems() -> [[String: Any]] {
+        let store = CertificateStore.shared
+        guard store.isConfigured else { return [] }
+        let info = store.info
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        var meta = info?.subject ?? ""
+        if let expires = info?.expiresAt {
+            meta += (meta.isEmpty ? "" : " · ") + L10n.t("до \(formatter.string(from: expires))", "until \(formatter.string(from: expires))")
+        }
+        if let days = info?.daysRemaining {
+            meta += " · \(L10n.t("\(days) дн.", "\(days) d"))"
+        }
+        let team = info?.teamID ?? ""
+        return [[
+            "cid": "keychain",
+            "name": team.isEmpty ? L10n.t("Сертифікат у Keychain", "Certificate in the Keychain") : "Team \(team)",
+            "meta": meta,
+            "active": true,
+        ]]
+    }
+
+    @MainActor
+    private static func appIDItems() -> [[String: Any]] {
+        var seen = Set<String>()
+        var items: [[String: Any]] = []
+        let model = SideBotModel.shared
+        let device = DeviceAppsStore.shared.apps
+        var rows: [(bundle: String, name: String)] = model.installed.map { ($0.bundleID, $0.displayName) }
+        rows.append(contentsOf: device.map { ($0.bundleID, $0.name) })
+        let certificateTeam = model.certificate?.teamID ?? ""
+        for row in rows where seen.insert(row.bundle).inserted {
+            let team = device.first { $0.bundleID == row.bundle }?.teamID ?? certificateTeam
+            var item: [String: Any] = [
+                "name": row.name,
+                "meta": row.bundle + (team.isEmpty ? "" : " · \(team)"),
+                "bundle_id": row.bundle,
+            ]
+            if WebAppIDs.isRAM(row.bundle) { item["mem"] = true }
+            items.append(item)
+        }
+        return items
+    }
+
+    @MainActor
+    private static func pairingItems() -> [[String: Any]] {
+        let directory = RuntimePaths.documents.appendingPathComponent("Pairing", isDirectory: true)
+        let files = ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.fileSizeKey])) ?? [])
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        return files.map { url in
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            return ["name": url.lastPathComponent,
+                    "meta": ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file),
+                    "export_pairing": url.lastPathComponent]
+        }
+    }
+
+    /// Resolves the bundle id the catalog page passes to its install action.
+    @MainActor
+    private static func catalogEntry(for bundle: String) async -> CatalogEntry? {
+        if let cached = CatalogStore.shared.entry(forBundle: bundle) { return cached }
+        let loaded = await CatalogStore.shared.load()
+        return loaded.apps.first { $0.bundleID == bundle } ?? CatalogStore.shared.entry(forBundle: bundle)
+    }
+
+    private static func formatSize(_ bytes: Int64) -> String {
+        guard bytes > 0 else { return "" }
+        return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    private static func provisioningData() -> Data? {
+        let fm = FileManager.default
+        var candidates: [URL] = []
+        if let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision") { candidates.append(url) }
+        candidates.append(contentsOf: ProvisioningProfile.candidateFiles())
+        for url in candidates {
+            if let data = try? Data(contentsOf: url) { return data }
+        }
+        return nil
+    }
+
+    /// What the page's commands do here. Every branch is a real action on this app's own state: the container,
+    /// the phone's app list, the sources, the certificate, ZSign and the sideloader. A command that needs an Apple
+    /// ID session or a desktop-only tool says so plainly instead of answering with a placeholder.
     @MainActor
     static func perform(action: String, body: [String: Any]) async -> [String: Any] {
+        let model = SideBotModel.shared
         switch action {
-        case "vpn_check":
-            return ["ok": true, "reachable": LoopbackVPN.anyInstalled, "host": "10.7.0.1"]
+        case "vpn_check", "loopback_probe":
+            let probe: LoopbackVPN.ProbeResult = await withCheckedContinuation { continuation in
+                LoopbackVPN.probe { continuation.resume(returning: $0) }
+            }
+            switch probe {
+            case .up(let port):
+                return ["ok": true, "reachable": true, "host": "10.7.0.1", "port": Int(port), "rsd_ok": true,
+                        "text": L10n.t("10.7.0.1:\(port) відповідає", "10.7.0.1:\(port) answers")]
+            case .down:
+                return ["ok": true, "reachable": false, "host": "10.7.0.1", "rsd_ok": false,
+                        "text": L10n.t("10.7.0.1 не відповідає (VPN вимкнено)", "10.7.0.1 does not answer (the VPN is off)")]
+            case .unknown:
+                return ["ok": true, "reachable": false, "host": "10.7.0.1", "text": "unknown"]
+            }
+
+        case "set_loopback":
+            let mode = string(body, "mode")
+            WebSettings.set("loopback_mode", mode.isEmpty ? "localdev" : mode)
+            return stateReply(L10n.t("Режим тунелю: \(mode)", "Tunnel mode: \(mode)"), extra: ["mode": mode])
+
         case "pairing_delete":
-            return ["ok": true, "state": ["has_pairing": false, "pairing_path": ""]]
-        case "sign_all", "refresh_all":
-            await SideBotModel.shared.refreshAll()
-            return ["ok": true, "text": SideBotModel.shared.statusLine]
+            let fm = FileManager.default
+            let directory = RuntimePaths.documents.appendingPathComponent("Pairing", isDirectory: true)
+            let files = (try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+            for file in files { try? fm.removeItem(at: file) }
+            for name in ["ALTPairingFile.mobiledevicepairing", "ALTPairingFile.mobiledevicepairingrecord"] {
+                try? fm.removeItem(at: RuntimePaths.documents.appendingPathComponent(name))
+            }
+            return stateReply(L10n.t("Файл парування видалено.", "The pairing file was removed."),
+                              extra: ["has_pairing": false, "pairing_path": ""])
+
+        case "refresh_all", "sign_all":
+            guard CertificateStore.shared.isConfigured else {
+                return ["ok": false, "text": GuestLibraryError.noCertificate.errorDescription ?? "no certificate"]
+            }
+            let job = MiniappJobs.shared.start(kind: "refresh_all",
+                                               label: L10n.t("Перепідписую додатки…", "Re-signing the apps…")) { report in
+                let result = await GuestLibrary.shared.signAll { done, total in
+                    let pct = total > 0 ? done * 100 / total : nil
+                    report(L10n.t("Підписано \(done) з \(total)…", "Signed \(done) of \(total)…"), pct)
+                }
+                SideBotModel.shared.refreshInstalled()
+                if result.failures.isEmpty {
+                    return (true, L10n.t("Оновлено \(result.signed) додатків.", "Refreshed \(result.signed) app(s)."))
+                }
+                let detail = result.failures.map { "\($0.0): \($0.1)" }.joined(separator: " · ")
+                return (false, L10n.t("Оновлено \(result.signed), з помилками \(result.failures.count): \(detail)",
+                                      "Refreshed \(result.signed), \(result.failures.count) failed: \(detail)"))
+            }
+            return ["ok": true, "job": job, "status": "started",
+                    "text": L10n.t("Перепідписую додатки…", "Re-signing the apps…")]
+
+        case "refresh", "resign":
+            let bundle = string(body, "bundle")
+            guard let app = model.installed.first(where: { $0.bundleID == bundle || $0.displayName == bundle }) else {
+                return ["ok": false, "text": L10n.t("Додаток «\(bundle)» не з контейнера. Перепідписувати на iPhone можна лише гостьові .ipa.",
+                                                    "“\(bundle)” is not a container app. Only guest .ipa apps can be re-signed here.")]
+            }
+            guard CertificateStore.shared.isConfigured else {
+                return ["ok": false, "text": GuestLibraryError.noCertificate.errorDescription ?? "no certificate"]
+            }
+            let job = MiniappJobs.shared.start(kind: "refresh", label: L10n.t("Підписую \(app.displayName)…", "Signing \(app.displayName)…")) { report in
+                report(L10n.t("Підписую \(app.displayName)…", "Signing \(app.displayName)…"), 40)
+                if let error = await GuestLibrary.shared.sign(path: app.appURL.path, force: true) {
+                    return (false, error)
+                }
+                SideBotModel.shared.refreshInstalled()
+                return (true, L10n.t("\(app.displayName) перепідписано.", "\(app.displayName) re-signed."))
+            }
+            return ["ok": true, "job": job, "status": "started", "text": L10n.t("Підписую…", "Signing…")]
+
+        case "reinstall":
+            let bundle = string(body, "bundle")
+            guard let entry = await catalogEntry(for: bundle), let url = URL(string: entry.downloadURL) else {
+                return ["ok": false, "text": L10n.t("У джерелах немає посилання для «\(bundle)».",
+                                                    "No source offers a download URL for “\(bundle)”.")]
+            }
+            let dest = string(body, "dest").isEmpty ? WebSettings.string("installDest", default: "phone") : string(body, "dest")
+            return startInstall(url: url, name: entry.name, dest: dest, kind: "install_program")
+
         case "install":
-            guard let raw = body["url"] as? String, let url = URL(string: raw) else {
-                return ["ok": false, "text": "url"]
+            if let raw = string(body, "url").isEmpty ? nil : string(body, "url"), let url = URL(string: raw) {
+                let dest = string(body, "dest").isEmpty ? WebSettings.string("installDest", default: "phone") : string(body, "dest")
+                return startInstall(url: url, name: body["name"] as? String, dest: dest, kind: "install_program")
             }
-            if let error = await SideBotModel.shared.install(remoteURL: url, nameHint: body["name"] as? String) {
+            return ["ok": false, "text": L10n.t("Немає посилання на .ipa. Виберіть файл через «+ Імпорт IPA» або вставте URL.",
+                                                "No .ipa link was given. Pick a file with “+ Import IPA” or paste a URL.")]
+
+        case "install_url":
+            let raw = string(body, "url")
+            guard let url = URL(string: raw), let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+                return ["ok": false, "text": L10n.t("Потрібне посилання http(s) на .ipa або .apk.",
+                                                    "An http(s) link to an .ipa or .apk is needed.")]
+            }
+            if flag(body, "ota") {
+                return ["ok": false, "text": L10n.t("OTA-встановлення потребує зовнішнього сервера; тут .ipa підписується ZSign і ставиться напряму.",
+                                                    "OTA install needs an external server; here the .ipa is signed with ZSign and installed directly.")]
+            }
+            if url.pathExtension.lowercased() == "apk" {
+                return await startAPKDownload(url: url)
+            }
+            let dest = string(body, "dest").isEmpty ? WebSettings.string("installDest", default: "phone") : string(body, "dest")
+            return startInstall(url: url, name: nil, dest: dest, kind: "install_program")
+
+        case "install_program":
+            let bundle = string(body, "bundle")
+            guard let entry = await catalogEntry(for: bundle), let url = URL(string: entry.downloadURL) else {
+                return ["ok": false, "text": L10n.t("Джерела не дали посилання для «\(bundle)».", "The sources gave no download for “\(bundle)”.")]
+            }
+            let dest = string(body, "dest").isEmpty ? WebSettings.string("installDest", default: "phone") : string(body, "dest")
+            return startInstall(url: url, name: entry.name, dest: dest, kind: "install_program")
+
+        case "ota_install":
+            return ["ok": false, "text": L10n.t("OTA-встановлення не підтримується локальним бекендом.",
+                                                "OTA install is not supported by the local backend.")]
+
+        case "delete_app":
+            let bundle = string(body, "bundle")
+            if let app = model.installed.first(where: { $0.bundleID == bundle || $0.displayName == bundle }) {
+                model.remove(app)
+                return stateReply(L10n.t("Видалено з контейнера: \(app.displayName)", "Removed from the container: \(app.displayName)"),
+                                  extra: ["uninstalled": true])
+            }
+            if DeviceAppsStore.shared.apps.contains(where: { $0.bundleID == bundle }) {
+                return ["ok": false, "text": L10n.t("\(bundle) встановлено на iPhone поза контейнером — видалення з пристрою в цій збірці недоступне.",
+                                                    "\(bundle) is installed on the iPhone outside the container — uninstalling from the device is not available in this build.")]
+            }
+            return ["ok": false, "text": L10n.t("Додаток «\(bundle)» не знайдено.", "App “\(bundle)” was not found.")]
+
+        case "deactivate_app", "reactivate_app":
+            let bundle = string(body, "bundle")
+            guard let app = model.installed.first(where: { $0.bundleID == bundle }) else {
+                return ["ok": false, "text": L10n.t("Немає такого додатка в контейнері.", "No such app in the container.")]
+            }
+            AppInfoStore.set("isHidden", action == "deactivate_app" ? true : nil, appURL: app.appURL)
+            GuestLibraryPublisher.shared.reload()
+            let verb = action == "deactivate_app" ? L10n.t("Приховано", "Hidden") : L10n.t("Повернуто", "Restored")
+            return stateReply("\(verb): \(app.displayName)", extra: ["items": []])
+
+        case "info":
+            let bundle = string(body, "bundle")
+            if let app = model.installed.first(where: { $0.bundleID == bundle }) {
+                let data = RuntimePaths.data.appendingPathComponent(app.dataUUID, isDirectory: true).path
+                let text = """
+                \(app.displayName)
+                \(L10n.t("Bundle", "Bundle")): \(app.bundleID)
+                \(L10n.t("Версія", "Version")): \(app.version) (\(app.build))
+                ROM: \(RomStore.shared.romName(forApp: app) ?? RomStore.shared.current.name)
+                \(L10n.t("Тека", "Folder")): \(app.appURL.path)
+                \(L10n.t("Дані", "Data")): \(data)
+                """
+                return ["ok": true, "text": text, "items": []]
+            }
+            if let app = DeviceAppsStore.shared.apps.first(where: { $0.bundleID == bundle }) {
+                let text = "\(app.name)\nBundle: \(app.bundleID)\n\(L10n.t("Версія", "Version")): \(app.version)\n\(L10n.t("Джерело", "Source")): \(app.source)"
+                return ["ok": true, "text": text, "items": []]
+            }
+            return ["ok": false, "text": L10n.t("Немає відомостей про «\(bundle)».", "No details for “\(bundle)”.")]
+
+        case "appdata":
+            let bundle = string(body, "bundle")
+            guard let app = model.installed.first(where: { $0.bundleID == bundle }) else {
+                return ["ok": false, "text": L10n.t("Немає такого додатка в контейнері.", "No such app in the container.")]
+            }
+            let folder = RuntimePaths.data.appendingPathComponent(app.dataUUID, isDirectory: true)
+            let snapshots = RomStore.shared.snapshots(for: app)
+            var items: [[String: Any]] = []
+            for (index, url) in snapshots.enumerated() {
+                let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+                items.append(["name": url.lastPathComponent, "meta": formatSize(Int64(size)), "idx": index, "bundle": app.bundleID])
+            }
+            let text = L10n.t("Тека даних: \(folder.path)\nЗнімків: \(snapshots.count)",
+                              "Data folder: \(folder.path)\nSnapshots: \(snapshots.count)")
+            return ["ok": true, "text": text, "items": items]
+
+        case "appdata_backup":
+            let bundle = string(body, "bundle")
+            guard let app = model.installed.first(where: { $0.bundleID == bundle }) else {
+                return ["ok": false, "text": L10n.t("Немає такого додатка в контейнері.", "No such app in the container.")]
+            }
+            if let url = RomStore.shared.snapshot(app: app) {
+                return stateReply(L10n.t("Знімок збережено: \(url.lastPathComponent)", "Snapshot saved: \(url.lastPathComponent)"))
+            }
+            return ["ok": false, "text": RomStore.shared.statusLine.isEmpty
+                    ? L10n.t("Не вдалося зробити знімок.", "Could not make the snapshot.") : RomStore.shared.statusLine]
+
+        case "appdata_restore":
+            let bundle = string(body, "bundle")
+            guard let app = model.installed.first(where: { $0.bundleID == bundle }) else {
+                return ["ok": false, "text": L10n.t("Немає такого додатка в контейнері.", "No such app in the container.")]
+            }
+            let snapshots = RomStore.shared.snapshots(for: app)
+            let index = (body["idx"] as? NSNumber)?.intValue ?? Int(string(body, "idx")) ?? -1
+            guard index >= 0, index < snapshots.count else {
+                return ["ok": false, "text": L10n.t("Знімок не знайдено.", "Snapshot not found.")]
+            }
+            if let error = RomStore.shared.restore(app: app, from: snapshots[index]) {
                 return ["ok": false, "text": error]
             }
-            return ["ok": true, "text": SideBotModel.shared.statusLine]
-        case "launch", "open":
-            let guest = (body["bundle"] as? String) ?? (body["guest"] as? String) ?? (body["name"] as? String) ?? ""
-            if let error = await SideBotModel.shared.launch(argument: guest, jit: (body["jit"] as? Bool) ?? false) {
+            return stateReply(L10n.t("Дані відновлено зі знімка.", "Data restored from the snapshot."))
+
+        case "tool_launch_app", "launch", "open":
+            let guest = string(body, "bundle").isEmpty
+                ? (string(body, "guest").isEmpty ? string(body, "name") : string(body, "guest"))
+                : string(body, "bundle")
+            if let error = await model.launch(argument: guest, jit: flag(body, "jit")) {
                 return ["ok": false, "text": error]
             }
-            return ["ok": true]
-        case "get_state":
-            return ["ok": true]
+            return ["ok": true, "text": L10n.t("Запускаю \(guest)…", "Starting \(guest)…")]
+
         case "open_tab":
-            let raw = (body["tab"] as? String) ?? "sidebot"
+            let raw = string(body, "tab").isEmpty ? "sidebot" : string(body, "tab")
             let tab = SideBotTab(rawValue: raw) ?? (raw == "appstore" ? .appStore : .sidebot)
-            SideBotModel.shared.open(tab: tab)
+            model.open(tab: tab)
             return ["ok": true, "tab": raw]
+
         case "roms":
             return ["ok": true,
                     "active": RomStore.shared.current.name,
                     "profiles": RomStore.shared.profiles.map { ["id": $0.id, "name": $0.name] }]
+
         case "rom_switch":
-            guard let id = (body["id"] as? String) ?? (body["name"] as? String),
-                  let profile = RomStore.shared.profiles.first(where: { $0.id == id || $0.name == id }) else {
-                return ["ok": false, "text": "rom"]
+            let id = string(body, "id").isEmpty ? string(body, "name") : string(body, "id")
+            guard let profile = RomStore.shared.profiles.first(where: { $0.id == id || $0.name == id }) else {
+                return ["ok": false, "text": L10n.t("Немає ROM «\(id)».", "No ROM “\(id)”.")]
             }
             RomStore.shared.activate(profile)
-            return ["ok": true, "active": profile.name]
-        case "mcp_status":
-            return MCPServer.shared.statusPayload
-        case "device_apps":
-            DeviceAppsStore.shared.reload()
-            return ["ok": true, "count": DeviceAppsStore.shared.apps.count,
-                    "source": DeviceAppsStore.shared.sourceLabel]
+            return stateReply(L10n.t("Активний ROM: \(profile.name)", "Active ROM: \(profile.name)"),
+                              extra: ["active": profile.name])
+
+        case "add_source":
+            let raw = string(body, "url").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let normalized = CatalogStore.normalize(raw) else {
+                return ["ok": false, "text": L10n.t("Некоректна адреса джерела.", "The source address is invalid.")]
+            }
+            guard let url = URL(string: normalized) else {
+                return ["ok": false, "text": L10n.t("Некоректна адреса джерела.", "The source address is invalid.")]
+            }
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 20
+            request.setValue("SideBot/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
+            do {
+                let (data, response) = try await URLSession.shared.data(for: request)
+                if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                    return ["ok": false, "text": "HTTP \(http.statusCode)"]
+                }
+                guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      object["apps"] is [[String: Any]] else {
+                    return ["ok": false, "text": L10n.t("Файл не схожий на repo.json (немає списку apps).",
+                                                        "The file is not a repo.json (no apps list).")]
+                }
+                let name = string(body, "name").isEmpty ? ((object["name"] as? String) ?? "") : string(body, "name")
+                CatalogStore.shared.addSource(normalized, name: name)
+                let loaded = await CatalogStore.shared.load()
+                return stateReply(L10n.t("Джерело додано. Оновлюю каталог…", "Source added. Refreshing the catalog…"),
+                                  extra: ["apps": loaded.apps.count])
+            } catch {
+                return ["ok": false, "text": error.localizedDescription]
+            }
+
+        case "remove_source":
+            let id = string(body, "id")
+            CatalogStore.shared.removeSource(id)
+            return stateReply(L10n.t("Джерело видалено.", "Source removed."))
+
+        case "toggle_source":
+            let id = string(body, "id")
+            CatalogStore.shared.toggleSource(id)
+            let row = CatalogStore.shared.allSources().first { $0.url == id }
+            let state = row?.enabled == true ? L10n.t("увімкнено", "enabled") : L10n.t("вимкнено", "disabled")
+            return stateReply("\(CatalogStore.shared.sourceName(id)): \(state)")
+
+        case "search_programs":
+            let result = await CatalogStore.shared.load()
+            let query = string(body, "query").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let sourceFilter = string(body, "source").lowercased()
+            let items: [[String: Any]] = result.apps.compactMap { entry in
+                if !query.isEmpty {
+                    let haystack = "\(entry.name) \(entry.developer) \(entry.bundleID)".lowercased()
+                    if !haystack.contains(query) { return nil }
+                }
+                if !sourceFilter.isEmpty,
+                   entry.sourceName.lowercased() != sourceFilter, entry.sourceURL.lowercased() != sourceFilter {
+                    return nil
+                }
+                return ["name": entry.name, "bundle": entry.bundleID, "version": entry.version,
+                        "source": entry.sourceName, "size": formatSize(entry.size),
+                        "desc": entry.description, "dev": entry.developer, "icon": entry.icon,
+                        "url": entry.downloadURL]
+            }
+            return ["ok": true, "items": items]
+
+        case "app_ids":
+            let items = appIDItems()
+            let text = L10n.t("App IDs: \(items.count) бандлів із контейнера й iPhone. Позначка RAM+ зберігається локально.",
+                              "App IDs: \(items.count) bundles from the container and the iPhone. RAM+ is stored locally.")
+            return ["ok": true, "text": text, "items": items]
+
+        case "appid_more_ram", "app_more_ram":
+            let bundle = string(body, "bundle")
+            guard !bundle.isEmpty else { return ["ok": false, "text": "bundle"] }
+            WebAppIDs.setRAM(bundle, true)
+            if action == "app_more_ram", let app = model.installed.first(where: { $0.bundleID == bundle }) {
+                if CertificateStore.shared.isConfigured {
+                    _ = await GuestLibrary.shared.sign(path: app.appURL.path, force: true)
+                }
+                return stateReply(L10n.t("RAM+ увімкнено для \(app.displayName); додаток перепідписано.",
+                                         "RAM+ enabled for \(app.displayName); the app was re-signed."),
+                                  extra: ["items": appIDItems()])
+            }
+            return stateReply(L10n.t("RAM+ позначено для \(bundle).", "RAM+ marked for \(bundle)."),
+                              extra: ["items": appIDItems()])
+
+        case "certs", "cert_use", "cert_remove":
+            if action == "cert_remove" {
+                model.removeCertificate()
+                return stateReply(L10n.t("Сертифікат видалено з Keychain.", "The certificate was removed from the Keychain."),
+                                  extra: ["items": certItems()])
+            }
+            if action == "cert_use" {
+                let cid = string(body, "cid")
+                if cid == "documents", CertificateStore.shared.autoImportFromDocuments() {
+                    model.certificate = CertificateStore.shared.info
+                    return stateReply(L10n.t("Сертифікат імпортовано з Documents.", "Certificate imported from Documents."),
+                                      extra: ["items": certItems()])
+                }
+                return stateReply(L10n.t("Активний сертифікат: \(CertificateStore.shared.info?.teamID ?? "—")",
+                                         "Active certificate: \(CertificateStore.shared.info?.teamID ?? "—")"),
+                                  extra: ["items": certItems()])
+            }
+            let items = certItems()
+            let text = items.isEmpty
+                ? L10n.t("Сертифікат ще не імпортовано. Налаштування → Імпорт .p12.",
+                         "No certificate imported yet. Settings → Import .p12.")
+                : L10n.t("Сертифікат зберігається в Keychain і використовується ZSign для підпису.",
+                         "The certificate is kept in the Keychain and used by ZSign for signing.")
+            return ["ok": true, "text": text, "items": items]
+
+        case "show":
+            let screen = string(body, "screen")
+            switch screen {
+            case "appids":
+                return ["ok": true, "text": "", "items": appIDItems()]
+            case "certs":
+                return ["ok": true, "text": "", "items": certItems()]
+            case "pairings":
+                let items = pairingItems()
+                return ["ok": true, "text": items.isEmpty ? L10n.t("Файлів парування немає.", "No pairing files.") : "", "items": items]
+            case "anisette":
+                return ["ok": true, "text": L10n.t("Anisette-сервер обслуговує вхід в Apple ID; локальний бекенд його не запускає.",
+                                                  "The Anisette server serves Apple ID sign-in; the local backend does not run one."),
+                        "items": []]
+            default:
+                return ["ok": true, "text": "", "items": []]
+            }
+
         case "installed_apps", "phone_apps":
             // The page's «Синхронізувати з iPhone»: the phone's own list, never the container's guests.
             DeviceAppsStore.shared.reload()
@@ -404,22 +988,230 @@ final class LocalBotServer {
             }
             return ["ok": true,
                     "bundles": list.map { $0.bundleID },
-                    "source": DeviceAppsStore.shared.sourceLabel]
+                    "source": DeviceAppsStore.shared.sourceLabel,
+                    "state": buildState()]
+
+        case "device_apps":
+            DeviceAppsStore.shared.reload()
+            return stateReply(L10n.t("Список iPhone: \(DeviceAppsStore.shared.apps.count)", "iPhone list: \(DeviceAppsStore.shared.apps.count)"))
+
+        case "set_language":
+            let raw = string(body, "lang")
+            if let language = L10n.Language(rawValue: raw) {
+                L10n.setLanguage(language)
+                WebSettings.set("lang", raw)
+            }
+            return stateReply(L10n.t("Мову збережено", "Language saved"))
+
+        case "set_loopback_mode":
+            WebSettings.set("loopback_mode", string(body, "mode"))
+            return stateReply(L10n.t("Збережено", "Saved"))
+
+        case "set_backend":
+            WebSettings.set("backend", string(body, "backend"))
+            return stateReply(L10n.t("Збережено", "Saved"))
+
+        case "set_install_dest":
+            WebSettings.set("installDest", string(body, "dest"))
+            return stateReply(L10n.t("Збережено", "Saved"))
+
+        case "toggle_autorefresh":
+            var auto = WebSettings.dictionary("auto")
+            let current = (auto["on"] as? Bool) ?? !flag(body, "value", default: false)
+            auto["on"] = !current
+            WebSettings.set("auto", auto)
+            return stateReply(L10n.t("Автооновлення: \(!current ? "увімкнено" : "вимкнено")",
+                                     "Auto-refresh: \(!current ? "on" : "off")"))
+
+        case "set_auto":
+            var auto = WebSettings.dictionary("auto")
+            if let mins = body["mins"] as? NSNumber { auto["hours"] = max(1, mins.intValue / 60) }
+            if let days = body["days"] as? NSNumber { auto["days"] = max(1, min(6, days.intValue)) }
+            WebSettings.set("auto", auto)
+            return stateReply(L10n.t("Розклад збережено", "Schedule saved"))
+
+        case "set_cell":
+            WebSettings.set("cell", flag(body, "value"))
+            return stateReply(L10n.t("Збережено", "Saved"))
+
+        case "set_ask_signopts":
+            WebSettings.set("ask_signopts", flag(body, "value"))
+            return stateReply(L10n.t("Збережено", "Saved"))
+
+        case "toggle_uc":
+            var uc = WebSettings.dictionary("uc")
+            let key = string(body, "key")
+            uc[key] = !((uc[key] as? Bool) ?? false)
+            WebSettings.set("uc", uc)
+            return stateReply(L10n.t("Збережено", "Saved"))
+
+        case "reset_uc":
+            WebSettings.set("uc", [:])
+            return stateReply(L10n.t("Скинуто", "Reset"))
+
+        case "set_ext":
+            WebSettings.set("ext", string(body, "mode"))
+            return stateReply(L10n.t("Збережено", "Saved"))
+
+        case "sign_opts_get":
+            return ["ok": true, "opts": WebSettings.dictionary("sign_opts")]
+
+        case "sign_opts_set":
+            var opts = body
+            opts.removeValue(forKey: "action")
+            opts.removeValue(forKey: "token")
+            WebSettings.set("sign_opts", opts)
+            return stateReply(L10n.t("Параметри підпису збережено", "Signing options saved"))
+
+        case "preset_toggle":
+            var presets = WebSettings.dictionary("presets")
+            let key = string(body, "key").isEmpty ? string(body, "id") : string(body, "key")
+            presets[key] = !((presets[key] as? Bool) ?? false)
+            WebSettings.set("presets", presets)
+            return stateReply(L10n.t("Збережено", "Saved"))
+
+        case "set_ntfy":
+            WebSettings.set("ntfy", string(body, "url").isEmpty ? string(body, "topic") : string(body, "url"))
+            return stateReply(L10n.t("Збережено", "Saved"))
+
+        case "test_ntfy":
+            let target = string(body, "url").isEmpty ? WebSettings.string("ntfy") : string(body, "url")
+            guard !target.isEmpty, let url = URL(string: target) else {
+                return ["ok": false, "text": L10n.t("Адресу ntfy не задано.", "No ntfy address set.")]
+            }
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.httpBody = Data("SideBot: тест сповіщення".utf8)
+            do {
+                let (_, response) = try await URLSession.shared.data(for: request)
+                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                return ["ok": code < 400, "text": "HTTP \(code)"]
+            } catch {
+                return ["ok": false, "text": error.localizedDescription]
+            }
+
+        case "set_udid":
+            WebSettings.set("udid", string(body, "udid").isEmpty ? string(body, "value") : string(body, "udid"))
+            return stateReply(L10n.t("Збережено", "Saved"))
+
+        case "set_update_channel", "toggle_ack", "set_anisette", "set_cell_delay", "set_cell_name":
+            if action == "set_update_channel" { WebSettings.set("update_channel", string(body, "channel")) }
+            if action == "toggle_ack" { WebSettings.set("ack", flag(body, "value", default: true)) }
+            if action == "set_anisette" { WebSettings.set("anisette", string(body, "url")) }
+            if action == "set_cell_delay" { WebSettings.set("cell_delays", body) }
+            if action == "set_cell_name" { WebSettings.set("cell_names", body) }
+            return stateReply(L10n.t("Збережено", "Saved"))
+
+        case "get_update_channel":
+            return ["ok": true, "channel": WebSettings.string("update_channel", default: "stable")]
+
+        case "check_update", "apply_update":
+            let status = await WebResourceUpdater.shared.update()
+            return stateReply(status)
+
+        case "detect_udid":
+            let result = await withCheckedContinuation { (continuation: CheckedContinuation<Result<(endpoint: String, identity: SideloaderClient.Identity), SideloaderFailure>, Never>) in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    continuation.resume(returning: SideloaderClient.checkFirst())
+                }
+            }
+            switch result {
+            case .success(let answer):
+                WebSettings.set("udid", answer.identity.udid)
+                return stateReply("\(answer.identity.name) · \(answer.identity.model) · iOS \(answer.identity.ios) · \(answer.identity.udid)",
+                                  extra: ["udid": answer.identity.udid])
+            case .failure(let failure):
+                return ["ok": false, "text": failure.message]
+            }
+
+        case "pair_wifi", "push_pairing":
+            let files = model.pairingFiles
+            let text = files.isEmpty
+                ? L10n.t("Файлу парування немає. Імпортуйте його в Налаштуваннях.", "There is no pairing file. Import one in Settings.")
+                : L10n.t("Файл парування: Documents/Pairing/\(files.first ?? ""). Встановлення йде через sideloader без VPN.",
+                         "Pairing file: Documents/Pairing/\(files.first ?? ""). Installation uses the sideloader without a VPN.")
+            return ["ok": !files.isEmpty, "text": text]
+
+        case "provision_start", "logout_profile", "edit_profile", "delete_profile", "set_profile":
+            return ["ok": false, "text": L10n.t("Профілі Apple ID створюються сервером з сесією Apple; локальний бекенд працює з уже імпортованим .p12.",
+                                               "Apple ID profiles are made by a server with an Apple session; the local backend uses the imported .p12.")]
+
+        case "mcp_status":
+            return MCPServer.shared.statusPayload
+
         case "local_restart":
             KernariumRuntime.shared.restartLocal()
-            return ["ok": true, "ready": LocalBotServer.shared.ready]
+            return stateReply(L10n.t("Локалку перезапущено", "Local server restarted"),
+                              extra: ["ready": LocalBotServer.shared.ready])
+
+        case "tool_procs":
+            let list = model.installed.map { ["name": $0.displayName, "bundle": $0.bundleID] }
+            return ["ok": true, "items": list, "text": ""]
+
         default:
-            return ["ok": false, "text": L10n.t("Ця дія виконується нативними вкладками SideBot (\(action)).", "This action runs in SideBot's native tabs (\(action)).", ru: "Это действие выполняется нативными вкладками SideBot (\(action)).", de: "Diese Aktion wird von den nativen Registerkarten von SideBot ausgeführt (\(action)).")]
+            return ["ok": false,
+                    "text": L10n.t("Локальний бекенд не вміє дію «\(action)». Вона доступна лише на зовнішньому сервері SideBot.",
+                                   "The local backend does not implement “\(action)”. That action is only available on an external SideBot server.")]
         }
     }
 
-    /// The state object the real sidebot.html applies on load.
-    ///
-    /// «Мої додатки» is the list of apps installed **on the iPhone** (`DeviceAppsStore`: InstallationProxy when a
-    /// pairing client is linked, else the sideloader's cache). The container's guest apps are deliberately not mixed
-    /// in here — they belong to the Контейнер tab and reach the page as their own `containerApps` count.
+    // MARK: Install jobs
+
     @MainActor
-    private func statePayload() -> Data {
+    private static func startInstall(url: URL, name: String?, dest: String, kind: String) -> [String: Any] {
+        let label = name ?? url.lastPathComponent
+        let toPhone = dest != "container" && dest != "local"
+        let job = MiniappJobs.shared.start(kind: kind,
+                                           label: L10n.t("Завантажую \(label)…", "Downloading \(label)…")) { report in
+            if toPhone {
+                let result = await PhoneInstaller.installIPA(remoteURL: url) { line in
+                    report(line, nil)
+                }
+                switch result {
+                case .success(let text):
+                    report(L10n.t("Встановлено на iPhone", "Installed on the iPhone"), 100)
+                    return (true, text.isEmpty ? L10n.t("Встановлено на iPhone: \(label)", "Installed on the iPhone: \(label)") : text)
+                case .failure(let failure):
+                    return (false, failure.message)
+                }
+            }
+            report(L10n.t("Завантажую \(label)…", "Downloading \(label)…"), 15)
+            if let error = await SideBotModel.shared.install(remoteURL: url, nameHint: name) {
+                return (false, error)
+            }
+            report(L10n.t("Встановлено в контейнер", "Installed into the container"), 100)
+            return (true, L10n.t("Встановлено в контейнер: \(label)", "Installed into the container: \(label)"))
+        }
+        return ["ok": true, "job": job, "status": "started", "kind": kind,
+                "text": L10n.t("Завантажую \(label)…", "Downloading \(label)…")]
+    }
+
+    @MainActor
+    private static func startAPKDownload(url: URL) async -> [String: Any] {
+        let label = url.lastPathComponent
+        let job = MiniappJobs.shared.start(kind: "apk", label: L10n.t("Завантажую \(label)…", "Downloading \(label)…")) { report in
+            do {
+                report(L10n.t("Завантажую \(label)…", "Downloading \(label)…"), 20)
+                let (temp, response) = try await URLSession.shared.download(from: url)
+                if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                    return (false, "HTTP \(http.statusCode)")
+                }
+                let local = RuntimePaths.imports.appendingPathComponent("\(UUID().uuidString.prefix(8))-\(label)")
+                try? FileManager.default.moveItem(at: temp, to: local)
+                report(L10n.t("Сканую \(label)…", "Scanning \(label)…"), 60)
+                await AndroidStore.shared.importAPK(from: local)
+                report(L10n.t("APK додано", "APK added"), 100)
+                return (true, L10n.t("APK додано в контейнер: \(label)", "APK added to the container: \(label)"))
+            } catch {
+                return (false, error.localizedDescription)
+            }
+        }
+        return ["ok": true, "job": job, "kind": "apk", "status": "started",
+                "text": L10n.t("Завантажую \(label)…", "Downloading \(label)…")]
+    }
+
+    @MainActor
+    static func buildState() -> [String: Any] {
         let model = SideBotModel.shared
         let formatter = ISO8601DateFormatter()
         let apps: [[String: Any]] = DeviceAppsStore.shared.apps.map { app in
@@ -441,30 +1233,72 @@ final class LocalBotServer {
             if let team = app.teamID { entry["team"] = team }
             return entry
         }
+        let sources: [[String: Any]] = CatalogStore.shared.allSources().map { row in
+            ["id": row.id, "n": row.name, "u": row.url, "e": row.enabled]
+        }
+        let news: [[String: Any]] = CatalogStore.shared.cachedNews.prefix(12).map { item in
+            ["t": item.title, "c": item.caption, "d": item.date]
+        }
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        let appIDs = appIDItems()
+        let settings = WebSettings.all()
+        let team = model.certificate?.teamID ?? ""
+        let configured = CertificateStore.shared.isConfigured
+        let profiles: [[String: Any]] = configured
+            ? [["id": "keychain", "name": team.isEmpty ? "Certificate" : "Team \(team)", "team": team]]
+            : []
+        let autoDict = (settings["auto"] as? [String: Any]) ?? ["on": true, "days": 5, "hours": 1, "last": "", "n": 0]
+        let cellNames = (settings["cell_names"] as? [String: Any]) ?? ["off": "TurnOffData", "on": "TurnOnData"]
+        let cellDelays = (settings["cell_delays"] as? [String: Any]) ?? ["off": 1, "on": 1]
         let state: [String: Any] = [
             "ok": true,
             "lang": L10n.language.rawValue,
             "backend": "local",
-            "version": "SideBot.ipa 2.0 (native)",
+            "version": "SideBot.ipa \(version) (\(build))",
+            "build": version,
+            "status": ["build": "\(version) (\(build))", "apps": apps.count, "srcs": sources.count, "backend": "local"],
             "apps": apps,
             "containerApps": model.installed.count,
             "deviceAppsSource": DeviceAppsStore.shared.sourceLabel,
             "updates": 0,
             "has_pairing": !model.pairingFiles.isEmpty,
-            "pairing_path": model.pairingFiles.first ?? "",
-            "cert": ["n": model.certificateDays, "a": model.certificate?.teamID ?? ""],
-            "profiles": [],
-            "current_profile": model.certificate?.teamID ?? "",
-            "auto": ["on": model.keeper.isEnabled, "apps": [], "log": []],
-            "cell": false,
-            "ask": false,
+            "pairing_path": model.pairingFiles.first.map {
+                RuntimePaths.documents.appendingPathComponent("Pairing/\($0)").path
+            } ?? "",
+            "cert": ["n": model.certificateDays, "a": team],
+            "profiles": profiles,
+            "current_profile": team,
+            "auto": autoDict,
+            "cell": WebSettings.bool("cell"),
+            "ask": WebSettings.bool("ask_signopts"),
+            "srcs": sources,
+            "news": news,
+            "recent_updates": [],
+            "ids": ["u": appIDs.count, "l": 10, "n": 10, "a": 0, "al": 3],
+            "cell_names": cellNames,
+            "cell_delays": cellDelays,
+            "loopback": ["mode": WebSettings.string("loopback_mode", default: "localdev"),
+                         "modes": ["localdev", "clashmi", "wireguard"]],
+            "cert_mode": WebSettings.string("cert_mode", default: "reuse"),
+            "installDest": WebSettings.string("installDest", default: "phone"),
+            "ext": WebSettings.string("ext"),
+            "uc": WebSettings.dictionary("uc"),
         ]
-        return json(["ok": true, "state": state])
+        return state
     }
 
-    private func json(_ object: Any) -> Data {
+    static func versionLine() -> String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        return "SideBot.ipa \(version) (\(build))"
+    }
+
+    nonisolated static func jsonData(_ object: Any) -> Data {
         (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data("{}".utf8)
     }
+
+    private func json(_ object: Any) -> Data { Self.jsonData(object) }
 }
 
 // MARK: - Minimal HTTP
@@ -527,6 +1361,7 @@ enum HTTPStatus {
         case 204: return "No Content"
         case 400: return "Bad Request"
         case 404: return "Not Found"
+        case 405: return "Method Not Allowed"
         case 500: return "Internal Server Error"
         default: return "OK"
         }

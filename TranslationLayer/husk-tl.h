@@ -70,6 +70,14 @@ char *husk_tl_run_checks(bool may_execute);
  * frees everything after a finished run.
  */
 int  husk_tl_attempt_start(const char *const *apks, int count, int seconds);
+
+/*
+ * The attempt without JIT: instead of loading the APK's arm64 native libraries into executable memory
+ * (which needs MAP_JIT and a debugger-prepared process), run the app's DEX classes in the Dalvik
+ * interpreter. Every lifecycle call the interpreter can make is made; the log says which classes were
+ * found and what happened. Same start/done/log/stop surface as husk_tl_attempt_start.
+ */
+int  husk_tl_attempt_start_interp(const char *const *apks, int count, int seconds);
 bool husk_tl_attempt_done(int *exit_code);
 int  husk_tl_attempt_frames(void);
 char *husk_tl_attempt_log(void);

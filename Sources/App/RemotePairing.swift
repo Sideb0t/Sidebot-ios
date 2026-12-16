@@ -396,7 +396,7 @@ struct RemoteDeviceChip: View {
 /// Re-signs the app's own installation so a 7-day signature can be renewed from inside SideBot.
 ///
 /// Signing the bundle that is currently running would invalidate the running process, so the honest route is the
-/// one SideStore itself uses: take `SideBot.ipa` (the sideloader leaves it in `Documents/`), sign its bundle with
+/// the sideloader's own self-refresh uses: take `SideBot.ipa` (the sideloader leaves it in `Documents/`), sign its bundle with
 /// the imported certificate and hand the result to the installer. Without that .ipa the app says so instead of
 /// pretending the signature was renewed.
 enum SelfRefresh {

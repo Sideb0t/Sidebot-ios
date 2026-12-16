@@ -6,7 +6,7 @@ struct SideBotActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: SideBotActivityAttributes.self) { context in
             LockScreenView(state: context.state, startedAt: context.attributes.startedAt)
-                .activityBackgroundTint(Color.black.opacity(0.85))
+                .activityBackgroundTint(Color.black.opacity(0.88))
                 .activitySystemActionForegroundColor(.green)
         } dynamicIsland: { context in
             DynamicIsland {
@@ -27,10 +27,23 @@ struct SideBotActivityWidget: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack {
-                        Image(systemName: "clock").font(.caption2)
-                        Text(context.attributes.startedAt, style: .timer).font(.caption2.monospacedDigit())
+                    HStack(spacing: 8) {
+                        if let expires = context.state.expiresAt {
+                            Image(systemName: "timer").font(.caption2)
+                            Text(expires, style: .timer).font(.caption2.monospacedDigit())
+                        } else {
+                            Text(context.state.startedAt, style: .timer).font(.caption2.monospacedDigit())
+                        }
+                        if let live = context.state.liveText, !live.isEmpty {
+                            Text(live).font(.caption2).lineLimit(1)
+                        }
                         Spacer()
+                        Button(intent: RefreshSignatureIntent()) {
+                            Label(L10n.t("Оновити", "Refresh"), systemImage: "arrow.clockwise")
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.green)
                     }
                     .foregroundStyle(.secondary)
                 }
@@ -51,23 +64,158 @@ private struct LockScreenView: View {
     let startedAt: Date
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Image(systemName: "shippingbox.fill").foregroundStyle(.green)
                 Text("SideBot").font(.headline)
                 Spacer()
+                Button(intent: RefreshSignatureIntent()) {
+                    Label(L10n.t("Оновити", "Refresh"), systemImage: "arrow.clockwise")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.green.opacity(0.18)))
+                        .foregroundStyle(.green)
+                }
+                .buttonStyle(.plain)
                 ExpiryBadge(days: state.certificateDays)
             }
             Text(state.status).font(.subheadline.weight(.medium))
             Text(state.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-            HStack(spacing: 4) {
-                Image(systemName: "clock")
-                Text(startedAt, style: .timer)
+            expiryLine
+            if let live = state.liveText, !live.isEmpty {
+                liveLine(live)
             }
-            .font(.caption2.monospacedDigit())
+            Divider().overlay(Color.white.opacity(0.1))
+            HStack(spacing: 10) {
+                SnakeBoardView(state: state, cell: 12)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.t("Змійка", "Snake") + " · \(state.score)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                    Text(L10n.t("Яблуко: 🍎", "Apple: 🍎"))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    directionPad
+                }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 4) {
+                Image(systemName: "clock").font(.caption2)
+                Text(startedAt, style: .timer).font(.caption2.monospacedDigit())
+                Spacer()
+            }
             .foregroundStyle(.secondary)
         }
         .padding()
+    }
+
+    @ViewBuilder
+    private var expiryLine: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "calendar.badge.clock").font(.caption2).foregroundStyle(.orange)
+            if let expires = state.expiresAt {
+                Text(L10n.t("Зліт підпису:", "Signature lift-off:"))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                Text(expires, style: .timer)
+                    .font(.caption.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(.orange)
+            } else if state.certificateDays >= 0 {
+                Text(L10n.t("До кінця підпису \(state.certificateDays) дн.", "\(state.certificateDays) d until the signature ends."))
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+            } else {
+                Text(L10n.t("Підпис: невідомо", "Signature: unknown"))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func liveLine(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(text).font(.caption.weight(.semibold)).foregroundStyle(.cyan)
+            if let pct = state.livePct {
+                ProgressView(value: Double(max(0, min(100, pct))), total: 100)
+                    .progressViewStyle(.linear)
+                    .tint(.cyan)
+            }
+        }
+    }
+
+    private var directionPad: some View {
+        VStack(spacing: 3) {
+            Button(intent: SnakeMoveIntent(direction: .up)) {
+                Image(systemName: "arrow.up").font(.system(size: 11, weight: .bold))
+                    .frame(width: 30, height: 22)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.12)))
+                    .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+            HStack(spacing: 3) {
+                Button(intent: SnakeMoveIntent(direction: .left)) {
+                    Image(systemName: "arrow.left").font(.system(size: 11, weight: .bold))
+                        .frame(width: 30, height: 22)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.12)))
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+                Button(intent: SnakeMoveIntent(direction: .down)) {
+                    Image(systemName: "arrow.down").font(.system(size: 11, weight: .bold))
+                        .frame(width: 30, height: 22)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.12)))
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+                Button(intent: SnakeMoveIntent(direction: .right)) {
+                    Image(systemName: "arrow.right").font(.system(size: 11, weight: .bold))
+                        .frame(width: 30, height: 22)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.12)))
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+/// The 8×8 snake board: the snake in green (head brighter) and the bitten apple on its cell.
+struct SnakeBoardView: View {
+    let state: SideBotActivityAttributes.ContentState
+    let cell: CGFloat
+
+    var body: some View {
+        let grid = SideBotActivityAttributes.ContentState.grid
+        VStack(spacing: 1) {
+            ForEach(0..<grid, id: \.self) { row in
+                HStack(spacing: 1) {
+                    ForEach(0..<grid, id: \.self) { column in
+                        cellView(row * grid + column)
+                    }
+                }
+            }
+        }
+        .padding(3)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.35)))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.white.opacity(0.08)))
+    }
+
+    @ViewBuilder
+    private func cellView(_ index: Int) -> some View {
+        let isHead = state.snake.last == index
+        let isBody = state.snake.contains(index)
+        let isApple = state.apple == index
+        ZStack {
+            RoundedRectangle(cornerRadius: cell * 0.22).fill(Color.white.opacity(0.045))
+            if isApple {
+                Text("🍎").font(.system(size: cell * 0.82)).minimumScaleFactor(0.5)
+            } else if isBody {
+                RoundedRectangle(cornerRadius: cell * 0.28)
+                    .fill(isHead ? Color.green : Color.green.opacity(0.62))
+            }
+        }
+        .frame(width: cell, height: cell)
     }
 }
 

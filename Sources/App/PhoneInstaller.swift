@@ -1,0 +1,153 @@
+import Foundation
+import ZIPFoundation
+
+/// Signs an app with the imported certificate through ZSign and installs it on this iPhone through the in-process
+/// sideloader (`SideloaderClient` → pair-verify → RemotePairing → AFC → installation_proxy), without a VPN.
+///
+/// This is the "Встановити на iPhone" path of the container and the phone destination of the SideBot page. A guest
+/// already in the container is signed in place (its bundle is the .app); a downloaded .ipa is unpacked, its .app is
+/// signed, then the same install call is made.
+enum PhoneInstaller {
+    struct Failure: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    static var isAvailable: Bool {
+        SideloaderClient.isReal
+    }
+
+    static var noCertificate: Failure {
+        Failure(message: GuestLibraryError.noCertificate.errorDescription ?? "No certificate imported")
+    }
+
+    static var noSideloader: Failure {
+        Failure(message: L10n.t("У цій збірці немає sideloader для встановлення на iPhone.",
+                                "This build has no sideloader to install onto the iPhone."))
+    }
+
+    static var noPairing: Failure {
+        Failure(message: L10n.t("Немає файлу парування (Documents/Pairing). Додайте файл парування в Налаштуваннях.",
+                                "No pairing file (Documents/Pairing). Add one in Settings."))
+    }
+
+    /// ZSign with the certificate from CertificateStore. Returns only after the signer's completion handler ran.
+    static func sign(appDir: String) async -> Result<Void, Failure> {
+        guard CertificateStore.shared.isConfigured else { return .failure(noCertificate) }
+        return await withCheckedContinuation { continuation in
+            SideBotLCRuntime.signAppBundle(atPath: appDir) { success, message in
+                if success {
+                    continuation.resume(returning: .success(()))
+                } else {
+                    continuation.resume(returning: .failure(Failure(message: message ?? "ZSign failed")))
+                }
+            }
+        }
+    }
+
+    /// Signs an unpacked .app and uploads it to the phone's installation_proxy.
+    static func installToPhone(appDir: String, progress: ((String) -> Void)? = nil) async -> Result<String, Failure> {
+        guard SideloaderClient.isReal else { return .failure(noSideloader) }
+        guard CertificateStore.shared.isConfigured else { return .failure(noCertificate) }
+        guard SideloaderClient.pairingFile != nil else { return .failure(noPairing) }
+        progress?(L10n.t("Підписую ZSign…", "Signing with ZSign…"))
+        switch await sign(appDir: appDir) {
+        case .failure(let failure):
+            return .failure(failure)
+        case .success:
+            break
+        }
+        progress?(L10n.t("Встановлюю на iPhone…", "Installing on the iPhone…"))
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Result<String, Failure>, Never>) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let result = SideloaderClient.installFirst(appDir: appDir)
+                switch result {
+                case .success(let text):
+                    continuation.resume(returning: .success(text))
+                case .failure(let failure):
+                    continuation.resume(returning: .failure(Failure(message: failure.message)))
+                }
+            }
+        }
+    }
+
+    /// Installs a guest that already lives in the container: its .app bundle is signed in place and installed.
+    static func installToPhone(_ app: GuestApp, progress: ((String) -> Void)? = nil) async -> Result<String, Failure> {
+        await installToPhone(appDir: app.appURL.path, progress: progress)
+    }
+
+    /// Downloads an .ipa, unpacks its Payload/*.app, signs it and installs it on the phone.
+    static func installIPA(remoteURL: URL, progress: ((String) -> Void)? = nil) async -> Result<String, Failure> {
+        guard SideloaderClient.isReal else { return .failure(noSideloader) }
+        guard CertificateStore.shared.isConfigured else { return .failure(noCertificate) }
+        guard SideloaderClient.pairingFile != nil else { return .failure(noPairing) }
+        let fm = FileManager.default
+        RuntimePaths.prepareDirectories()
+        let work = RuntimePaths.imports.appendingPathComponent("phone-\(UUID().uuidString.prefix(8))", isDirectory: true)
+        do {
+            try fm.createDirectory(at: work, withIntermediateDirectories: true)
+        } catch {
+            return .failure(Failure(message: error.localizedDescription))
+        }
+        defer { try? fm.removeItem(at: work) }
+
+        progress?(L10n.t("Завантажую \(remoteURL.lastPathComponent)…", "Downloading \(remoteURL.lastPathComponent)…"))
+        do {
+            let (temp, response) = try await URLSession.shared.download(from: remoteURL)
+            if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                return .failure(Failure(message: "HTTP \(http.statusCode)"))
+            }
+            let ipa = work.appendingPathComponent("app.ipa")
+            try fm.moveItem(at: temp, to: ipa)
+            return await installUnpacked(ipa: ipa, work: work, progress: progress)
+        } catch {
+            return .failure(Failure(message: error.localizedDescription))
+        }
+    }
+
+    /// Same as `installIPA`, from a file the user picked or uploaded.
+    static func installIPA(fileURL: URL, progress: ((String) -> Void)? = nil) async -> Result<String, Failure> {
+        guard SideloaderClient.isReal else { return .failure(noSideloader) }
+        guard CertificateStore.shared.isConfigured else { return .failure(noCertificate) }
+        guard SideloaderClient.pairingFile != nil else { return .failure(noPairing) }
+        let fm = FileManager.default
+        let accessed = fileURL.startAccessingSecurityScopedResource()
+        defer { if accessed { fileURL.stopAccessingSecurityScopedResource() } }
+        RuntimePaths.prepareDirectories()
+        let work = RuntimePaths.imports.appendingPathComponent("phone-\(UUID().uuidString.prefix(8))", isDirectory: true)
+        do {
+            try fm.createDirectory(at: work, withIntermediateDirectories: true)
+        } catch {
+            return .failure(Failure(message: error.localizedDescription))
+        }
+        defer { try? fm.removeItem(at: work) }
+        let ipa = work.appendingPathComponent("app.ipa")
+        do {
+            try fm.copyItem(at: fileURL, to: ipa)
+        } catch {
+            return .failure(Failure(message: error.localizedDescription))
+        }
+        return await installUnpacked(ipa: ipa, work: work, progress: progress)
+    }
+
+    private static func installUnpacked(ipa: URL, work: URL,
+                                        progress: ((String) -> Void)?) async -> Result<String, Failure> {
+        let fm = FileManager.default
+        let unpack = work.appendingPathComponent("unpack", isDirectory: true)
+        progress?(L10n.t("Розпаковую .ipa…", "Unpacking the .ipa…"))
+        do {
+            try fm.createDirectory(at: unpack, withIntermediateDirectories: true)
+            try fm.unzipItem(at: ipa, to: unpack)
+        } catch {
+            return .failure(Failure(message: L10n.t("Файл не схожий на .ipa: усередині немає Payload.",
+                                                     "This file does not look like an .ipa: no Payload inside.")))
+        }
+        let payload = unpack.appendingPathComponent("Payload", isDirectory: true)
+        let apps = ((try? fm.contentsOfDirectory(at: payload, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension.lowercased() == "app" }
+        guard let app = apps.first else {
+            return .failure(Failure(message: L10n.t("У Payload немає жодного .app.", "No .app inside Payload.")))
+        }
+        return await installToPhone(appDir: app.path, progress: progress)
+    }
+}

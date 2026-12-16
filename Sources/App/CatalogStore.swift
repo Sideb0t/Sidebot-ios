@@ -37,18 +37,41 @@ struct CatalogEntry: Identifiable {
     }
 }
 
+struct CatalogNews {
+    let title: String
+    let caption: String
+    let date: String
+}
+
+/// One source as the SideBot page lists it: enabled sources feed the catalog, disabled ones stay in the list until
+/// the user turns them on again.
+struct WebSourceRow {
+    let id: String
+    let name: String
+    let url: String
+    let enabled: Bool
+    let builtin: Bool
+}
+
 struct CatalogLoadResult {
     var apps: [CatalogEntry] = []
     var sources: [CatalogSource] = []
     var errors: [(url: String, message: String)] = []
+    var news: [CatalogNews] = []
 }
 
-/// Loads AltStore / SideStore `source.json` / `apps.json` feeds.
+/// Loads the AltStore-format `source.json` / `repo.json` feeds the catalog page browses.
 final class CatalogStore {
     static let shared = CatalogStore()
 
     private let defaultsKey = "catalog.sources"
     private let disabledKey = "catalog.disabledSources"
+    private let namesKey = "catalog.sourceNames"
+
+    /// The last catalog loaded from the enabled sources, so an install request can resolve a bundle id to its URL.
+    private(set) var cachedEntries: [CatalogEntry] = []
+    /// News entries from the last loaded feeds, shown on the page's News screen.
+    private(set) var cachedNews: [CatalogNews] = []
     private let builtins: [CatalogSource] = [
         CatalogSource(url: "https://apps.sidestore.io/", name: "Official catalog"),
         CatalogSource(url: "https://cdn.altstore.io/file/altstore/apps.json", name: "Second catalog"),
@@ -79,16 +102,60 @@ final class CatalogStore {
         return result
     }
 
-    func addSource(_ url: String) {
+    func addSource(_ url: String, name: String? = nil) {
         guard let normalized = Self.normalize(url) else { return }
         var disabled = UserDefaults.standard.stringArray(forKey: disabledKey) ?? []
         disabled.removeAll { $0 == normalized }
         UserDefaults.standard.set(disabled, forKey: disabledKey)
+        if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            var names = (UserDefaults.standard.dictionary(forKey: namesKey) as? [String: String]) ?? [:]
+            names[normalized] = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            UserDefaults.standard.set(names, forKey: namesKey)
+        }
         guard !builtins.contains(where: { $0.url == normalized }) else { return }
         var custom = UserDefaults.standard.stringArray(forKey: defaultsKey) ?? []
         guard !custom.contains(normalized) else { return }
         custom.append(normalized)
         UserDefaults.standard.set(custom, forKey: defaultsKey)
+    }
+
+    /// Every source, enabled or not, in the order the page shows them.
+    func allSources() -> [WebSourceRow] {
+        let disabled = Set(UserDefaults.standard.stringArray(forKey: disabledKey) ?? [])
+        let names = (UserDefaults.standard.dictionary(forKey: namesKey) as? [String: String]) ?? [:]
+        let custom = (UserDefaults.standard.stringArray(forKey: defaultsKey) ?? []).compactMap(Self.normalize)
+        var seen = Set<String>()
+        var rows: [WebSourceRow] = []
+        let builtinURLs = Set(builtins.map { $0.url })
+        for source in builtins + custom.map({ CatalogSource(url: $0, name: Self.hostName($0)) }) {
+            guard seen.insert(source.url).inserted else { continue }
+            let name = names[source.url] ?? (builtinURLs.contains(source.url) ? source.name : Self.hostName(source.url))
+            rows.append(WebSourceRow(id: source.url, name: name, url: source.url,
+                                     enabled: !disabled.contains(source.url),
+                                     builtin: builtinURLs.contains(source.url)))
+        }
+        return rows
+    }
+
+    /// Turns a source on or off without removing a custom one.
+    func toggleSource(_ raw: String) {
+        guard let normalized = Self.normalize(raw) else { return }
+        var disabled = UserDefaults.standard.stringArray(forKey: disabledKey) ?? []
+        if disabled.contains(normalized) {
+            disabled.removeAll { $0 == normalized }
+        } else {
+            disabled.append(normalized)
+        }
+        UserDefaults.standard.set(disabled, forKey: disabledKey)
+    }
+
+    /// The display name of one source URL (for the page's rows).
+    func sourceName(_ raw: String) -> String {
+        allSources().first { $0.url == raw }?.name ?? Self.hostName(raw)
+    }
+
+    func entry(forBundle bundle: String) -> CatalogEntry? {
+        cachedEntries.first { $0.bundleID == bundle }
     }
 
     func removeSource(_ url: String) {
@@ -114,14 +181,16 @@ final class CatalogStore {
         let sources = self.sources
         var result = CatalogLoadResult(sources: sources)
         var collected: [CatalogEntry] = []
+        var collectedNews: [CatalogNews] = []
         var errors: [(url: String, message: String)] = []
 
-        await withTaskGroup(of: (CatalogSource, [CatalogEntry], String?).self) { group in
+        await withTaskGroup(of: (CatalogSource, [CatalogEntry], [CatalogNews], String?).self) { group in
             for source in sources {
                 group.addTask { await Self.fetch(source: source) }
             }
-            for await (source, apps, error) in group {
+            for await (source, apps, news, error) in group {
                 collected.append(contentsOf: apps)
+                collectedNews.append(contentsOf: news)
                 if let error {
                     errors.append((url: source.url, message: error))
                 } else if !apps.isEmpty {
@@ -140,29 +209,39 @@ final class CatalogStore {
             .filter { seen.insert("\($0.bundleID)|\($0.version)|\($0.downloadURL)").inserted }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         result.errors = errors
+        result.news = collectedNews
+        cachedEntries = result.apps
+        cachedNews = collectedNews
         return result
     }
 
-    private static func fetch(source: CatalogSource) async -> (CatalogSource, [CatalogEntry], String?) {
-        guard let url = URL(string: source.url) else { return (source, [], "invalid URL") }
+    private static func fetch(source: CatalogSource) async -> (CatalogSource, [CatalogEntry], [CatalogNews], String?) {
+        guard let url = URL(string: source.url) else { return (source, [], [], "invalid URL") }
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
         request.setValue("SideBot/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-                return (source, [], "HTTP \(http.statusCode)")
+                return (source, [], [], "HTTP \(http.statusCode)")
             }
             guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                return (source, [], "not a repo.json")
+                return (source, [], [], "not a repo.json")
             }
             let feedName = (object["name"] as? String) ?? source.name
             let apps = (object["apps"] as? [[String: Any]] ?? []).compactMap { app -> CatalogEntry? in
                 return entry(from: app, source: source, feedName: feedName)
             }
-            return (source, apps, nil)
+            let news = (object["news"] as? [[String: Any]] ?? []).compactMap { item -> CatalogNews? in
+                let title = (item["title"] as? String) ?? (item["name"] as? String) ?? ""
+                guard !title.isEmpty else { return nil }
+                let caption = (item["caption"] as? String) ?? (item["content"] as? String) ?? ""
+                let date = (item["date"] as? String) ?? (item["published"] as? String) ?? ""
+                return CatalogNews(title: title, caption: caption, date: date)
+            }
+            return (source, apps, news, nil)
         } catch {
-            return (source, [], error.localizedDescription)
+            return (source, [], [], error.localizedDescription)
         }
     }
 

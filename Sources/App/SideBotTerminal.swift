@@ -50,11 +50,32 @@ enum SideBotTerminal {
                 Line("  ping             10.7.0.1:62078 і адреса сервера"),
                 Line("  files            вміст Documents/"),
                 Line("  linux            скрипт розгортання Linux / Docker + iOS-середовище"),
+                Line("  notify \"Заголовок\" \"Текст\"   локальне сповіщення"),
+                Line("  live \"Текст\" [%]             рядок і прогрес у Live Activity"),
                 Line("  clear            очистити консоль"),
             ]
 
         case "clear":
             return []
+
+        case "notify":
+            let args = arguments(argument)
+            let title = args.first?.isEmpty == false ? args[0] : "SideBot"
+            let body = args.count > 1 ? args.dropFirst().joined(separator: " ") : L10n.t("Готово", "Done")
+            BackgroundServices.notify(title: title, body: body, sound: true)
+            return [Line("✓ Сповіщення: \(title) — \(body)", "ok")]
+
+        case "live":
+            let args = arguments(argument)
+            guard let text = args.first, !text.isEmpty else {
+                return [Line("Використання: live \"Текст\" [0-100]", "err")]
+            }
+            let pct = args.count > 1 ? Int(args[1].replacingOccurrences(of: "%", with: "")) : nil
+            guard LiveActivityManager.shared.isEnabled else {
+                return [Line("Live Activity вимкнено. Увімкніть його в Налаштуваннях → Live Activity.", "err")]
+            }
+            LiveActivityManager.shared.updateLive(text: text, pct: pct)
+            return [Line("✓ Live Activity: \(text)\(pct.map { " · \($0)%" } ?? "")", "ok")]
 
         case "status":
             var lines: [Line] = []
@@ -140,10 +161,33 @@ enum SideBotTerminal {
         default:
             return [
                 Line("Невідома локальна команда: \(verb)", "err"),
-                Line("Локально працюють: help, status, apps, cert, ping, files, linux, clear.", "dim"),
+                Line("Локально працюють: help, status, apps, cert, ping, files, linux, notify, live, clear.", "dim"),
                 Line("Команду «\(command)» можна виконати на сервері — підключіть Minis/sidehost і перемкніть консоль на «Сервер».", "dim"),
             ]
         }
+    }
+
+    /// Splits a command's argument into words, honouring one level of double or single quotes.
+    static func arguments(_ text: String) -> [String] {
+        var result: [String] = []
+        var current = ""
+        var quote: Character?
+        for character in text {
+            if let active = quote {
+                if character == active { quote = nil } else { current.append(character) }
+            } else if character == "\"" || character == "'" {
+                quote = character
+            } else if character == " " || character == "\t" {
+                if !current.isEmpty {
+                    result.append(current)
+                    current = ""
+                }
+            } else {
+                current.append(character)
+            }
+        }
+        if !current.isEmpty { result.append(current) }
+        return result
     }
 
     @MainActor

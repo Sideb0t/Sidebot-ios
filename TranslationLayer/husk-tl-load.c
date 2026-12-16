@@ -1167,7 +1167,7 @@ static void patch_guest_code(uint8_t *code_rw, const uint8_t *code_rx, size_t le
         tl_log_line("patch: rewritten %zu 'mrs Xt, tpidr_el0' -> adrp stack guard", count_tpidr);
     }
     if (count_adrp > 0) {
-        tl_log_line("patch: remapped %zu 'adrp' data references -> StikDebug RW alias", count_adrp);
+        tl_log_line("patch: remapped %zu 'adrp' data references -> prewarmed JIT RW alias", count_adrp);
     }
 }
 #else
@@ -1272,7 +1272,7 @@ static bool load_library(const char *name, const uint8_t *file, size_t flen)
         return false;
     }
 
-    /* Allocate executable memory: try StikDebug prewarmed dual mapping first
+    /* Allocate executable memory: try prewarmed JIT prewarmed dual mapping first
      * (required on TXM devices), falling back to plain MAP_JIT. */
     tl_dual_mapping *stik = tl_find_stikdebug_prewarmed();
     uint8_t *base = NULL;
@@ -1286,7 +1286,7 @@ static bool load_library(const char *name, const uint8_t *file, size_t flen)
             base_rw = stik->rw_addr + g_prewarmed_used;
             g_prewarmed_used += need;
             is_stikdebug = true;
-            tl_log_line("jit: using StikDebug dual mapping (rx=%p rw=%p, %zu KiB)",
+            tl_log_line("jit: using the prewarmed dual mapping (rx=%p rw=%p, %zu KiB)",
                         base, base_rw, need / 1024);
         }
     }
@@ -1297,9 +1297,9 @@ static bool load_library(const char *name, const uint8_t *file, size_t flen)
                     PROT_READ | PROT_WRITE | PROT_EXEC,
                     MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
         if (base == MAP_FAILED) {
-            tl_log_line("load: JIT allocation failed (MAP_JIT %s, StikDebug %s); "
-                        "executable memory is the one thing this cannot run without",
-                        strerror(errno), stik ? "exhausted" : "not answering");
+            tl_log_line("load: JIT allocation failed (MAP_JIT %s, prewarmed region %s); "
+                        "falling back to the interpreter",
+                        strerror(errno), stik ? "exhausted" : "not available");
             free(flags);
             return false;
         }
@@ -1333,7 +1333,7 @@ static bool load_library(const char *name, const uint8_t *file, size_t flen)
         for (size_t i = 0; i < npages; i++) {
             if (flags[i] & TL_PAGE_W) nwrite++;
         }
-        tl_log_line("load: using StikDebug dual-mapped RW alias for %zu writable page(s) (no carving needed)", nwrite);
+        tl_log_line("load: using the prewarmed dual-mapped RW alias for %zu writable page(s) (no carving needed)", nwrite);
     }
 
     /* Copy the segments in. Executable and dual-mapped segments copy through base_rw;
@@ -1701,7 +1701,7 @@ static void *attempt_thread(void *arg)
     return NULL;
 }
 
-int husk_tl_attempt_start(const char *const *apks, int count, int seconds)
+static int attempt_begin(const char *const *apks, int count, int seconds, bool interp_only)
 {
     pthread_mutex_lock(&g_log_mutex);
     if (g_run.active && !g_run.finished) {
@@ -1719,7 +1719,13 @@ int husk_tl_attempt_start(const char *const *apks, int count, int seconds)
 
     /* Everything below runs on this thread: loading is synchronous, the
      * lifecycle gets its own thread so the runner returns to Swift. */
-    tl_log_line("=== attempt begins: %d APK(s) ===", count);
+    tl_log_line("=== attempt begins: %d APK(s)%s ===", count,
+                interp_only ? " (interpreter, no JIT)" : "");
+
+    /* No-JIT mode: newer apps (and everything built for a recent Android) pack arm64 native libraries, and
+     * loading them needs executable memory (MAP_JIT) that a sideloaded build does not have. The Dalvik
+     * interpreter does not need it, so this mode skips the native libraries and runs the app's DEX classes. */
+    if (interp_only) goto start_dex;
 
     char names[24][96], apk_of[24][512];
     char err[192] = {0};
@@ -1755,9 +1761,8 @@ int husk_tl_attempt_start(const char *const *apks, int count, int seconds)
     }
     if (!load_library(names[primary], bytes, blen)) {
         free(bytes);
-        tl_log_line("attempt: the primary library could not be loaded");
-        attempt_stop(0);
-        return 0;
+        tl_log_line("attempt: the primary library could not be loaded -- continuing in the Dalvik interpreter without JIT");
+        goto start_dex;
     }
     g_run.libs[g_run.nlibs - 1].file = bytes;
     g_run.libs[g_run.nlibs - 1].file_len = blen;
@@ -1917,9 +1922,102 @@ start_dex:
         tl_loader_frame_posted();
         tl_log_line("dex: initial frame rendered and posted");
     } else {
-        tl_log_line("dex: no supported game view class found in APK");
-        attempt_stop(0);
-        return 0;
+        /* Generic interpreter entry: find the launcher Activity (or any Activity subclass) in the DEX, create
+         * it, call its lifecycle methods and, when it draws, hand it to the frame pump as the current view. */
+        tl_dex_context *dx = g_run.dex_ctx;
+        tl_dex_class *activity_class = NULL;
+        tl_dex_class *view_class = NULL;
+        for (int i = 0; i < dx->num_classes && !activity_class; i++) {
+            tl_dex_class *c = dx->classes[i];
+            if (!c || !c->descriptor) continue;
+            if (strstr(c->descriptor, "MainActivity;")) { activity_class = c; break; }
+        }
+        for (int i = 0; i < dx->num_classes && !activity_class; i++) {
+            tl_dex_class *c = dx->classes[i];
+            if (!c || !c->descriptor) continue;
+            int depth = 0;
+            for (tl_dex_class *k = c; k && depth < 16; k = k->super_class, depth++) {
+                const char *super = k->super_descriptor;
+                if (super && strstr(super, "/Activity;")) { activity_class = c; break; }
+            }
+            if (!activity_class && c->super_descriptor && strstr(c->super_descriptor, "Activity")) {
+                activity_class = c;
+            }
+        }
+        for (int i = 0; i < dx->num_classes && !view_class; i++) {
+            tl_dex_class *c = dx->classes[i];
+            if (!c || c == activity_class) continue;
+            if (tl_dex_find_method(c, "onDraw", NULL)) view_class = c;
+        }
+        if (!activity_class && !view_class) {
+            tl_log_line("dex: no Activity or View class found in the APK -- the interpreter has nothing to start");
+            attempt_stop(1);
+            return 0;
+        }
+        if (activity_class) {
+            tl_log_line("dex: interpreter entry Activity %s", activity_class->descriptor);
+            tl_dex_object *activity_obj = tl_dex_alloc_object(activity_class);
+            dx->current_activity = activity_obj;
+            tl_dex_method *init_m = tl_dex_find_method(activity_class, "<init>", NULL);
+            if (init_m) {
+                tl_dex_val args[2];
+                memset(args, 0, sizeof(args));
+                args[0].l = activity_obj;
+                tl_dex_invoke(dx, init_m, args, 1, NULL);
+            }
+            tl_dex_method *create_m = tl_dex_find_method(activity_class, "onCreate", NULL);
+            if (create_m) {
+                tl_dex_val args[2];
+                memset(args, 0, sizeof(args));
+                args[0].l = activity_obj;
+                tl_dex_invoke(dx, create_m, args, 2, NULL);
+            }
+            tl_dex_method *start_m = tl_dex_find_method(activity_class, "onStart", NULL);
+            if (start_m) {
+                tl_dex_val args[2];
+                memset(args, 0, sizeof(args));
+                args[0].l = activity_obj;
+                tl_dex_invoke(dx, start_m, args, 1, NULL);
+            }
+            tl_dex_method *resume_m = tl_dex_find_method(activity_class, "onResume", NULL);
+            if (resume_m) {
+                tl_dex_val args[2];
+                memset(args, 0, sizeof(args));
+                args[0].l = activity_obj;
+                tl_dex_invoke(dx, resume_m, args, 1, NULL);
+            }
+            if (!view_class && tl_dex_find_method(activity_class, "onDraw", NULL)) view_class = activity_class;
+        }
+        if (view_class) {
+            tl_log_line("dex: interpreter view %s", view_class->descriptor);
+            tl_dex_object *view_obj = dx->current_view;
+            if (!view_obj || view_obj->clazz != view_class) {
+                view_obj = tl_dex_alloc_object(view_class);
+                tl_dex_method *init_v = tl_dex_find_method(view_class, "<init>", NULL);
+                if (init_v) {
+                    tl_dex_val args[2];
+                    memset(args, 0, sizeof(args));
+                    args[0].l = view_obj;
+                    args[1].l = dx->current_activity;
+                    tl_dex_invoke(dx, init_v, args, 2, NULL);
+                }
+            }
+            dx->current_view = view_obj;
+            tl_dex_method *size_m = tl_dex_find_method(view_class, "onSizeChanged", NULL);
+            if (size_m) {
+                tl_dex_val args[5];
+                memset(args, 0, sizeof(args));
+                args[0].l = view_obj;
+                args[1].i = 540;
+                args[2].i = 960;
+                tl_dex_invoke(dx, size_m, args, 5, NULL);
+            }
+        }
+        tl_loader_frame_posted();
+        tl_log_line("dex: interpreter started %d class(es), activity=%s view=%s",
+                    dx->num_classes,
+                    activity_class ? activity_class->descriptor : "none",
+                    view_class ? view_class->descriptor : "none");
     }
 
     if (pthread_create(&g_run.thread, NULL, attempt_thread,
@@ -1930,6 +2028,16 @@ start_dex:
     }
     pthread_detach(g_run.thread);
     return 0;
+}
+
+int husk_tl_attempt_start(const char *const *apks, int count, int seconds)
+{
+    return attempt_begin(apks, count, seconds, false);
+}
+
+int husk_tl_attempt_start_interp(const char *const *apks, int count, int seconds)
+{
+    return attempt_begin(apks, count, seconds, true);
 }
 
 bool husk_tl_attempt_done(int *exit_code)

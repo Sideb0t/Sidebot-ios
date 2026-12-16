@@ -26,6 +26,8 @@ struct ContainerAppSettings: View {
     @State private var longitude = ""
     @State private var locationLabel = ""
     @State private var showMap = false
+    @State private var phoneBusy = false
+    @State private var phoneMessage = ""
 
     private var activeROM: RomProfile { roms.current }
 
@@ -33,6 +35,7 @@ struct ContainerAppSettings: View {
         NavigationStack {
             Form {
                 launchSection
+                phoneSection
                 identitySection
                 locationSection
                 dataSection
@@ -80,6 +83,44 @@ struct ContainerAppSettings: View {
     }
 
     // MARK: Sections
+
+    /// «Встановити на iPhone»: ZSign signs the container's .app with the imported certificate and the in-process
+    /// sideloader uploads it to installation_proxy — the same path the SideBot page uses for a phone install.
+    private var phoneSection: some View {
+        Section {
+            Button {
+                phoneBusy = true
+                phoneMessage = L10n.t("Підписую ZSign і встановлюю на iPhone…", "Signing with ZSign and installing on the iPhone…")
+                Task { @MainActor in
+                    let result = await PhoneInstaller.installToPhone(app) { line in
+                        Task { @MainActor in phoneMessage = line }
+                    }
+                    phoneBusy = false
+                    switch result {
+                    case .success(let text):
+                        phoneMessage = L10n.t("Встановлено на iPhone: \(app.displayName)", "Installed on the iPhone: \(app.displayName)")
+                        model.statusLine = text
+                    case .failure(let failure):
+                        phoneMessage = failure.message
+                    }
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    if phoneBusy { ProgressView().controlSize(.small) }
+                    Label(L10n.t("Встановити на iPhone", "Install on the iPhone"), systemImage: "iphone.and.arrow.forward")
+                }
+            }
+            .disabled(phoneBusy)
+            if !phoneMessage.isEmpty {
+                Text(phoneMessage).font(.caption2).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text(L10n.t("На iPhone", "On the iPhone"))
+        } footer: {
+            Text(L10n.t("Підписує цей .app сертифікатом із Keychain (ZSign) і встановлює через вбудований sideloader без VPN.",
+                        "Signs this .app with the Keychain certificate (ZSign) and installs it through the built-in sideloader, no VPN."))
+        }
+    }
 
     private var launchSection: some View {
         Section {

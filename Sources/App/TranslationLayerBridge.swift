@@ -73,6 +73,19 @@ enum TLBridge {
         return started == 0
     }
 
+    /// The no-JIT attempt: run the APK's DEX classes in the Dalvik interpreter without loading arm64 native
+    /// libraries into executable memory (which needs MAP_JIT). This is what lets an APK start on a sideloaded
+    /// build whose process has no JIT at all.
+    static func attemptStartInterp(paths: [String], seconds: Int) -> Bool {
+        let owned: [UnsafeMutablePointer<CChar>?] = paths.map { strdup($0) }
+        defer { owned.forEach { free($0) } }
+        let pointers: [UnsafePointer<CChar>?] = owned.map { UnsafePointer($0) }
+        let started = pointers.withUnsafeBufferPointer { buffer -> Int32 in
+            husk_tl_attempt_start_interp(buffer.baseAddress, Int32(buffer.count), Int32(seconds))
+        }
+        return started == 0
+    }
+
     static func attemptDone() -> (done: Bool, code: Int32) {
         var code: Int32 = 0
         let done = husk_tl_attempt_done(&code)

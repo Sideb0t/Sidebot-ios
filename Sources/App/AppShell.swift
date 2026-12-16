@@ -297,7 +297,7 @@ struct SideBotRootView: View {
                 .environmentObject(model)
         }
         .fullScreenCover(item: $android.attempt) { entry in
-            AndroidAttemptView(entry: entry)
+            AndroidAttemptView(entry: entry, interpOnly: android.attemptInterp)
         }
         .fullScreenCover(item: $model.gameBrowser) { request in
             GameBrowser(startURL: request.url)
