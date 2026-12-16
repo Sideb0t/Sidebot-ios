@@ -39,6 +39,52 @@ int sideloader_list_apps(const char *endpoint, const char *pairing_file, char *o
 int sideloader_install_app(const char *endpoint, const char *pairing_file, const char *app_dir,
                            char *out, int out_len);
 
+// ---- Apple ID, the developer portal and signing ----
+//
+// The same vendored isideload the shell sideloader signs in with: GrandSlam and its second factor through an
+// Anisette server, the team's App IDs, its certificates and profiles, and the signature that carries them. The
+// sign-in is kept in `storage` (the app's own folder), so later calls reuse Apple's developer token instead of
+// signing in — and asking for a code — again.
+//
+// A call that needs the person in front of the app publishes what it is waiting for as JSON and blocks until
+// `sidebot_apple_answer` hands it over:
+//   {"need":"2fa"|"choice"|"need_revoke"|"","text":"…","options":[{"value":"…","label":"…"}]}
+// `value` is `code:<6 digits>`, `sms:<id>`, `voice:<id>`, `devices`, `resend`, `abort`, or `revoke:<serial>`.
+
+/// The question a running call is waiting on. Always writes the JSON; 0 when something is pending, 1 when
+/// `need` is empty.
+int sidebot_apple_pending(char *out, int out_len);
+
+/// Hands the app's answer to the call that is waiting for it.
+int sidebot_apple_answer(const char *value, char *out, int out_len);
+
+/// Signs in through `anisette_url` (empty = the built-in list). Writes
+/// `{"ok":true,"apple_id":…,"team":…,"team_id":…,"expires":…}` and, when Apple already holds a certificate
+/// for this account's key, `"p12"` (base64) and `"p12_password"` for the app's own signer.
+int sidebot_apple_sign_in(const char *apple_id, const char *password, const char *anisette_url,
+                          const char *storage, char *out, int out_len);
+
+/// The saved sign-in, from disk only: `{"ok":true,"signed_in":…,"expired":…,"apple_id":…,"team":…,…}`.
+int sidebot_apple_state(const char *apple_id, const char *storage, char *out, int out_len);
+
+/// Forgets the account's token and signing key. Writes a one-line result.
+int sidebot_apple_sign_out(const char *apple_id, const char *storage, char *out, int out_len);
+
+/// The team's App IDs: `{"ok":true,"team":…,"items":[{"id":…,"bundle":…,"name":…,"expires":…,"mem":…}]}`.
+int sidebot_apple_app_ids(const char *apple_id, const char *storage, char *out, int out_len);
+
+/// The team's iOS certificates: `{"ok":true,"items":[{"serial":…,"name":…,"machine":…,"expires":…}]}`.
+int sidebot_apple_certificates(const char *apple_id, const char *storage, char *out, int out_len);
+
+/// Signs an `.ipa` or an unpacked `.app` for `udid` (empty = no device registration) with the account's own
+/// certificate, App ID and provisioning profile. Writes the signed bundle's folder and identity, plus the
+/// certificate as a `.p12` for ZSign.
+int sidebot_apple_sign(const char *apple_id, const char *storage, const char *app_path, const char *udid,
+                       const char *device_name, int memory, char *out, int out_len);
+
+/// Revokes a development certificate by serial.
+int sidebot_apple_revoke(const char *apple_id, const char *storage, const char *serial, char *out, int out_len);
+
 #ifdef __cplusplus
 }
 #endif

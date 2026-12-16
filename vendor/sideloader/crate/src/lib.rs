@@ -22,6 +22,11 @@ mod fail;
 mod tunnel;
 #[path = "../../../minis-sideloader/src/install.rs"]
 mod install;
+#[path = "../../../minis-sideloader/src/error_text.rs"]
+mod error_text;
+// Apple ID sign-in, App IDs, certificates, profiles and signing: the vendored isideload crate over the same
+// account the shell tool signs in with.
+mod apple;
 
 /// The console of the shell tool, replaced by stderr: inside an app there is no terminal to draw on, and the C
 /// functions are called from Swift where stdout goes nowhere. The lines land in the device log.
@@ -204,5 +209,164 @@ pub extern "C" fn sideloader_install_app(
             let mut connection = tunnel::open(addr, &path).await.map_err(|e| e.advice)?;
             install::install(&mut connection, app).await.map_err(|e| e.advice)
         })
+    })
+}
+
+// MARK: - Apple ID, App IDs, certificates and signing
+
+/// `{"need":"2fa"|"choice"|"need_revoke"|"","text":…,"options":[…]}` — what
+/// Apple is waiting for while a call runs. Always answers, even with nothing
+/// pending.
+#[no_mangle]
+pub extern "C" fn sidebot_apple_pending(out: *mut c_char, out_len: c_int) -> c_int {
+    let json = apple::pending_json();
+    write_out(out, out_len, &json);
+    if json.contains("\"need\":\"\"") {
+        1
+    } else {
+        0
+    }
+}
+
+/// The app's answer to the pending question: `code:123456`, `sms:<id>`,
+/// `voice:<id>`, `devices`, `resend`, `abort`, `revoke:<serial>`.
+#[no_mangle]
+pub extern "C" fn sidebot_apple_answer(value: *const c_char, out: *mut c_char, out_len: c_int) -> c_int {
+    let value = unsafe { text(value) }.unwrap_or("");
+    run(out, out_len, || {
+        if apple::answer(value) {
+            Ok("{\"ok\":true}".to_string())
+        } else {
+            Err("nothing is waiting for an answer".to_string())
+        }
+    })
+}
+
+/// Signs in to the Apple ID through an Anisette server, asking for the second
+/// factor through `sidebot_apple_pending`. Writes the team and, when Apple
+/// already holds a certificate for this account's key, that certificate as a
+/// `.p12` (base64) with its password.
+#[no_mangle]
+pub extern "C" fn sidebot_apple_sign_in(
+    apple_id: *const c_char,
+    password: *const c_char,
+    anisette_url: *const c_char,
+    storage: *const c_char,
+    out: *mut c_char,
+    out_len: c_int,
+) -> c_int {
+    run(out, out_len, || {
+        let apple_id = unsafe { text(apple_id) }.unwrap_or("");
+        let password = unsafe { text(password) }.unwrap_or("");
+        let anisette_url = unsafe { text(anisette_url) }.unwrap_or("");
+        let storage = unsafe { text(storage) }.unwrap_or("");
+        if storage.is_empty() {
+            return Err("no folder for the Apple ID was given".to_string());
+        }
+        runtime().block_on(apple::sign_in(apple_id, password, anisette_url, Path::new(storage)))
+    })
+}
+
+/// The saved sign-in for this account: `{"ok":true,"signed_in":…,…}`. No network.
+#[no_mangle]
+pub extern "C" fn sidebot_apple_state(
+    apple_id: *const c_char,
+    storage: *const c_char,
+    out: *mut c_char,
+    out_len: c_int,
+) -> c_int {
+    let apple_id = unsafe { text(apple_id) }.unwrap_or("");
+    let storage = unsafe { text(storage) }.unwrap_or("");
+    let json = apple::state(apple_id, Path::new(storage));
+    write_out(out, out_len, &json);
+    0
+}
+
+/// Forgets the saved token and the account's signing key.
+#[no_mangle]
+pub extern "C" fn sidebot_apple_sign_out(
+    apple_id: *const c_char,
+    storage: *const c_char,
+    out: *mut c_char,
+    out_len: c_int,
+) -> c_int {
+    let apple_id = unsafe { text(apple_id) }.unwrap_or("");
+    let storage = unsafe { text(storage) }.unwrap_or("");
+    let text = apple::sign_out(Path::new(storage), apple_id);
+    write_out(out, out_len, &text);
+    0
+}
+
+/// The team's App IDs on Apple's developer portal.
+#[no_mangle]
+pub extern "C" fn sidebot_apple_app_ids(
+    apple_id: *const c_char,
+    storage: *const c_char,
+    out: *mut c_char,
+    out_len: c_int,
+) -> c_int {
+    run(out, out_len, || {
+        let apple_id = unsafe { text(apple_id) }.unwrap_or("");
+        let storage = unsafe { text(storage) }.unwrap_or("");
+        runtime().block_on(apple::app_ids(apple_id, Path::new(storage)))
+    })
+}
+
+/// The team's iOS development certificates.
+#[no_mangle]
+pub extern "C" fn sidebot_apple_certificates(
+    apple_id: *const c_char,
+    storage: *const c_char,
+    out: *mut c_char,
+    out_len: c_int,
+) -> c_int {
+    run(out, out_len, || {
+        let apple_id = unsafe { text(apple_id) }.unwrap_or("");
+        let storage = unsafe { text(storage) }.unwrap_or("");
+        runtime().block_on(apple::certificates(apple_id, Path::new(storage)))
+    })
+}
+
+/// Signs an `.ipa` or an unpacked `.app` for `udid` with the account's own
+/// certificate, App ID and profile. Writes the signed bundle's id, name and
+/// folder, and the certificate as a `.p12` for the app's own signer.
+#[no_mangle]
+pub extern "C" fn sidebot_apple_sign(
+    apple_id: *const c_char,
+    storage: *const c_char,
+    app_path: *const c_char,
+    udid: *const c_char,
+    device_name: *const c_char,
+    memory: c_int,
+    out: *mut c_char,
+    out_len: c_int,
+) -> c_int {
+    run(out, out_len, || {
+        let apple_id = unsafe { text(apple_id) }.unwrap_or("");
+        let storage = unsafe { text(storage) }.unwrap_or("");
+        let app_path = unsafe { text(app_path) }.unwrap_or("");
+        let udid = unsafe { text(udid) }.unwrap_or("");
+        let device_name = unsafe { text(device_name) }.unwrap_or("");
+        if app_path.is_empty() {
+            return Err("no app was given to sign".to_string());
+        }
+        runtime().block_on(apple::sign(apple_id, Path::new(storage), app_path, udid, device_name, memory != 0))
+    })
+}
+
+/// Revokes a development certificate by serial, on the app's explicit answer.
+#[no_mangle]
+pub extern "C" fn sidebot_apple_revoke(
+    apple_id: *const c_char,
+    storage: *const c_char,
+    serial: *const c_char,
+    out: *mut c_char,
+    out_len: c_int,
+) -> c_int {
+    run(out, out_len, || {
+        let apple_id = unsafe { text(apple_id) }.unwrap_or("");
+        let storage = unsafe { text(storage) }.unwrap_or("");
+        let serial = unsafe { text(serial) }.unwrap_or("");
+        runtime().block_on(apple::revoke(apple_id, Path::new(storage), serial))
     })
 }

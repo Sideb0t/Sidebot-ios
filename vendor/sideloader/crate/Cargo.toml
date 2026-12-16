@@ -34,3 +34,17 @@ idevice = { path = "../../minis-sideloader/vendor/idevice", default-features = f
 # `install.rs` builds installation_proxy's options as a plist of its own.
 plist = "1.8"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net"] }
+# Apple ID sign-in, the developer portal and signing, the same vendored isideload the Rust sideloader in
+# vendor/minis-sideloader drives (MIT). `install` is off because the install goes over our own tunnel; fs-storage
+# keeps the signing key and anisette state in the app's own folder, where there is no keyring.
+isideload = { path = "../../minis-sideloader/vendor/isideload", default-features = false, features = [
+  "fs-storage",
+] }
+# The answers of the Apple side are JSON: the Swift side decodes one shape for every call.
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+base64 = "0.22"
+rootcause = "0.12"
+# isideload signs with apple-codesign-quick; the vendored copy signs ExtensionKit extensions in Extensions/ too.
+[patch.crates-io]
+apple-codesign-quick = { path = "../../minis-sideloader/vendor/apple-codesign-quick" }

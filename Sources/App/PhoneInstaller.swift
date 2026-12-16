@@ -132,6 +132,25 @@ enum PhoneInstaller {
 
     private static func installUnpacked(ipa: URL, work: URL,
                                         progress: ((String) -> Void)?) async -> Result<String, Failure> {
+        // With an Apple ID connected the .ipa is signed by Apple's own App ID and profile (the same path the shell
+        // sideloader takes), so the install matches the account instead of a certificate exported from somewhere.
+        if SideBotApple.savedEmail != nil {
+            let memory = (WebSettings.dictionary("sign_opts")["increased_memory"] as? Bool) ?? false
+            let result = await AppleIDJobs.installIPA(ipa, memory: memory) { line in
+                progress?(line)
+            }
+            switch result {
+            case .success(let text):
+                return .success(text)
+            case .failure(let message):
+                // A live Apple session that refused is the answer; without one, the certificate path below can
+                // still sign, and its error is the one worth showing when both fail.
+                if SideBotApple.isSignedIn {
+                    return .failure(Failure(message: message))
+                }
+                progress?(message)
+            }
+        }
         let fm = FileManager.default
         let unpack = work.appendingPathComponent("unpack", isDirectory: true)
         progress?(L10n.t("Розпаковую .ipa…", "Unpacking the .ipa…"))

@@ -326,6 +326,14 @@ final class SideBotModel: ObservableObject {
         updateLiveActivity()
     }
 
+    /// Re-reads what is on this phone after a sign-in changed it (Apple's certificate in the Keychain, a profile)
+    /// and tells the page.
+    func refreshCertificateState() {
+        certificate = CertificateStore.shared.info
+        updateLiveActivity()
+        webController?.pushState()
+    }
+
     // MARK: Install
 
     func install(fileURL: URL) async -> String? {

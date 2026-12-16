@@ -69,6 +69,9 @@ final class MiniappJobs {
         var logs: [String] = []
         var kind: String = ""
         var createdAt = Date()
+        /// What the job is waiting for from the person: `need_2fa`, `need_choice`, `need_revoke`, or empty.
+        var need: String = ""
+        var options: [[String: String]] = []
     }
 
     private var jobs: [String: Job] = [:]
@@ -77,6 +80,18 @@ final class MiniappJobs {
 
     func start(kind: String, label: String,
                work: @escaping @MainActor (@escaping (String, Int?) -> Void) async -> (Bool, String)) -> String {
+        begin(kind: kind, label: label) { _, report in await work(report) }
+    }
+
+    /// The same, with the job id handed to the work: a job that waits for a person (an Apple ID's 2FA code) has
+    /// to publish its question through `setNeed` under its own id.
+    func start(kind: String, label: String,
+               work: @escaping @MainActor (String, @escaping (String, Int?) -> Void) async -> (Bool, String)) -> String {
+        begin(kind: kind, label: label, work: work)
+    }
+
+    private func begin(kind: String, label: String,
+                       work: @escaping @MainActor (String, @escaping (String, Int?) -> Void) async -> (Bool, String)) -> String {
         let id = "j-" + String(UUID().uuidString.prefix(8)).lowercased()
         jobs[id] = Job(status: "running", text: label, pct: 0, logs: [], kind: kind, createdAt: Date())
         prune()
@@ -91,12 +106,14 @@ final class MiniappJobs {
                     self.jobs[id] = job
                 }
             }
-            let result = await work(report)
+            let result = await work(id, report)
             await MainActor.run {
                 guard var job = self.jobs[id] else { return }
                 job.status = result.0 ? "done" : "failed"
                 job.text = result.1
                 job.pct = result.0 ? 100 : job.pct
+                job.need = ""
+                job.options = []
                 job.logs.append(result.1)
                 self.jobs[id] = job
             }
@@ -107,7 +124,33 @@ final class MiniappJobs {
     func statusPayload(_ id: String) -> [String: Any]? {
         guard let job = jobs[id] else { return nil }
         return ["ok": true, "status": job.status, "text": job.text, "pct": job.pct,
-                "logs": job.logs, "kind": job.kind]
+                "logs": job.logs, "kind": job.kind, "need": job.need, "options": job.options]
+    }
+
+    /// The job is waiting for the person: the page polls this as `status` and draws the code field or the choice
+    /// buttons. An empty `need` puts the job back to running while the call carries on.
+    func setNeed(_ id: String, _ need: String, text: String = "", options: [[String: String]] = []) {
+        guard var job = jobs[id] else { return }
+        job.need = need
+        job.options = options
+        if !need.isEmpty {
+            job.status = need
+            if !text.isEmpty, job.text != text {
+                job.text = text
+                job.logs.append(text)
+                if job.logs.count > 80 { job.logs.removeFirst(job.logs.count - 80) }
+            }
+        } else if job.status != "running", job.status != "done", job.status != "failed" {
+            job.status = "running"
+            job.text = L10n.t("Продовжую…", "Continuing…")
+        }
+        jobs[id] = job
+    }
+
+    /// Whether a job is still running (the page polls it until it is not).
+    func isRunning(_ id: String) -> Bool {
+        guard let job = jobs[id] else { return false }
+        return job.status == "running" || job.need != ""
     }
 
     private func prune() {

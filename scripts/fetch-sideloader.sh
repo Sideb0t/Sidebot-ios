@@ -58,7 +58,7 @@ verify_real() {
     echo "the stub text is inside $archive" >&2
     return 1
   fi
-  for marker in sideloader_check_connection sideloader_list_apps sideloader_install_app /PublicStaging createListener; do
+  for marker in sideloader_check_connection sideloader_list_apps sideloader_install_app /PublicStaging createListener sidebot_apple_sign_in sidebot_apple_sign; do
     if ! grep -a -q -F "$marker" "$archive"; then
       echo "$marker is not in $archive ($size bytes)" >&2
       return 1
@@ -79,8 +79,12 @@ build_real() {
   fi
   [ -f "$CRATE/Cargo.toml" ] || { echo "no crate at $CRATE" >&2; return 1; }
   [ -d "$SRC/vendor/idevice" ] || { echo "no vendored idevice at $SRC/vendor/idevice" >&2; return 1; }
-  [ -f "$SRC/src/tunnel.rs" ] && [ -f "$SRC/src/install.rs" ] && [ -f "$SRC/src/fail.rs" ] ||
-    { echo "$SRC is missing tunnel.rs / install.rs / fail.rs" >&2; return 1; }
+  [ -f "$SRC/src/tunnel.rs" ] && [ -f "$SRC/src/install.rs" ] && [ -f "$SRC/src/fail.rs" ] && [ -f "$SRC/src/error_text.rs" ] ||
+    { echo "$SRC is missing tunnel.rs / install.rs / fail.rs / error_text.rs" >&2; return 1; }
+  # The Apple half: the account, the portal and the signature live in the vendored isideload this crate depends on
+  # by path, beside the vendored idevice.
+  [ -d "$SRC/vendor/isideload/src" ] || { echo "no vendored isideload at $SRC/vendor/isideload" >&2; return 1; }
+  [ -d "$SRC/vendor/apple-codesign-quick/src" ] || { echo "no vendored apple-codesign-quick at $SRC/vendor/apple-codesign-quick" >&2; return 1; }
 
   local log="$WORK/cargo-build.log" built="$WORK/target/$TARGET/release/libsideloader_ios.a"
   echo "cargo build --release --target $TARGET (log: $log)"

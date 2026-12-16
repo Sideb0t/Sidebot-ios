@@ -6737,10 +6737,11 @@ if(!S.loaded){ refreshState(); }
   var backBtn = document.getElementById('obBackBtn');
   var pairInput = document.getElementById('obPairFile');
   var reopenBtn = document.getElementById('obReopenBtn');
-  /* In SideBot.ipa there is no Apple-ID login: the bundled backend answers `provision_start` with a refusal and
-     signing is done with the user's own .p12 (+ .mobileprovision). The native side pushes its signing state over
-     the app bridge, so this step can show what is actually configured instead of inviting a password that could
-     never be used. */
+  /* The Apple ID step is the real one inside SideBot.ipa too: the app signs in through an Anisette server with
+     Apple's GrandSlam (the same code the shell sideloader runs), asks for the 2FA code here, and Apple issues the
+     certificate, the App ID and the profile the install carries. The native side answers `provision_start` with a
+     job whose status carries need_2fa / need_choice / need_revoke, exactly like the server, so this step and the
+     profiles screen need no separate path. */
   window.__sbNativeCert = window.__sbNativeCert || null;
   try{
     if(window.sidebot && typeof window.sidebot.onState === 'function'){
@@ -6753,7 +6754,8 @@ if(!S.loaded){ refreshState(); }
     }
   }catch(e){}
   function obSignsItself(){
-    return !!(window.__sbNativeHost || (typeof S !== 'undefined' && S.backend === 'local'));
+    // Only a backend that cannot reach Apple (an old build) falls back to the .p12 import step.
+    return (typeof S !== 'undefined' && S.apple_signin === false);
   }
   function obCert(){
     var c = window.__sbNativeCert;

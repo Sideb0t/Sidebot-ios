@@ -365,10 +365,20 @@ final class LocalBotServer {
             }
 
         case ("POST", "/miniapp-api/2fa"), ("POST", "/miniapp-api/2fa-choice"), ("POST", "/miniapp-api/revoke"):
-            completion(200, "application/json; charset=utf-8",
-                       Self.jsonData(["ok": false,
-                                      "text": L10n.t("Вхід в Apple ID у локальному бекенді не виконується: тут немає сесії Apple.",
-                                                     "Apple ID sign-in does not run in the local backend: there is no Apple session here.")]))
+            Task { @MainActor in
+                // Apple is waiting: the code the person typed, the way they want the code sent, or which certificate
+                // to revoke. The answer goes to the Rust call that is blocked on it.
+                let body = request.json ?? [:]
+                let job = (body["job"] as? String) ?? ""
+                let value = LocalBotServer.appleAnswer(path: request.path, body: body)
+                let accepted = SideBotApple.answer(value)
+                if accepted, !job.isEmpty { MiniappJobs.shared.setNeed(job, "") }
+                let text = accepted
+                    ? L10n.t("Прийнято", "Accepted")
+                    : L10n.t("Нічого не чекає на відповідь: спробуйте ще раз.", "Nothing is waiting for an answer: try again.")
+                completion(accepted ? 200 : 400, "application/json; charset=utf-8",
+                           Self.jsonData(["ok": accepted, "text": text]))
+            }
 
         case ("POST", "/miniapp-api/refresh_all"):
             Task { @MainActor in
@@ -614,6 +624,35 @@ final class LocalBotServer {
     private static func formatSize(_ bytes: Int64) -> String {
         guard bytes > 0 else { return "" }
         return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    /// A day, as the page's rows show it: `2026-12-23`.
+    static func shortDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
+    /// The answer to what Apple is waiting for, in the shape the Rust side reads.
+    static func appleAnswer(path: String, body: [String: Any]) -> String {
+        let code = ((body["code"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        switch path {
+        case "/miniapp-api/2fa":
+            return "code:\(code)"
+        case "/miniapp-api/revoke":
+            let choice = ((body["choice"] as? String) ?? "0").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard choice != "0", choice != "" else { return "abort" }
+            // The page confirms with 1: the first certificate the sign-in offered is the one revoked.
+            let pending = SideBotApple.pending()
+            if let serial = pending?.options.first(where: { $0.value.hasPrefix("revoke:") })?.value {
+                return serial
+            }
+            return "revoke:\(choice)"
+        default:
+            let choice = ((body["choice"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if choice == "CODE" { return "code:\(code)" }
+            return choice.isEmpty ? "abort" : choice
+        }
     }
 
     // MARK: Screen tools (agent.html, the terminal tab)
@@ -1192,9 +1231,34 @@ final class LocalBotServer {
             return ["ok": true, "items": items]
 
         case "app_ids":
+            if SideBotApple.isSignedIn {
+                switch await AppleIDJobs.blocking({ SideBotApple.appIDs() }) {
+                case .success(let answer):
+                    let items = answer.items.map { row -> [String: Any] in
+                        var meta = row.bundle
+                        if let expires = row.expires {
+                            meta += " · " + Self.shortDate(expires)
+                        }
+                        if row.memory { meta += " · RAM+" }
+                        return ["name": row.name,
+                                "meta": meta,
+                                "bundle_id": row.bundle,
+                                "first": String(row.name.prefix(1)).uppercased(),
+                                "mem": row.memory]
+                    }
+                    let text = L10n.t("\(items.count) App IDs на Apple ID \(SideBotApple.savedEmail ?? "") · team \(answer.team). Apple дозволяє близько 10 на тиждень.",
+                                      "\(items.count) App IDs on \(SideBotApple.savedEmail ?? "the account") · team \(answer.team). Apple allows about 10 a week.")
+                    return ["ok": true, "text": text, "items": items]
+                case .failure(let failure):
+                    let local = appIDItems()
+                    return ["ok": false,
+                            "text": L10n.t("Apple не відповів: \(failure.message)", "Apple did not answer: \(failure.message)"),
+                            "items": local]
+                }
+            }
             let items = appIDItems()
-            let text = L10n.t("App IDs: \(items.count) бандлів із контейнера й iPhone. Позначка RAM+ зберігається локально.",
-                              "App IDs: \(items.count) bundles from the container and the iPhone. RAM+ is stored locally.")
+            let text = L10n.t("Це бандли з контейнера й iPhone. Справжні App IDs Apple покаже після входу в Apple ID.",
+                              "These are the container's and the iPhone's bundles. Apple's real App IDs appear after signing in.")
             return ["ok": true, "text": text, "items": items]
 
         case "appid_more_ram", "app_more_ram":
@@ -1229,10 +1293,46 @@ final class LocalBotServer {
                                          "Active certificate: \(CertificateStore.shared.info?.teamID ?? "—")"),
                                   extra: ["items": certItems()])
             }
+            if SideBotApple.isSignedIn {
+                switch await AppleIDJobs.blocking({ SideBotApple.certificates() }) {
+                case .success(let rows):
+                    let activeTeam = CertificateStore.shared.info?.teamID ?? ""
+                    var items: [[String: Any]] = rows.map { row in
+                        var meta = row.machine.isEmpty ? row.name : "\(row.name) · \(row.machine)"
+                        meta += " · " + L10n.t("серійний ", "serial ") + row.serial
+                        if let expires = row.expires {
+                            meta += " · " + L10n.t("до ", "until ") + Self.shortDate(expires)
+                        }
+                        // Apple's own rows are not removable from here: the certificate this phone signs with is the
+                        // Keychain row below, and revoking one is done from the sign-in, where the warning is.
+                        return ["cid": "builtin",
+                                "name": row.name,
+                                "meta": meta,
+                                "active": !activeTeam.isEmpty && row.serial.hasSuffix(activeTeam) ? true : false,
+                                "serial": row.serial]
+                    }
+                    // The identity this phone actually signs with: the Keychain certificate, when there is one.
+                    if !activeTeam.isEmpty {
+                        items.insert(["cid": "keychain",
+                                      "name": L10n.t("Сертифікат у Keychain (SideBot підписує ним)",
+                                                     "Certificate in the Keychain (SideBot signs with it)"),
+                                      "meta": "Team \(activeTeam)",
+                                      "active": true], at: 0)
+                    }
+                    return ["ok": true,
+                            "text": L10n.t("\(rows.count) сертифікатів Apple на цьому акаунті. Підписує SideBot своїм ключем — він у Keychain.",
+                                           "\(rows.count) Apple certificates on this account. SideBot signs with its own key, kept in the Keychain."),
+                            "items": items]
+                case .failure(let failure):
+                    return ["ok": false,
+                            "text": L10n.t("Apple не відповів: \(failure.message)", "Apple did not answer: \(failure.message)"),
+                            "items": certItems()]
+                }
+            }
             let items = certItems()
             let text = items.isEmpty
-                ? L10n.t("Сертифікат ще не імпортовано. Налаштування → Імпорт .p12.",
-                         "No certificate imported yet. Settings → Import .p12.")
+                ? L10n.t("Сертифіката ще немає. Увійдіть в Apple ID — Certificate Wizard видасть його сам.",
+                         "No certificate yet. Sign in to the Apple ID and it is issued on the first install.")
                 : L10n.t("Сертифікат зберігається в Keychain і використовується ZSign для підпису.",
                          "The certificate is kept in the Keychain and used by ZSign for signing.")
             return ["ok": true, "text": text, "items": items]
@@ -1241,16 +1341,27 @@ final class LocalBotServer {
             let screen = string(body, "screen")
             switch screen {
             case "appids":
-                return ["ok": true, "text": "", "items": appIDItems()]
+                return await perform(action: "app_ids", body: body)
             case "certs":
-                return ["ok": true, "text": "", "items": certItems()]
+                return await perform(action: "certs", body: body)
             case "pairings":
                 let items = pairingItems()
                 return ["ok": true, "text": items.isEmpty ? L10n.t("Файлів парування немає.", "No pairing files.") : "", "items": items]
             case "anisette":
-                return ["ok": true, "text": L10n.t("Anisette-сервер обслуговує вхід в Apple ID; локальний бекенд його не запускає.",
-                                                  "The Anisette server serves Apple ID sign-in; the local backend does not run one."),
-                        "items": []]
+                // The servers the sign-in can go through, and the one the page picked.
+                let current = SideBotApple.anisetteURL
+                let items: [[String: Any]] = SideBotApple.servers.enumerated().map { index, url in
+                    ["name": url.replacingOccurrences(of: "https://", with: ""),
+                     "meta": index == 0
+                        ? L10n.t("швидкий і живий · натисніть, щоб вибрати", "fast and alive · tap to use")
+                        : L10n.t("натисніть, щоб вибрати", "tap to use"),
+                     "anisette_url": url,
+                     "active": url == current]
+                }
+                return ["ok": true,
+                        "text": L10n.t("Anisette-сервер видає Apple ідентичність Mac для входу. Зараз: \(current)",
+                                       "The Anisette server makes the Mac identity Apple expects. Now: \(current)"),
+                        "items": items]
             default:
                 return ["ok": true, "text": "", "items": []]
             }
@@ -1409,9 +1520,25 @@ final class LocalBotServer {
                          "Pairing file: Documents/Pairing/\(files.first ?? ""). Installation uses the sideloader without a VPN.")
             return ["ok": !files.isEmpty, "text": text]
 
-        case "provision_start", "logout_profile", "edit_profile", "delete_profile", "set_profile":
-            return ["ok": false, "text": L10n.t("Профілі Apple ID створюються сервером з сесією Apple; локальний бекенд працює з уже імпортованим .p12.",
-                                               "Apple ID profiles are made by a server with an Apple session; the local backend uses the imported .p12.")]
+        case "provision_start":
+            // The Apple ID form: a real GrandSlam sign-in through the chosen Anisette server, with the 2FA code
+            // asked on this job.
+            return AppleIDJobs.signIn(label: string(body, "label"),
+                                      appleID: string(body, "apple_id"),
+                                      password: string(body, "password"),
+                                      anisetteURL: string(body, "anisette_url"),
+                                      udid: string(body, "udid"))
+
+        case "logout_profile", "delete_profile":
+            let result = SideBotApple.signOut()
+            model.refreshCertificateState()
+            return stateReply(L10n.t("Вийшли з Apple ID: \(result)", "Signed out of the Apple ID: \(result)"),
+                              extra: ["profiles": []])
+
+        case "edit_profile", "set_profile":
+            // One account per phone: the Apple ID is the session, not a list of profiles.
+            return stateReply(L10n.t("Профіль вибрано: \(SideBotApple.statusLine)",
+                                     "Profile selected: \(SideBotApple.statusLine)"))
 
         case "mcp_status":
             return MCPServer.shared.statusPayload
@@ -1528,9 +1655,33 @@ final class LocalBotServer {
         let settings = WebSettings.all()
         let team = model.certificate?.teamID ?? ""
         let configured = CertificateStore.shared.isConfigured
-        let profiles: [[String: Any]] = configured
-            ? [["id": "keychain", "name": team.isEmpty ? "Certificate" : "Team \(team)", "team": team]]
-            : []
+        let profiles: [[String: Any]] = {
+            let apple = SideBotApple.state()
+            guard let email = SideBotApple.savedEmail, !email.isEmpty else {
+                return configured
+                    ? [["id": "keychain", "name": team.isEmpty ? "Certificate" : "Team \(team)", "team": team]]
+                    : []
+            }
+            var row: [String: Any] = ["id": email, "apple_id": email,
+                                      "label": apple.team.isEmpty ? email : apple.team,
+                                      "name": apple.team.isEmpty ? email : apple.team,
+                                      "team": apple.teamID,
+                                      "authed": apple.signedIn]
+            if let expires = apple.expires {
+                row["expires"] = formatter.string(from: expires)
+            }
+            return [row]
+        }()
+        let appleState: [String: Any] = {
+            let apple = SideBotApple.state()
+            var row: [String: Any] = ["signed_in": apple.signedIn,
+                                      "expired": apple.expired,
+                                      "email": SideBotApple.savedEmail ?? "",
+                                      "team": apple.team,
+                                      "team_id": apple.teamID]
+            if let expires = apple.expires { row["expires"] = formatter.string(from: expires) }
+            return row
+        }()
         let autoDict = (settings["auto"] as? [String: Any]) ?? ["on": true, "days": 5, "hours": 1, "last": "", "n": 0]
         let cellNames = (settings["cell_names"] as? [String: Any]) ?? ["off": "TurnOffData", "on": "TurnOnData"]
         let cellDelays = (settings["cell_delays"] as? [String: Any]) ?? ["off": 1, "on": 1]
@@ -1552,6 +1703,9 @@ final class LocalBotServer {
             "cert": ["n": model.certificateDays, "a": team],
             "profiles": profiles,
             "current_profile": team,
+            "apple": appleState,
+            "anisette_url": SideBotApple.anisetteURL,
+            "apple_signin": true,
             "auto": autoDict,
             "cell": WebSettings.bool("cell"),
             "ask": WebSettings.bool("ask_signopts"),

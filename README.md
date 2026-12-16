@@ -123,9 +123,33 @@ the loopback tunnel answers, then the port `_remotepairing._tcp` / `_apple-mobde
 link (resolved to `host:port` through `NWConnection`), then this phone's own Wi-Fi address with 49152, then
 loopback.
 
+### Apple ID, certificates and signing
+
+The same library also carries the Apple half — `vendor/sideloader/crate/src/apple.rs` over the vendored
+`isideload` crate (`vendor/minis-sideloader/vendor/isideload`, MIT), the one the shell sideloader signs in with:
+
+- **Sign-in** — GrandSlam with the password and Apple's second factor through an Anisette server. The token Apple
+  issues is kept in `Documents/AppleID/<email>/session.json` beside the account's signing key, so later calls reuse
+  it instead of asking for a code again (Apple rate-limits full sign-ins).
+- **The second factor and the rest of the questions** — a code, which way to send it, or which certificate to
+  revoke — are published as JSON by `sidebot_apple_pending` and answered by `sidebot_apple_answer`, so a call can
+  wait for a person. `Sources/App/AppleIDJobs.swift` turns them into the page's job statuses (`need_2fa`,
+  `need_choice`, `need_revoke`) and feeds `/miniapp-api/2fa`, `/2fa-choice` and `/revoke` back in; the onboarding
+  step and the profiles screen therefore need no separate path.
+- **App IDs, certificates and profiles** — `sidebot_apple_app_ids` / `sidebot_apple_certificates` read the team's
+  records from the developer portal, and `sidebot_apple_sign` registers the device, asks Apple for the profile and
+  signs the bundle with the account's own certificate. The signed `.app` then goes to the phone through the same
+  installation_proxy path as any other install.
+- **ZSign's identity** — the certificate Apple holds for the account's key comes back as a `.p12` and goes into the
+  app's Keychain, so container guests and re-signs use the same identity as the phone installs.
+
+Without a connected Apple ID the app still signs with an imported `.p12` (Settings → Import `.p12`) and says so.
+
 ## Known limits, stated rather than implied
 
 - Guest apps must be signed with the **same certificate** SideBot itself is installed with.
+- A free Apple ID gives 7-day certificates and about ten App IDs a week; SideBot says so instead of hiding it.
+- Revoking a certificate is offered only when Apple refuses one more, and it stops every app signed with it.
 - A real JIT attach is still a separate step (StikDebug & co.); the `JIT` flag marks and launches the guest.
 - Widget numbers need an App Group a free Apple ID cannot provision; the widget then reads the profile from the bundle.
 - The phone's real app list is read in-process over RemotePairing; a network that filters multicast leaves no
