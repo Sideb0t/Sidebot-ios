@@ -72,16 +72,16 @@ file verify/Payload/SideBot.app/PlugIns/LiveProcess.appex/LiveProcess
 echo "== Verify the in-process sideloader is in the app binary =="
 # scripts/fetch-sideloader.sh already refused to hand over a stub; this checks the linked product itself, which is
 # what the phone runs. The stub's answer is a string in its object file, so its absence is what proves the Rust
-# library is inside.
-if strings -a verify/Payload/SideBot.app/SideBot | grep -q 'the sideloader is not in this build'; then
+# library is inside; `grep -a` reads the Mach-O as bytes and sees the string constants and the symbol table.
+if grep -a -q -F 'the sideloader is not in this build' verify/Payload/SideBot.app/SideBot; then
   echo "the SideBot binary carries the sideloader stub" >&2
   exit 1
 fi
-if ! strings -a verify/Payload/SideBot.app/SideBot | grep -q '/PublicStaging'; then
+if ! grep -a -q -F '/PublicStaging' verify/Payload/SideBot.app/SideBot; then
   echo "the in-process sideloader (install.rs) is not in the SideBot binary" >&2
   exit 1
 fi
-if ! nm -g verify/Payload/SideBot.app/SideBot 2>/dev/null | grep -q 'sideloader_check_connection'; then
+if ! grep -a -q -F 'sideloader_check_connection' verify/Payload/SideBot.app/SideBot; then
   echo "sideloader_check_connection is not in the SideBot binary" >&2
   exit 1
 fi

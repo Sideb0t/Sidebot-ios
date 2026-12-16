@@ -43,32 +43,28 @@ build_stub() {
   return 0
 }
 
-# What the archive must contain to be worth linking: the C surface, the install staging path of install.rs, and no
-# stub text anywhere in it. A wrong archive is caught here instead of on the phone.
+# What the archive must contain to be worth linking: the three C entry points, the install staging path of
+# install.rs, the remote_pairing request type, and no stub text anywhere in it. `grep -a` reads the archive as
+# bytes, so it sees the symbol table and the string constants whether the archive is Apple's or GNU's — which is
+# why it, and not `nm`, decides: Xcode's nm prints nothing for an archive this size.
 verify_real() {
-  local archive="$1" size
+  local archive="$1" size marker
   size=$(wc -c < "$archive" | tr -d ' ')
   if [ "$size" -lt 500000 ]; then
     echo "the Rust archive is only $size bytes — that is not a real build" >&2
     return 1
   fi
-  if ! nm -g "$archive" 2>/dev/null | grep -q 'sideloader_check_connection'; then
-    echo "sideloader_check_connection is not in $archive" >&2
-    return 1
-  fi
-  if strings -a "$archive" | grep -q 'the sideloader is not in this build'; then
+  if grep -a -q -F 'the sideloader is not in this build' "$archive"; then
     echo "the stub text is inside $archive" >&2
     return 1
   fi
-  if ! strings -a "$archive" | grep -q '/PublicStaging'; then
-    echo "install.rs (/PublicStaging) is not inside $archive" >&2
-    return 1
-  fi
-  if ! strings -a "$archive" | grep -q 'createListener'; then
-    echo "remote_pairing (createListener) is not inside $archive" >&2
-    return 1
-  fi
-  echo "verified: $size bytes, C surface, remote_pairing and install.rs are inside"
+  for marker in sideloader_check_connection sideloader_list_apps sideloader_install_app /PublicStaging createListener; do
+    if ! grep -a -q -F "$marker" "$archive"; then
+      echo "$marker is not in $archive ($size bytes)" >&2
+      return 1
+    fi
+  done
+  echo "verified: $size bytes, the C surface, remote_pairing and install.rs are inside (no stub text)"
   return 0
 }
 
