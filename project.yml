@@ -128,8 +128,9 @@ targets:
         # `task->files` reads NULL (the SIGSEGV at 0x8 on com.sidebot.ish.shell). See vendor/ish/bridge/ISHKernel.real.m.
         OTHER_CFLAGS: ["$(inherited)", "-DGUEST_ARM64=1", "-DENGINE_ASBESTOS=1", "-DLOG_HANDLER_NSLOG=1"]
         CLANG_CXX_LANGUAGE_STANDARD: gnu++20
-        # -lsideloader_ios is always present: scripts/fetch-sideloader.sh leaves the real Rust library when it can
-        # build it for aarch64-apple-ios and the C stub otherwise, so the link never depends on the Rust build.
+        # -lsideloader_ios is always present: scripts/fetch-sideloader.sh builds the real Rust library for
+        # aarch64-apple-ios (vendor/sideloader/crate over vendor/minis-sideloader) and fails the build when it
+        # cannot, so CI never links a stub again. The C stub is only written when SIDELOADER_STUB=1 asks for it.
         OTHER_LDFLAGS: ["-lc++", "-lish", "-lish_emu", "-lfakefs", "-lsqlite3", "-lz", "-lresolv", "-lsideloader_ios"]
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks"]
 

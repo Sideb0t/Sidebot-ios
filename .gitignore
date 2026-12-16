@@ -10,3 +10,4 @@ vendor/ish/bin/
 vendor/ish/bridge/ISHKernel.m
 vendor/ish/STATUS
 vendor/ish/UPSTREAM.md
+vendor/sideloader/crate/target/

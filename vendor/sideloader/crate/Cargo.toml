@@ -1,0 +1,36 @@
+[package]
+name = "sideloader_ios"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "SideBot's in-process sideloader: the C surface in vendor/sideloader/include over the vendored idevice crate"
+
+[lib]
+name = "sideloader_ios"
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+# Its own workspace: the crate is built by scripts/fetch-sideloader.sh for
+# aarch64-apple-ios only, and must not inherit a workspace resolved elsewhere.
+[workspace]
+
+[dependencies]
+# The same vendored idevice the Rust sideloader in vendor/minis-sideloader
+# drives (MIT, OPACK back-reference fix and logging changes of its own), with
+# exactly the features the tunnel and install modules need.
+idevice = { path = "../../minis-sideloader/vendor/idevice", default-features = false, features = [
+  "aws-lc",
+  "remote_pairing",
+  "tunnel_tcp_stack",
+  "rsd",
+  "xpc",
+  "tcp",
+  "afc",
+  "installation_proxy",
+  "misagent",
+  # The app list: `list_all_apps` asks the appservice of CoreDevice, not only installation_proxy.
+  "core_device",
+] }
+# `install.rs` builds installation_proxy's options as a plist of its own.
+plist = "1.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net"] }

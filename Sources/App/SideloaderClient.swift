@@ -47,9 +47,11 @@ enum SideloaderClient {
         var model: String
     }
 
-    /// The RPPairing listener is 49152 on the phone itself; the Wi-Fi address of the link is added by the caller.
+    /// Every place the RPPairing listener may be, most likely first: the loopback tunnel's `10.7.0.1:49152`
+    /// while LocalDevVPN is up, the port `_remotepairing._tcp` advertises on the local link (resolved to
+    /// `host:port` by `SideloaderEndpoints`), this phone's own Wi-Fi address with 49152, and loopback.
     static var defaultEndpoints: [String] {
-        ["127.0.0.1:49152", "[::ffff:127.0.0.1]:49152"]
+        SideloaderEndpoints.candidates()
     }
 
     /// The first pairing record the sideloader left in `Documents/Pairing`.
@@ -107,6 +109,40 @@ enum SideloaderClient {
         let text = String(cString: buffer)
         return code == 0 ? .success(text)
                          : .failure(SideloaderFailure(message: text.isEmpty ? "install failed (\(code))" : text))
+    }
+
+    /// The first endpoint of `defaultEndpoints` that answers pair-verify, with what it said.
+    static func checkFirst(pairing: String? = nil) -> Result<(endpoint: String, identity: Identity), SideloaderFailure> {
+        guard let pairing = pairing ?? pairingFile else {
+            return .failure(SideloaderFailure(message: L10n.t("Немає файлу парування.",
+                                                             "There is no pairing file.")))
+        }
+        var last = SideloaderFailure(message: L10n.t("Жодна адреса не відповіла.",
+                                                      "No address answered."))
+        for endpoint in defaultEndpoints {
+            switch check(endpoint: endpoint, pairing: pairing) {
+            case .success(let identity): return .success((endpoint, identity))
+            case .failure(let failure): last = failure
+            }
+        }
+        return .failure(last)
+    }
+
+    /// Installs into the first endpoint that answers.
+    static func installFirst(appDir: String, pairing: String? = nil) -> Result<String, SideloaderFailure> {
+        guard let pairing = pairing ?? pairingFile else {
+            return .failure(SideloaderFailure(message: L10n.t("Немає файлу парування.",
+                                                             "There is no pairing file.")))
+        }
+        var last = SideloaderFailure(message: L10n.t("Жодна адреса не відповіла.",
+                                                      "No address answered."))
+        for endpoint in defaultEndpoints {
+            switch install(appDir: appDir, endpoint: endpoint, pairing: pairing) {
+            case .success(let result): return .success(result)
+            case .failure(let failure): last = failure
+            }
+        }
+        return .failure(last)
     }
 
     private static var notLinked: String {

@@ -48,10 +48,21 @@ fetch_swipterm_stage() {
   return 0
 }
 
+# The in-process sideloader: libsideloader_ios.a for iOS arm64, built from vendor/sideloader/crate over
+# vendor/minis-sideloader. This is what lets the app talk to its own iPhone without LocalDevVPN, so it is not
+# optional here: the Rust build failing fails the run, and no stub is quietly linked in its place.
+sideloader_stage() {
+  SIDELOADER_RUST=1 "$ROOT/scripts/fetch-sideloader.sh" || {
+    echo "the in-process sideloader did not build — cargo log: build/sideloader-ios/cargo-build.log" >&2
+    exit 1
+  }
+}
+
 if [[ -d "$DEPS/OpenSSL.xcframework" && -f "$STAMP" && $(cat "$STAMP") == "$SHA256" ]]; then
   echo "OpenSSL.xcframework present ($SHA256)"
   fetch_ish_stage
   fetch_swipterm_stage
+  sideloader_stage
   exit 0
 fi
 
@@ -69,10 +80,7 @@ echo "$SHA256" > "$STAMP"
 echo "OpenSSL.xcframework fetched and verified ($SHA256)"
 fetch_ish_stage
 fetch_swipterm_stage
-
-# The in-process sideloader: libsideloader_ios.a for iOS arm64. Always leaves an archive (Rust build or C stub), so
-# project.yml can link it unconditionally.
-"$ROOT/scripts/fetch-sideloader.sh" || echo "sideloader library not built — the stub keeps the app linkable"
+sideloader_stage
 
 # The dylib step of .github/workflows/build-ipa.yml cannot be edited by this repository's token (`workflows`
 # permission), and it calls `xcodebuild -target … -derivedDataPath …`, which xcodebuild rejects with exit 64 while

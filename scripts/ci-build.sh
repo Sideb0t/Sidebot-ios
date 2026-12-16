@@ -69,5 +69,23 @@ file verify/Payload/SideBot.app/PlugIns/LiveProcess.appex/LiveProcess
 /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' verify/Payload/SideBot.app/PlugIns/LiveProcess.appex/Info.plist
 /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' verify/Payload/SideBot.app/PlugIns/SideBotActivity.appex/Info.plist
 
+echo "== Verify the in-process sideloader is in the app binary =="
+# scripts/fetch-sideloader.sh already refused to hand over a stub; this checks the linked product itself, which is
+# what the phone runs. The stub's answer is a string in its object file, so its absence is what proves the Rust
+# library is inside.
+if strings -a verify/Payload/SideBot.app/SideBot | grep -q 'the sideloader is not in this build'; then
+  echo "the SideBot binary carries the sideloader stub" >&2
+  exit 1
+fi
+if ! strings -a verify/Payload/SideBot.app/SideBot | grep -q '/PublicStaging'; then
+  echo "the in-process sideloader (install.rs) is not in the SideBot binary" >&2
+  exit 1
+fi
+if ! nm -g verify/Payload/SideBot.app/SideBot 2>/dev/null | grep -q 'sideloader_check_connection'; then
+  echo "sideloader_check_connection is not in the SideBot binary" >&2
+  exit 1
+fi
+echo "sideloader: Rust build is linked (no stub text, /PublicStaging and the C surface present)"
+
 echo "== Done =="
 ls -l SideBot.ipa SideBotAgent.dylib

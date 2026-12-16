@@ -81,6 +81,12 @@ enum LoopbackVPN {
         }
     }
 
+    /// Whether the loopback tunnel answers on the RPPairing port — the address SideBot's own sideloader dials
+    /// first when LocalDevVPN (or WireGuard) is up. Blocking: call it off the main thread.
+    static func sideloaderReachable(port: UInt16 = 49152, timeout: TimeInterval = 0.6) -> Bool {
+        connectTest(host: "10.7.0.1", port: port, timeout: timeout)
+    }
+
     private static func connectTest(host: String, port: UInt16, timeout: TimeInterval) -> Bool {
         var hints = addrinfo()
         hints.ai_socktype = SOCK_STREAM

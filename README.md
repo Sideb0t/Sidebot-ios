@@ -104,13 +104,32 @@ scripts/package-ipa.sh build/SideBot.xcarchive SideBot.ipa
 dylib step's `xcodebuild` flags); until it is applied the job ends red at that step, while `package-ipa.sh` has
 already carried the finished IPA into `build-log.txt` as base64.
 
+### The in-process sideloader
+
+`scripts/fetch-lc-deps.sh` also builds `vendor/sideloader/libs/libsideloader_ios.a`: the C surface of
+`vendor/sideloader/include/sideloader_ios.h` over `vendor/sideloader/crate`, which pulls the tunnel and install
+modules of `vendor/minis-sideloader` (MIT) in with `#[path]` and links the vendored `idevice` crate. That library
+is how the app reaches its own iPhone — pair-verify, the RemotePairing tunnel, RSD, AFC and installation_proxy —
+without LocalDevVPN.
+
+The build is the real one or nothing: `cargo build --release --target aarch64-apple-ios` (needs cargo and
+`rustup target add aarch64-apple-ios`), and a failure fails the run. `scripts/ci-build.sh` then checks the linked
+`SideBot` binary: no `the sideloader is not in this build` text, `/PublicStaging` and `sideloader_check_connection`
+present. `SIDELOADER_STUB=1 scripts/fetch-sideloader.sh` writes the C stub for a local build without a Rust
+toolchain.
+
+Which address the library is given is decided in `Sources/App/SideloaderDiscovery.swift`: `10.7.0.1:49152` while
+the loopback tunnel answers, then the port `_remotepairing._tcp` / `_apple-mobdev2._tcp` advertise on the local
+link (resolved to `host:port` through `NWConnection`), then this phone's own Wi-Fi address with 49152, then
+loopback.
+
 ## Known limits, stated rather than implied
 
 - Guest apps must be signed with the **same certificate** SideBot itself is installed with.
 - A real JIT attach is still a separate step (StikDebug & co.); the `JIT` flag marks and launches the guest.
 - Widget numbers need an App Group a free Apple ID cannot provision; the widget then reads the profile from the bundle.
-- `InstallationProxy` (the phone's real app list) needs a pairing client (`StikPairFFI`/`idevice`); this build
-  reports it as unavailable and uses the sideloader's cache.
+- The phone's real app list is read in-process over RemotePairing; a network that filters multicast leaves no
+  advertised port, and the list then falls back to the sideloader's cache.
 - `tailcat-swift` is not linked: its settings, route and QR are here, the tunnel is not.
 - The iPhone-model, proxy and location switches are recorded for the runtime and shown; their hooks are not part of
   the vendored LiveContainer (the iOS version does reach `spoofSDKVersion`).

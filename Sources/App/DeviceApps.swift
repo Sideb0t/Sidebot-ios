@@ -63,6 +63,7 @@ final class DeviceAppsStore: ObservableObject {
     func reload() {
         try? fm.createDirectory(at: root, withIntermediateDirectories: true)
         try? fm.createDirectory(at: iconDirectory, withIntermediateDirectories: true)
+        kickDiscoveryIfNeeded()
         if let response = InstallationProxy.availableList() {
             apps = response
             sourceLabel = L10n.t("InstallationProxy · \(response.count)", "InstallationProxy · \(response.count)", ru: "InstallationProxy · \(response.count)", de: "InstallationProxy · \(response.count)")
@@ -80,6 +81,16 @@ final class DeviceAppsStore: ObservableObject {
         sourceLabel = apps.isEmpty
             ? L10n.t("кеш sideloader порожній", "sideloader cache is empty")
             : L10n.t("кеш sideloader · \(apps.count)", "sideloader cache · \(apps.count)", ru: "кэш sideloader · \(apps.count)", de: "Cache-Sideloader · \(apps.count)")
+    }
+
+    /// Browses the local link in the background when the endpoint list is stale, and reads the device list again
+    /// once it changed. This is what makes the first sync find the RPPairing port without the user pressing
+    /// anything twice: at launch nothing is discovered yet, so `reload()` answers from the cache and this runs.
+    private func kickDiscoveryIfNeeded() {
+        guard SideloaderClient.isReal, SideloaderEndpoints.needsRefresh else { return }
+        Task { @MainActor in
+            if await SideloaderEndpoints.refresh() { self.reload() }
+        }
     }
 
     /// Reads an `apps.json` pushed by the sideloader (HouseArrest) or picked in Files.
@@ -221,8 +232,11 @@ enum InstallationProxy {
     /// the dlopen'd client's C entry point is looked up by name so the app still builds and runs without it.
     @MainActor
     static func availableList() -> [DeviceApp]? {
-        if SideloaderClient.isReal, let pairing = SideloaderClient.pairingFile, let wifi = wifiEndpoint {
-            for endpoint in [wifi] + SideloaderClient.defaultEndpoints {
+        // Only addresses that are known to answer are dialled: pairing + tunnel + provisioning takes seconds
+        // each, and this runs on the main thread, so nothing is tried just in case. With nothing discovered yet
+        // the answer is the cache, and discovery calls back (see DeviceAppsStore.kickDiscoveryIfNeeded).
+        if SideloaderClient.isReal, let pairing = SideloaderClient.pairingFile, SideloaderEndpoints.hasLiveEndpoint {
+            for endpoint in SideloaderClient.defaultEndpoints {
                 if let apps = SideloaderClient.listApps(endpoint: endpoint, pairing: pairing) { return apps }
             }
         }
@@ -235,18 +249,5 @@ enum InstallationProxy {
         let json = String(cString: pointer)
         guard let data = json.data(using: .utf8) else { return nil }
         return DeviceAppsStore.decode(data)
-    }
-
-    /// The phone's own Wi-Fi address with the RPPairing port, when the link has one.
-    @MainActor
-    private static var wifiEndpoint: String? {
-        let addresses = LocalNetworkDiscovery.interfaceAddresses()
-        for entry in addresses {
-            // "en0 · 192.168.68.54"
-            let parts = entry.components(separatedBy: " · ")
-            guard parts.count == 2, parts[1].contains(".") else { continue }
-            return "\(parts[1]):49152"
-        }
-        return nil
     }
 }

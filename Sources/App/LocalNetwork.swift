@@ -42,6 +42,16 @@ final class LocalNetworkDiscovery: ObservableObject {
         addresses = LocalNetworkDiscovery.interfaceAddresses()
     }
 
+    /// This phone's own Wi-Fi address with the default RPPairing port, en0 first, for the cases where mDNS says
+    /// nothing (a network that filters multicast) and the listener sits on its usual port.
+    nonisolated static func ownWiFiEndpoints() -> [String] {
+        interfaceAddresses().compactMap { entry in
+            let parts = entry.components(separatedBy: " · ")
+            guard parts.count == 2, parts[1].contains(".") else { return nil }
+            return "\(parts[1]):49152"
+        }
+    }
+
     func interfaceSummary() -> [String] {
         refreshInterfaces()
         if addresses.isEmpty { return ["мережа: немає адрес (Wi-Fi вимкнено?)"] }
@@ -89,7 +99,8 @@ final class LocalNetworkDiscovery: ObservableObject {
     }
 
     /// The device's own IPv4 addresses (and IPv6 ones with a link scope), `en0` first.
-    static func interfaceAddresses() -> [String] {
+    /// Readable from any thread: it only asks the kernel, so background discovery can use it too.
+    nonisolated static func interfaceAddresses() -> [String] {
         var results: [String] = []
         var pointer: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&pointer) == 0, let first = pointer else { return results }
