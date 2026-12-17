@@ -124,6 +124,22 @@ final class AndroidStore: ObservableObject {
         }
     }
 
+    /// The imported `.apk` of one folder, as the local server serves it (`/apk/<id>/base.apk`).
+    nonisolated static func apkFile(id: String) -> URL? {
+        guard !id.isEmpty, id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }
+        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("TranslationLayer/Apps", isDirectory: true)
+            .appendingPathComponent(id, isDirectory: true)
+            .appendingPathComponent("base.apk")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    /// The address the Android guest fetches this `.apk` from. The runtime gives the guest two disks and an adb
+    /// key and no shared folder, so a file is handed over through the network and never by a copy into the guest.
+    func guestURL(for entry: Entry) -> String {
+        "http://127.0.0.1:\(LocalBotServer.defaultPort)/apk/\(entry.id)/base.apk"
+    }
+
     func remove(_ entry: Entry) {
         try? FileManager.default.removeItem(at: root.appendingPathComponent(entry.id, isDirectory: true))
         reload()
@@ -145,6 +161,8 @@ struct AndroidTab: View {
     @ObservedObject private var store = AndroidStore.shared
     @State private var showImporter = false
     @State private var pendingDelete: AndroidStore.Entry?
+    @State private var guestEntry: AndroidStore.Entry?
+    @State private var guestURL: String?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -172,6 +190,13 @@ struct AndroidTab: View {
                                 }
                                 .buttonStyle(.plain)
                                 .contextMenu {
+                                    Button {
+                                        guestEntry = entry
+                                        guestURL = store.guestURL(for: entry)
+                                    } label: {
+                                        Label(L10n.t("Посилання для Android-гостя", "Link for the Android guest"),
+                                              systemImage: "link")
+                                    }
                                     Button(role: .destructive) { store.remove(entry) } label: {
                                         Label(L10n.t("Видалити", "Remove"), systemImage: "trash")
                                     }
@@ -186,6 +211,16 @@ struct AndroidTab: View {
                     }
                     .padding(16)
                 }
+            }
+            .alert(L10n.t("Файл для Android-гостя", "The file for the Android guest",
+                          ru: "Файл для гостя Android", de: "Die Datei für den Android-Gast"),
+                   isPresented: Binding(get: { guestURL != nil }, set: { if !$0 { guestURL = nil } })) {
+                Button(L10n.t("Копіювати посилання", "Copy the link")) {
+                    UIPasteboard.general.string = guestURL
+                }
+                Button(L10n.t("Закрити", "Close"), role: .cancel) {}
+            } message: {
+                Text(guestMessage)
             }
             .navigationTitle(L10n.t("Android / APK", "Android / APK"))
             .toolbar {
@@ -207,6 +242,25 @@ struct AndroidTab: View {
                 Text(store.errorMessage ?? "")
             }
         }
+    }
+
+    /// What this link is, and what it is not. The Kernarium runtime gives an Android guest two disks, an adb key
+    /// and port forwarding; there is no shared folder between iOS and the guest, so SideBot cannot copy a file in.
+    /// It serves the .apk on loopback instead, and the guest fetches it from inside — with its own browser when the
+    /// guest's network reaches this server, or over adb.
+    private var guestMessage: String {
+        guard let url = guestURL else { return "" }
+        let name = guestEntry?.name ?? "APK"
+        if !KernariumAndroidHost.hasBundledRuntime {
+            return L10n.t("\(name) віддається локальним сервером SideBot за адресою \(url). Але ця збірка — Lite: Android-рушія в ній немає, тож відкрити посилання всередині Android нічим. Потрібен Full SideBot.ipa.",
+                          "\(name) is served by SideBot's local server at \(url). But this is the Lite build: it carries no Android runtime, so there is nothing inside Android to open it with. The Full SideBot.ipa is needed.",
+                          ru: "\(name) отдаётся локальным сервером SideBot по адресу \(url). Но эта сборка — Lite: движка Android в ней нет, открывать ссылку внутри Android нечем. Нужен Full SideBot.ipa.",
+                          de: "\(name) wird vom lokalen Server von SideBot unter \(url) ausgeliefert. Dies ist aber der Lite-Build ohne Android-Laufzeit — im Gast gibt es nichts, was den Link öffnen könnte. Nötig ist das Full SideBot.ipa.")
+        }
+        return L10n.t("\(name) віддається локальним сервером SideBot: \(url). Рушій дає гостью два диски й adb, а спільної теки між iOS і Android немає — тому файл не копіюється всередину, а завантажується з гостья: відкрийте адресу браузером Android (гостьова мережа має бачити цей сервер) або заберіть файл через adb. Сам SideBot у гость нічого не ставить.",
+                      "\(name) is served by SideBot's local server: \(url). The runtime gives the guest two disks and adb, and no shared folder between iOS and Android — so the file is not copied in, it is downloaded from inside: open the address in Android's browser (the guest's network has to reach this server) or pull it over adb. SideBot itself installs nothing inside the guest.",
+                      ru: "\(name) отдаётся локальным сервером SideBot: \(url). Движок даёт гостю два диска и adb, а общей папки между iOS и Android нет — поэтому файл не копируется внутрь, а скачивается из гостя: откройте адрес браузером Android (сеть гостя должна видеть этот сервер) или заберите файл через adb. Сам SideBot в госте ничего не ставит.",
+                      de: "\(name) wird vom lokalen Server von SideBot ausgeliefert: \(url). Die Laufzeit gibt dem Gast zwei Datenträger und adb, aber keinen gemeinsamen Ordner zwischen iOS und Android — die Datei wird also nicht hineinkopiert, sondern im Gast heruntergeladen: die Adresse im Browser von Android öffnen (das Netz des Gasts muss diesen Server erreichen) oder die Datei über adb holen. SideBot selbst installiert im Gast nichts.")
     }
 
     private var importCard: some View {

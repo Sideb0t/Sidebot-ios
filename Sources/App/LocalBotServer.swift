@@ -118,6 +118,14 @@ final class LocalBotServer {
             return
         }
 
+        // An imported .apk for the Android guest: /apk lists them, /apk/<id>/base.apk streams one. The Kernarium
+        // runtime gives the guest two disks, an adb key and port forwarding and no shared folder with iOS, so a file
+        // reaches Android by being fetched from inside it, never by a copy into the guest.
+        if request.path == "/apk" || request.path.hasPrefix("/apk/") {
+            apkRespond(request, on: connection)
+            return
+        }
+
         // Static files from the bundle: the real sidebot.html, agent.html, appstore.html and their icons.
         let file = staticFile(for: request.path)
         guard let file, let data = try? Data(contentsOf: file) else {
@@ -258,6 +266,48 @@ final class LocalBotServer {
             let type = kind == "ipa" ? "application/octet-stream" : "image/png"
             self.serveFile(request, file: file, contentType: type, headOnly: headOnly, on: connection)
         }
+    }
+
+    /// `/apk` lists the imported `.apk` files with the loopback address the Android guest opens; `/apk/<id>/base.apk`
+    /// streams one. SideBot does not install anything in the guest — the guest fetches the file itself (its browser,
+    /// or adb), because the runtime gives it two disks and no shared folder.
+    private func apkRespond(_ request: HTTPRequest, on connection: NWConnection) {
+        guard request.method == "GET" || request.method == "HEAD" else {
+            send(status: 405, type: "text/plain; charset=utf-8", body: Data("method not allowed\n".utf8), on: connection)
+            return
+        }
+        let headOnly = request.method == "HEAD"
+        if request.path == "/apk" || request.path == "/apk/" {
+            Task { @MainActor in
+                let rows = AndroidStore.shared.entries.map { entry -> [String: Any] in
+                    [
+                        "id": entry.id,
+                        "name": entry.name,
+                        "size": ((try? entry.apkURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize) ?? 0,
+                        "url": AndroidStore.shared.guestURL(for: entry),
+                    ]
+                }
+                let data = Self.jsonData(["ok": true, "items": rows])
+                if headOnly {
+                    self.sendEmpty(status: 200, type: "application/json; charset=utf-8", length: data.count, on: connection)
+                } else {
+                    self.send(status: 200, type: "application/json; charset=utf-8", body: data, on: connection)
+                }
+            }
+            return
+        }
+        var id = String(request.path.dropFirst("/apk/".count))
+        if id.hasSuffix("/base.apk") {
+            id = String(id.dropLast("/base.apk".count))
+        } else if id.hasSuffix("/") {
+            id = String(id.dropLast())
+        }
+        guard let file = AndroidStore.apkFile(id: id) else {
+            send(status: 404, type: "text/plain; charset=utf-8", body: Data("not found\n".utf8), on: connection)
+            return
+        }
+        serveFile(request, file: file, contentType: "application/vnd.android.package-archive",
+                  headOnly: headOnly, on: connection)
     }
 
     /// A file on loopback with `Range` support and a streamed body (an .ipa can be hundreds of megabytes).
