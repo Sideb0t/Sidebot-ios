@@ -80,11 +80,12 @@ final class PairingHost: NSObject, NetServiceDelegate {
         generation += 1
         let run = generation
         let txt = state.txt ?? [:]
+        let type = PairingHost.serviceType(state.service)
 
         // NetService draws on the run loop it is published from, so publishing and withdrawing happen on main —
         // the poller below, and the person, then only read the result.
         await MainActor.run { [weak self] in
-            self?.publish(identifier: identifier, port: port, txt: txt)
+            self?.publish(type: type, identifier: identifier, port: port, txt: txt)
             self?.holdBackground()
         }
 
@@ -234,10 +235,20 @@ final class PairingHost: NSObject, NetServiceDelegate {
 
     // MARK: Advertisement
 
-    private func publish(identifier: String, port: Int, txt: [String: String]) {
+    /// A NetService type from the library's own spelling: `_remotepairing-pairable-host._tcp.local.` loses the
+    /// domain NetService adds itself, and keeps the trailing dot it requires.
+    static func serviceType(_ raw: String?) -> String {
+        var type = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if type.isEmpty { type = "_remotepairing-pairable-host._tcp.local." }
+        if type.hasSuffix(".local.") { type = String(type.dropLast(".local.".count)) }
+        if !type.hasSuffix(".") { type += "." }
+        return type
+    }
+
+    private func publish(type: String, identifier: String, port: Int, txt: [String: String]) {
         withdraw()
         let service = NetService(domain: "local.",
-                                 type: "_remotepairing-pairable-host._tcp.",
+                                 type: type,
                                  name: identifier,
                                  port: Int32(port))
         service.delegate = self

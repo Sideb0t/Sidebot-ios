@@ -179,6 +179,8 @@ enum SideloaderClient {
         var port: Int?
         var identifier: String?
         var txt: [String: String]?
+        /// The DNS-SD type to publish: `_remotepairing-pairable-host._tcp.local.`, as the library spells it.
+        var service: String?
         var error: String?
         var file: String?
         var running: Bool?

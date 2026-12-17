@@ -99,7 +99,9 @@ final class BackgroundKeeper: NSObject, ObservableObject {
             guard let self, self.mode.wantsAudio else { return }
             if options & AVAudioSession.InterruptionOptions.shouldResume.rawValue == 0 {
                 self.lastMessage = L10n.t("Тихе аудіо зупинило переривання — фон не тримається.",
-                                         "An interruption stopped the silent audio — the background is not held.")
+                                         "An interruption stopped the silent audio — the background is not held.",
+                                         ru: "Тихий звук остановило прерывание — фон не удерживается.",
+                                         de: "Eine Unterbrechung hat das stille Audio gestoppt — der Hintergrund wird nicht gehalten.")
                 return
             }
             self.restartAudio()
@@ -123,7 +125,9 @@ final class BackgroundKeeper: NSObject, ObservableObject {
         setAudio(true)
         if audioRunning {
             lastMessage = L10n.t("Аудіо-луп відновлено після переривання.",
-                                "The audio loop was restored after an interruption.")
+                                "The audio loop was restored after an interruption.",
+                                ru: "Аудио-цикл восстановлен после прерывания.",
+                                de: "Die Audioschleife wurde nach der Unterbrechung wiederhergestellt.")
         }
     }
 

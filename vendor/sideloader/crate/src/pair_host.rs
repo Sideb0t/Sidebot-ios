@@ -19,7 +19,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use idevice::remote_pairing::{PairableHost, PairableHostInfo, RpPairingFile, RpPairingSocket};
+use idevice::remote_pairing::{
+    PairableHost, PairableHostInfo, PAIRABLE_HOST_SERVICE_TYPE, RpPairingFile, RpPairingSocket,
+};
 use serde_json::json;
 use tokio::net::TcpListener;
 
@@ -105,6 +107,8 @@ fn status_json(s: &Status) -> String {
         "identifier": s.identifier.clone(),
         "txt": txt,
         "peer": { "name": s.peer_name.clone(), "model": s.peer_model.clone() },
+        // The type Swift has to publish, taken from the library rather than spelled twice.
+        "service": PAIRABLE_HOST_SERVICE_TYPE,
         "file": s.file.clone(),
         "error": s.error.clone(),
         "attempts": s.attempts,

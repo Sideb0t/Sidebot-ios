@@ -785,13 +785,19 @@ final class LocalBotServer {
         var lines: [String] = []
         if OTAStore.shared.hasReflector {
             lines.append(L10n.t("Встановлення без VPN уже доступне через системний інсталятор (HTTPS-рефлектор у Налаштуваннях) — парування потрібне лише власному sideloader.",
-                                "The no-VPN install through the system installer already works (the HTTPS reflector in Settings) — the pairing is only for the in-app sideloader."))
+                                "The no-VPN install through the system installer already works (the HTTPS reflector in Settings) — the pairing is only for the in-app sideloader.",
+                                ru: "Установка без VPN уже доступна через системный установщик (HTTPS-рефлектор в Настройках) — спаривание нужно только встроенному sideloader.",
+                                de: "Die Installation ohne VPN über den System-Installer funktioniert bereits (HTTPS-Reflektor in den Einstellungen) — die Kopplung braucht nur der eingebaute sideloader."))
         } else {
             lines.append(L10n.t("Увімкніть LocalDevVPN (10.7.0.1) — тоді адреса тунелю зʼявиться в списку вище.",
-                                "Turn on LocalDevVPN (10.7.0.1) — the tunnel address then appears in the list above."))
+                                "Turn on LocalDevVPN (10.7.0.1) — the tunnel address then appears in the list above.",
+                                ru: "Включите LocalDevVPN (10.7.0.1) — тогда адрес туннеля появится в списке выше.",
+                                de: "Schalte LocalDevVPN (10.7.0.1) ein — dann erscheint die Tunneladresse in der Liste oben."))
         }
         lines.append(L10n.t("Якщо файл парування лишився від іншого iPhone — натисніть «Спарувати знову»: цей iPhone спарує сам із собою.",
-                             "If the pairing file came from another iPhone, tap “Pair again”: this iPhone then pairs with itself."))
+                             "If the pairing file came from another iPhone, tap “Pair again”: this iPhone then pairs with itself.",
+                             ru: "Если файл спаривания остался от другого iPhone — нажмите «Спарить заново»: этот iPhone спарится сам с собой.",
+                             de: "Wenn die Kopplungsdatei von einem anderen iPhone stammt, tippe „Erneut koppeln“: dieses iPhone koppelt sich dann mit sich selbst."))
         return "\n" + lines.joined(separator: "\n")
     }
 
@@ -1924,18 +1930,18 @@ final class LocalBotServer {
             // the in-app PairableHost and a NetService advertisement (`PairingHost`). With a record there is nothing
             // to pair: the answer is whether this phone still accepts it, which only pair-verify can give.
             if action == "pair_self" || model.pairingFiles.isEmpty {
-                let job = MiniappJobs.shared.start(kind: "pair_self",
-                                                   label: L10n.t("Готую парування з самим собою…",
-                                                                 "Preparing to pair with itself…")) { report in
+                let label = L10n.t("Готую парування з самим собою…", "Preparing to pair with itself…",
+                                   ru: "Готовлю спаривание с самим собой…", de: "Bereite die Kopplung mit sich selbst vor…")
+                let job = MiniappJobs.shared.start(kind: "pair_self", label: label) { report in
                     await PairingHost.shared.run(report: report)
                 }
-                return ["ok": true, "job": job, "status": "started", "kind": "pair_self",
-                        "text": L10n.t("Готую парування з самим собою…", "Preparing to pair with itself…")]
+                return ["ok": true, "job": job, "status": "started", "kind": "pair_self", "text": label]
             }
-            let job = MiniappJobs.shared.start(kind: "pair_check",
-                                               label: L10n.t("Перевіряю звʼязок з iPhone…",
-                                                             "Checking the connection to the iPhone…")) { report in
-                report(L10n.t("Пробую адреси пристрою…", "Trying the device's addresses…"), 10)
+            let checkLabel = L10n.t("Перевіряю звʼязок з iPhone…", "Checking the connection to the iPhone…",
+                                    ru: "Проверяю связь с iPhone…", de: "Prüfe die Verbindung zum iPhone…")
+            let job = MiniappJobs.shared.start(kind: "pair_check", label: checkLabel) { report in
+                report(L10n.t("Пробую адреси пристрою…", "Trying the device's addresses…",
+                              ru: "Пробую адреса устройства…", de: "Probiere die Adressen des Geräts…"), 10)
                 // The addresses are only worth dialling once they are fresh: the RPPairing port changes between
                 // runs, and 10.7.0.1 is only first on the list when the probe says the tunnel answers.
                 if SideloaderEndpoints.needsRefresh { _ = await SideloaderEndpoints.refresh() }
@@ -1949,8 +1955,7 @@ final class LocalBotServer {
                     return (false, failure.message + Self.pairCheckHint())
                 }
             }
-            return ["ok": true, "job": job, "status": "started", "kind": "pair_check",
-                    "text": L10n.t("Перевіряю звʼязок з iPhone…", "Checking the connection to the iPhone…")]
+            return ["ok": true, "job": job, "status": "started", "kind": "pair_check", "text": checkLabel]
 
         case "provision_start":
             // The Apple ID form: a real GrandSlam sign-in through the chosen Anisette server, with the 2FA code
