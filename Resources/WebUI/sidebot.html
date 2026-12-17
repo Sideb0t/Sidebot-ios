@@ -309,6 +309,25 @@
   .newscard h3{ margin:0 0 6px; font-size:16px; font-weight:700; }
   .newscard p{ margin:0; font-size:13px; color:var(--muted); line-height:1.5; }
   .newscard .d{ font-size:12px; color:var(--gray); margin-top:8px; }
+  .dloa-main>summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;font-size:13px;font-weight:700;color:#7dd3fc;margin-top:11px;padding-top:10px;border-top:1px solid rgba(255,255,255,.09)}
+  .dloa-main>summary::-webkit-details-marker{display:none}
+  .dloa-main>summary svg{width:15px;height:15px;flex:0 0 15px;stroke:#7dd3fc;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .dloa-main>summary .chev{margin-left:auto;stroke:#94a3b8;transition:transform .2s}
+  .dloa-main[open]>summary .chev{transform:rotate(180deg)}
+  .dloa-h{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin:15px 0 7px}
+  .dloa-li{display:flex;gap:8px;font-size:13px;line-height:1.45;color:var(--muted,#cbd5e1);margin:0 0 6px}
+  .dloa-li>i{flex:0 0 5px;width:5px;height:5px;border-radius:50%;background:#38bdf8;margin-top:7px}
+  .dloa-warn{display:flex;gap:8px;font-size:12.5px;line-height:1.45;color:#FCD34D;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.32);border-radius:12px;padding:9px 11px;margin:11px 0 4px}
+  .dloa-warn svg{width:15px;height:15px;flex:0 0 15px;stroke:#FCD34D;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
+  .dloa-step{border:1px solid rgba(255,255,255,.10);border-radius:12px;background:rgba(255,255,255,.035);padding:9px 12px;margin-bottom:8px}
+  .dloa-step>summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;font-size:13.5px;font-weight:700;color:#e2e8f0}
+  .dloa-step>summary::-webkit-details-marker{display:none}
+  .dloa-step>summary .chev{margin-left:auto;width:14px;height:14px;flex:0 0 14px;stroke:#94a3b8;fill:none;stroke-width:2;transition:transform .2s}
+  .dloa-step[open]>summary .chev{transform:rotate(180deg)}
+  .dloa-num{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:50%;background:rgba(56,189,248,.18);border:1px solid rgba(56,189,248,.42);color:#7dd3fc;font-size:11px;font-weight:800;flex:0 0 19px}
+  .dloa-body{margin-top:9px}
+  .dloa-body .dloa-warn:last-child{margin-bottom:2px}
+  .dloa-link{color:#7dd3fc;text-decoration:none;border-bottom:1px dotted rgba(125,211,252,.45);word-break:break-all}
   .res{ display:flex; flex-direction:column; gap:6px; margin-top:10px; }
   .resrow{ background:#1E1E1E; border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:10px 12px; }
   .resrow b{ font-size:14px; }
@@ -4197,8 +4216,368 @@ document.querySelectorAll('.tabbar button').forEach(function(b){
 });
 
 /* ---------- News ---------- */
+/* ---------- DelayOTA guide (2026-12-17) ----------
+   Managed update deferral on iOS/iPadOS 27: Apple Configurator
+   supervision + Jamf Now. A long read, so it lives in one news card
+   that opens, with every step folding out on its own. */
+var _dloaWarnSvg = '<svg viewBox="0 0 24 24"><path d="M12 3.2l9 16.3H3z"/><path d="M12 9.2v4.2"/><circle cx="12" cy="16.6" r=".9" fill="currentColor" stroke="none"/></svg>';
+function _dloaLink(href, label){
+  return '<a class="dloa-link" href="'+href+'" target="_blank" rel="noopener">'+esc(label)+'</a>';
+}
+function _dloaText(s){
+  return esc(s)
+    .replace('{jamf}', _dloaLink('https://www.jamf.com/products/jamf-now/', 'jamf.com/products/jamf-now'))
+    .replace('{pushcert}', _dloaLink('https://identity.apple.com/pushcert/', 'identity.apple.com/pushcert'));
+}
+function _dloaLi(s){
+  return '<div class="dloa-li"><i></i><span>'+_dloaText(s)+'</span></div>';
+}
+function _dloaStep(n, t, items, w){
+  return '<details class="dloa-step"><summary><span class="dloa-num">'+n+'</span><span>'+esc(t)+'</span>'
+    + '<svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>'
+    + '<div class="dloa-body">' + items.map(_dloaLi).join('')
+    + (w ? '<div class="dloa-warn">'+_dloaWarnSvg+esc(w)+'</div>' : '') + '</div></details>';
+}
+function delayOtaCard(){
+  var C = {
+    uk: {
+      title: 'DelayOTA на iOS / iPadOS 27',
+      badge: 'Apple Configurator + Jamf Now',
+      sum: 'Класичні окремі DelayOTA-профілі на iOS 27 не спрацьовують. Керована затримка оновлень (5–90 днів) через Jamf Now на supervised-пристрої працює: перевірено на iOS 27.0 Beta 5 → 27.0 → 27.0.1 та iPadOS 27.0 → 27.0.1.',
+      tested: 'iPhone 14 · iOS 27.0 Beta 5 → 27.0 → 27.0.1 · iPad 9 (Wi-Fi) · iPadOS 27.0 → 27.0.1',
+      date: 'Оновлено 17.12.2026',
+      open: 'Покрокова інструкція',
+      reqH: 'Що потрібно',
+      req: [
+        'Mac із Apple Configurator (безкоштовно з App Store)',
+        'Безкоштовний акаунт Jamf Now — до 3 пристроїв',
+        'Особистий Apple Account',
+        'USB-кабель'
+      ],
+      warn: 'Якщо пристрій ще не supervised, цей метод стирає його дані. Зроби бекап заздалегідь.',
+      stepsH: 'Кроки',
+      steps: [
+        { t: 'Supervision в Apple Configurator', li: [
+          'Вимкни «Локатор» (Find My) на пристрої.',
+          'Підключи пристрій кабелем до Mac і відкрий Apple Configurator.',
+          'Правий клік по пристрою → Prepare.',
+          'Обери Manual Configuration.',
+          'Увімкни Supervise Devices і Allow Devices to Pair with Other Computers.',
+          'Пункт Add to Apple Business Manager залиш вимкненим.',
+          'Обери Do not enroll in MDM.',
+          'Створи організацію (наприклад «Personal»), згенеруй supervision identity і заверши підготовку.',
+          'Пройди початкове налаштування. Якщо зʼявився екран «Partially Set Up» — натисни Continue with Partial Setup.',
+          'Перевір, що пристрій supervised (Налаштування або Apple Configurator).'
+        ], w: 'Не натискай у Apple Configurator Restore або Update Firmware.' },
+        { t: 'Налаштування Jamf Now', li: [
+          'Створи безкоштовний акаунт: {jamf}',
+          'У дашборді Jamf Now відкрий APNs.',
+          'Завантаж Certificate Signing Request (CSR).',
+          'Відкрий {pushcert} і увійди особистим Apple Account.',
+          'Створи сертифікат, завантаживши цей CSR.',
+          'Завантаж готовий сертифікат назад у Jamf Now.'
+        ] },
+        { t: 'Підключення пристрою', li: [
+          'Увімкни Open Enrollment у Jamf Now.',
+          'Створи код доступу до enrollment.',
+          'Відкрий enrollment URL у Safari на iPhone/iPad.',
+          'Встанови профіль керування через Налаштування.',
+          'Переконайся, що пристрій у Jamf Now показаний як enrolled.'
+        ] },
+        { t: 'Налаштування затримки', li: [
+          'Blueprints → Default → Restrictions → Updates.',
+          'Увімкни Delay OS Updates. Доступні затримки: 5 / 10 / 15 / 30 / 45 / 60 / 90 днів.',
+          'На 17.12.2026 працювало: 90 днів → iOS 27.0, 60 днів → iOS/iPadOS 27.0.1.',
+          'Натисни Save.',
+          'Devices → вибери пристрій → Sync.',
+          'Перезавантаж пристрій і відкрий Налаштування → Основні → Оновлення ПЗ.',
+          'Має зʼявитися «Оновлення ПЗ керується адміністратором».'
+        ], w: 'Дивись блок «Also Available» внизу екрана і став оновлення лише тоді, коли там явно вказана потрібна версія.' },
+        { t: 'Зняття MDM і Supervision (опційно)', li: [
+          'Налаштування → Основні → VPN і керування пристроєм → профіль Jamf Now → Remove Management.',
+          'Налаштування → Основні → Перенесення або скидання iPhone/iPad → Erase All Content and Settings → налаштуй як новий.',
+          'Сам профіль MDM supervision не знімає: для цього потрібне друге скидання.',
+          'Erase All Content and Settings прошивку не змінює.',
+          'Не відновлюй пристрій через Finder, iTunes, Apple Devices чи Apple Configurator — це може поставити новішу прошивку.',
+          'Бекап, зроблений під supervision, може повернути supervision.',
+          'Після налаштування вимкни автооновлення, якщо хочеш залишитись на цій версії.'
+        ] }
+      ],
+      limH: 'Обмеження',
+      lim: [
+        'Це не даунгрейд: версію, старшу за встановлену, поставити не можна.',
+        'Затримка максимум 90 днів і лише фіксовані значення.',
+        'Не обходить підпис прошивки Apple і не дає джейлбрейку, TrollStore чи JIT.',
+        'Потрібен Mac, а для supervision — стирання пристрою.',
+        'Безкоштовний тариф Jamf Now — до 3 пристроїв.',
+        'Щоб після оновлення повернутися в unsupervised-стан, потрібні два скидання до заводських (жодне не змінює прошивку).',
+        'Сумісність з усіма пристроями й версіями не гарантована: метод може перестати працювати, якщо Apple змінить авторизацію оновлень.',
+        'На старій прошивці немає нових патчів безпеки.',
+        'Підключай пристрій лише до MDM-акаунта, який контролюєш сам.'
+      ]
+    },
+    ru: {
+      title: 'DelayOTA на iOS / iPadOS 27',
+      badge: 'Apple Configurator + Jamf Now',
+      sum: 'Классические отдельные DelayOTA-профили на iOS 27 не работают. Управляемая задержка обновлений (5–90 дней) через Jamf Now на supervised-устройстве работает: проверено на iOS 27.0 Beta 5 → 27.0 → 27.0.1 и iPadOS 27.0 → 27.0.1.',
+      tested: 'iPhone 14 · iOS 27.0 Beta 5 → 27.0 → 27.0.1 · iPad 9 (Wi-Fi) · iPadOS 27.0 → 27.0.1',
+      date: 'Обновлено 17.12.2026',
+      open: 'Пошаговая инструкция',
+      reqH: 'Что нужно',
+      req: [
+        'Mac с Apple Configurator (бесплатно из App Store)',
+        'Бесплатный аккаунт Jamf Now — до 3 устройств',
+        'Личный Apple Account',
+        'USB-кабель'
+      ],
+      warn: 'Если устройство ещё не supervised, этот метод стирает его данные. Сделай бэкап заранее.',
+      stepsH: 'Шаги',
+      steps: [
+        { t: 'Supervision в Apple Configurator', li: [
+          'Отключи «Локатор» (Find My) на устройстве.',
+          'Подключи устройство кабелем к Mac и открой Apple Configurator.',
+          'Правый клик по устройству → Prepare.',
+          'Выбери Manual Configuration.',
+          'Включи Supervise Devices и Allow Devices to Pair with Other Computers.',
+          'Пункт Add to Apple Business Manager оставь выключенным.',
+          'Выбери Do not enroll in MDM.',
+          'Создай организацию (например «Personal»), сгенерируй supervision identity и заверши подготовку.',
+          'Пройди начальную настройку. Если появился экран «Partially Set Up» — нажми Continue with Partial Setup.',
+          'Проверь, что устройство supervised (Настройки или Apple Configurator).'
+        ], w: 'Не нажимай в Apple Configurator Restore или Update Firmware.' },
+        { t: 'Настройка Jamf Now', li: [
+          'Создай бесплатный аккаунт: {jamf}',
+          'В дашборде Jamf Now открой APNs.',
+          'Скачай Certificate Signing Request (CSR).',
+          'Открой {pushcert} и войди личным Apple Account.',
+          'Создай сертификат, загрузив этот CSR.',
+          'Скачай готовый сертификат и загрузи его обратно в Jamf Now.'
+        ] },
+        { t: 'Подключение устройства', li: [
+          'Включи Open Enrollment в Jamf Now.',
+          'Создай код доступа к enrollment.',
+          'Открой enrollment URL в Safari на iPhone/iPad.',
+          'Установи профиль управления через Настройки.',
+          'Убедись, что устройство в Jamf Now показано как enrolled.'
+        ] },
+        { t: 'Настройка задержки', li: [
+          'Blueprints → Default → Restrictions → Updates.',
+          'Включи Delay OS Updates. Доступные задержки: 5 / 10 / 15 / 30 / 45 / 60 / 90 дней.',
+          'На 17.12.2026 работало: 90 дней → iOS 27.0, 60 дней → iOS/iPadOS 27.0.1.',
+          'Нажми Save.',
+          'Devices → выбери устройство → Sync.',
+          'Перезагрузи устройство и открой Настройки → Основные → Обновление ПО.',
+          'Должно появиться «Обновление ПО управляется администратором».'
+        ], w: 'Смотри блок «Also Available» внизу экрана и ставь обновление только если там явно указана нужная версия.' },
+        { t: 'Снятие MDM и Supervision (опционально)', li: [
+          'Настройки → Основные → VPN и управление устройством → профиль Jamf Now → Remove Management.',
+          'Настройки → Основные → Перенос или сброс iPhone/iPad → Erase All Content and Settings → настрой как новый.',
+          'Сам профиль MDM supervision не снимает: для этого нужен второй сброс.',
+          'Erase All Content and Settings прошивку не меняет.',
+          'Не восстанавливай через Finder, iTunes, Apple Devices или Apple Configurator — это может поставить более новую прошивку.',
+          'Бэкап, сделанный под supervision, может вернуть supervision.',
+          'После настройки выключи автообновление, если хочешь остаться на этой версии.'
+        ] }
+      ],
+      limH: 'Ограничения',
+      lim: [
+        'Это не даунгрейд: версию старше установленной поставить нельзя.',
+        'Задержка максимум 90 дней и только фиксированные значения.',
+        'Не обходит подпись прошивки Apple и не даёт джейлбрейк, TrollStore или JIT.',
+        'Нужен Mac, а для supervision — стирание устройства.',
+        'Бесплатный тариф Jamf Now — до 3 устройств.',
+        'Чтобы после обновления вернуться в unsupervised-состояние, нужны два сброса до заводских (ни один не меняет прошивку).',
+        'Совместимость со всеми устройствами и версиями не гарантирована: метод может перестать работать, если Apple изменит авторизацию обновлений.',
+        'На старой прошивке нет новых патчей безопасности.',
+        'Подключай устройство только к MDM-аккаунту, который контролируешь сам.'
+      ]
+    },
+    en: {
+      title: 'DelayOTA on iOS / iPadOS 27',
+      badge: 'Apple Configurator + Jamf Now',
+      sum: "Classic standalone DelayOTA profiles don't work on iOS 27. Managed update deferral (5–90 days) through Jamf Now works on a supervised device: tested on iOS 27.0 Beta 5 → 27.0 → 27.0.1 and iPadOS 27.0 → 27.0.1.",
+      tested: 'iPhone 14 · iOS 27.0 Beta 5 → 27.0 → 27.0.1 · iPad 9 (Wi-Fi) · iPadOS 27.0 → 27.0.1',
+      date: 'Updated 17.12.2026',
+      open: 'Step-by-step guide',
+      reqH: 'What you need',
+      req: [
+        'A Mac with Apple Configurator (free from the App Store)',
+        'A free Jamf Now account — up to 3 devices',
+        'Personal Apple Account',
+        'USB cable'
+      ],
+      warn: 'If the device is not supervised yet, this method erases it. Back it up first.',
+      stepsH: 'Steps',
+      steps: [
+        { t: 'Supervision in Apple Configurator', li: [
+          'Turn off Find My on the device.',
+          'Connect the device to your Mac with a cable and open Apple Configurator.',
+          'Right-click the device → Prepare.',
+          'Select Manual Configuration.',
+          'Enable Supervise Devices and Allow Devices to Pair with Other Computers.',
+          'Leave Add to Apple Business Manager unchecked.',
+          'Select Do not enroll in MDM.',
+          'Create an organization (for example "Personal"), generate a supervision identity and finish preparation.',
+          'Complete the device setup. If the "Partially Set Up" screen appears, choose Continue with Partial Setup.',
+          'Verify the device is supervised (Settings or Apple Configurator).'
+        ], w: 'Do not choose Restore or Update Firmware in Apple Configurator.' },
+        { t: 'Set up Jamf Now', li: [
+          'Create a free account: {jamf}',
+          'In the Jamf Now dashboard open APNs.',
+          'Download the Certificate Signing Request (CSR).',
+          'Open {pushcert} and sign in with your personal Apple Account.',
+          'Create a certificate, uploading that CSR.',
+          'Download the generated certificate and upload it back to Jamf Now.'
+        ] },
+        { t: 'Enroll the device', li: [
+          'Enable Open Enrollment in Jamf Now.',
+          'Create an enrollment access code.',
+          'Open the enrollment URL in Safari on the iPhone/iPad.',
+          'Install the management profile through Settings.',
+          'Verify the device shows as enrolled in Jamf Now.'
+        ] },
+        { t: 'Configure the delay', li: [
+          'Blueprints → Default → Restrictions → Updates.',
+          'Enable Delay OS Updates. Available delays: 5 / 10 / 15 / 30 / 45 / 60 / 90 days.',
+          'On 17.12.2026 these worked: 90 days → iOS 27.0, 60 days → iOS/iPadOS 27.0.1.',
+          'Save.',
+          'Devices → select the device → Sync.',
+          'Restart the device and open Settings → General → Software Update.',
+          'You should see "Software update availability is being managed by your administrator".'
+        ], w: 'Check the "Also Available" section at the bottom and install only if it explicitly shows the version you want.' },
+        { t: 'Remove MDM and supervision (optional)', li: [
+          'Settings → General → VPN & Device Management → Jamf Now profile → Remove Management.',
+          'Settings → General → Transfer or Reset iPhone/iPad → Erase All Content and Settings → set up as new.',
+          'The MDM profile alone does not remove supervision — that needs a second reset.',
+          'Erase All Content and Settings does not change the firmware.',
+          "Don't restore through Finder, iTunes, Apple Devices or Apple Configurator — that can install a newer firmware.",
+          'A backup made while the device was supervised may bring supervision back.',
+          'After setup, turn off automatic updates if you want to stay on this version.'
+        ] }
+      ],
+      limH: 'Limits',
+      lim: [
+        "This is not a downgrade: a version older than the installed one can't be installed.",
+        'The delay is at most 90 days and only in fixed steps.',
+        "It doesn't bypass Apple's firmware signing or OTA authorization, and gives no jailbreak, TrollStore or JIT.",
+        'A Mac is needed, and supervision erases the device.',
+        'Free Jamf Now is limited to 3 devices.',
+        'To be unsupervised again after updating you need two factory resets (neither changes the firmware).',
+        "Compatibility with every device and version isn't guaranteed; it may stop working if Apple changes update authorization.",
+        'Older firmware misses new security patches.',
+        'Only enroll the device in an MDM account you control yourself.'
+      ]
+    },
+    de: {
+      title: 'DelayOTA auf iOS / iPadOS 27',
+      badge: 'Apple Configurator + Jamf Now',
+      sum: 'Klassische einzelne DelayOTA-Profile funktionieren unter iOS 27 nicht. Die verwaltete Update-Verzögerung (5–90 Tage) über Jamf Now funktioniert auf einem supervised Gerät: getestet mit iOS 27.0 Beta 5 → 27.0 → 27.0.1 und iPadOS 27.0 → 27.0.1.',
+      tested: 'iPhone 14 · iOS 27.0 Beta 5 → 27.0 → 27.0.1 · iPad 9 (Wi‑Fi) · iPadOS 27.0 → 27.0.1',
+      date: 'Aktualisiert am 17.12.2026',
+      open: 'Schritt-für-Schritt-Anleitung',
+      reqH: 'Voraussetzungen',
+      req: [
+        'Mac mit Apple Configurator (kostenlos im App Store)',
+        'Kostenloses Jamf-Now-Konto — bis zu 3 Geräte',
+        'Persönlicher Apple Account',
+        'USB-Kabel'
+      ],
+      warn: 'Ist das Gerät noch nicht supervised, löscht diese Methode seine Daten. Vorher ein Backup machen.',
+      stepsH: 'Schritte',
+      steps: [
+        { t: 'Supervision in Apple Configurator', li: [
+          '„Wo ist?“ (Find My) am Gerät ausschalten.',
+          'Gerät per Kabel am Mac anschließen und Apple Configurator öffnen.',
+          'Rechtsklick auf das Gerät → Prepare.',
+          'Manual Configuration wählen.',
+          'Supervise Devices und Allow Devices to Pair with Other Computers aktivieren.',
+          'Add to Apple Business Manager bleibt aus.',
+          'Do not enroll in MDM wählen.',
+          'Organisation anlegen (z. B. „Personal“), Supervision Identity erzeugen und die Vorbereitung abschließen.',
+          'Einrichtung durchlaufen. Erscheint „Partially Set Up“, Continue with Partial Setup wählen.',
+          'Prüfen, dass das Gerät supervised ist (Einstellungen oder Apple Configurator).'
+        ], w: 'In Apple Configurator nicht Restore oder Update Firmware wählen.' },
+        { t: 'Jamf Now einrichten', li: [
+          'Kostenloses Konto erstellen: {jamf}',
+          'Im Jamf-Now-Dashboard APNs öffnen.',
+          'Certificate Signing Request (CSR) herunterladen.',
+          'Öffne {pushcert} und melde dich mit dem persönlichen Apple Account an.',
+          'Zertifikat erstellen und dabei den CSR hochladen.',
+          'Das erzeugte Zertifikat herunterladen und wieder in Jamf Now hochladen.'
+        ] },
+        { t: 'Gerät enrollen', li: [
+          'Open Enrollment in Jamf Now aktivieren.',
+          'Einen Enrollment Access Code erzeugen.',
+          'Die Enrollment-URL in Safari auf iPhone/iPad öffnen.',
+          'Das Verwaltungsprofil über die Einstellungen installieren.',
+          'Prüfen, dass das Gerät in Jamf Now als enrolled erscheint.'
+        ] },
+        { t: 'Verzögerung einstellen', li: [
+          'Blueprints → Default → Restrictions → Updates.',
+          'Delay OS Updates aktivieren. Verfügbar: 5 / 10 / 15 / 30 / 45 / 60 / 90 Tage.',
+          'Am 17.12.2026 funktionierte: 90 Tage → iOS 27.0, 60 Tage → iOS/iPadOS 27.0.1.',
+          'Speichern.',
+          'Devices → Gerät wählen → Sync.',
+          'Gerät neu starten und Einstellungen → Allgemein → Softwareupdate öffnen.',
+          'Es sollte „Die Verfügbarkeit von Softwareupdates wird von deinem Administrator verwaltet“ stehen.'
+        ], w: 'Bereich „Also Available“ unten prüfen und nur installieren, wenn dort ausdrücklich die gewünschte Version steht.' },
+        { t: 'MDM und Supervision entfernen (optional)', li: [
+          'Einstellungen → Allgemein → VPN & Geräteverwaltung → Jamf-Now-Profil → Remove Management.',
+          'Einstellungen → Allgemein → iPhone/iPad übertragen oder zurücksetzen → Erase All Content and Settings → als neues Gerät einrichten.',
+          'Das MDM-Profil allein entfernt die Supervision nicht — dafür ist ein zweites Zurücksetzen nötig.',
+          'Erase All Content and Settings ändert die Firmware nicht.',
+          'Nicht über Finder, iTunes, Apple Devices oder Apple Configurator wiederherstellen — das kann eine neuere Firmware installieren.',
+          'Ein Backup von einem supervised Gerät kann die Supervision zurückbringen.',
+          'Nach dem Einrichten automatische Updates ausschalten, wenn du auf dieser Version bleiben willst.'
+        ] }
+      ],
+      limH: 'Grenzen',
+      lim: [
+        'Kein Downgrade: eine ältere als die installierte Version lässt sich nicht installieren.',
+        'Höchstens 90 Tage Verzögerung, nur die festen Stufen.',
+        'Umgeht Apples Signatur und OTA-Freigabe nicht, kein Jailbreak, kein TrollStore, kein JIT.',
+        'Mac nötig, und für die Supervision muss das Gerät gelöscht werden.',
+        'Kostenloses Jamf Now bis 3 Geräte.',
+        'Um danach wieder unsupervised zu sein, sind zwei Werksresets nötig (keiner ändert die Firmware).',
+        'Kompatibilität mit allen Geräten und Versionen nicht garantiert; kann enden, wenn Apple die Update-Freigabe ändert.',
+        'Auf älterer Firmware fehlen neue Sicherheitsupdates.',
+        'Nur in einem selbst kontrollierten MDM-Konto enrollen.'
+      ]
+    }
+  };
+  var c = C[LANG] || C.uk;
+  var h = '<div class="newscard" style="border:1px solid rgba(147,197,253,.26);background:linear-gradient(135deg,rgba(56,189,248,.13),rgba(59,130,246,.06))">'
+    + '<h3 style="display:flex;align-items:center;gap:8px">'
+    + '<svg class="sb-svg" viewBox="0 0 24 24" style="color:#7dd3fc"><path d="M12 3v11"/><path d="M7.5 9.5L12 14l4.5-4.5"/><path d="M4 19.5h16"/></svg>'
+    + esc(c.title) + '</h3>'
+    + '<p>' + esc(c.sum) + '</p>'
+    + '<div style="display:flex;align-items:center;gap:6px;margin-top:9px">'
+    + '<span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#bfdbfe;background:rgba(59,130,246,.18);border:1px solid rgba(96,165,250,.35);border-radius:999px;padding:3px 9px">'
+    + '<svg viewBox="0 0 24 24" style="width:12px;height:12px;flex:0 0 12px;stroke:#bfdbfe;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 11h5"/><path d="M9.5 9.5v3"/></svg>'
+    + esc(c.badge) + '</span></div>'
+    + '<div class="d">' + esc(c.tested) + '</div>'
+    + '<details class="dloa-main"><summary>'
+    + '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 016.5 3H19v18H6.5A2.5 2.5 0 014 18.5z"/><path d="M8 7.5h7"/><path d="M8 11h7"/></svg>'
+    + '<span>' + esc(c.open) + '</span>'
+    + '<svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>'
+    + '</summary>'
+    + '<div style="margin-top:2px">'
+    + '<div class="dloa-h">' + esc(c.reqH) + '</div>'
+    + c.req.map(_dloaLi).join('')
+    + '<div class="dloa-warn">' + _dloaWarnSvg + esc(c.warn) + '</div>'
+    + '<div class="dloa-h">' + esc(c.stepsH) + '</div>'
+    + c.steps.map(function(s, i){ return _dloaStep(i + 1, s.t, s.li, s.w); }).join('')
+    + '<div class="dloa-h">' + esc(c.limH) + '</div>'
+    + c.lim.map(_dloaLi).join('')
+    + '<div class="d" style="margin-top:12px">' + esc(c.date) + '</div>'
+    + '</div></details>'
+    + '</div>';
+  return h;
+}
+
 function renderNews(){
   var box = el('newsList');
+  var _dloa = delayOtaCard();
   var _tgTitle = {uk:'Спільнота та оновлення SideBot', ru:'Сообщество и обновления SideBot', de:'SideBot-Community & Updates', en:'SideBot Community & Updates'}[LANG] || 'SideBot Community & Updates';
   var _tgDesc = {uk:'Слідкуй за новими релізами, фіксами та спілкуйся з іншими користувачами в Telegram.', ru:'Следи за новыми релизами, фиксами и общайся с другими пользователями в Telegram.', de:'Folge neuen Releases, Fixes und tausche dich in Telegram mit anderen aus.', en:'Follow new releases, fixes, and chat with other users on Telegram.'}[LANG] || '';
   var _tgBtn = {uk:'Приєднатися в Telegram', ru:'Присоединиться в Telegram', de:'Telegram beitreten', en:'Join Telegram'}[LANG] || 'Join Telegram';
@@ -4222,7 +4601,7 @@ function renderNews(){
     }
   }
   if(S.news.length){
-    box.innerHTML = _tgCard + S.news.map(function(n){
+    box.innerHTML = _dloa + _tgCard + S.news.map(function(n){
       return '<div class="newscard"><h3>'+esc(n.t||'')+'</h3>'
         + (n.c ? '<p>'+esc(n.c)+'</p>' : '')
         + (n.d ? '<div class="d">'+esc(n.d)+'</div>' : '') + '</div>';
@@ -4231,7 +4610,7 @@ function renderNews(){
     return;
   }
   var st = S.status || {};
-  box.innerHTML = _tgCard + '<div class="newscard"><h3>SideBot</h3>'
+  box.innerHTML = _dloa + _tgCard + '<div class="newscard"><h3>SideBot</h3>'
     + '<p>'+esc(T('newsStatus', st.build||'?', st.apps||0, st.srcs||0, S.backend))+'</p>'
     + '<div class="d">'+esc(T('newsNone'))+'</div></div>' + _updHtml;
   bindRowBtns(box);
