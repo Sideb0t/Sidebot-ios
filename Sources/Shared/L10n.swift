@@ -108,14 +108,14 @@ enum L10n {
             return list
         }
 
-        func answer(for text: String) -> String? {
+        func answer(for key: String) -> String? {
             lock.lock(); defer { lock.unlock() }
-            return answers[text]
+            return answers[key]
         }
 
-        func store(_ answer: String, for text: String) {
+        func store(_ answer: String, for key: String) {
             lock.lock(); defer { lock.unlock() }
-            answers[text] = answer
+            answers[key] = answer
         }
 
         func pattern(for key: String) -> NSRegularExpression? {
@@ -141,7 +141,8 @@ enum L10n {
 
     private static func fromTemplate(_ text: String, table: [String: String], name: String) -> String? {
         let index = TemplateIndex.shared
-        if let known = index.answer(for: text) { return known }
+        let cacheKey = name + "|" + text
+        if let known = index.answer(for: cacheKey) { return known }
         let range = NSRange(text.startIndex ..< text.endIndex, in: text)
         for key in index.keys(for: name, table: table) {
             guard let expression = index.pattern(for: key),
@@ -156,7 +157,7 @@ enum L10n {
                       let close = result.range(of: ")", range: open.upperBound ..< result.endIndex) else { break }
                 result.replaceSubrange(open.lowerBound ..< close.upperBound, with: value)
             }
-            index.store(result, for: text)
+            index.store(result, for: cacheKey)
             return result
         }
         return nil

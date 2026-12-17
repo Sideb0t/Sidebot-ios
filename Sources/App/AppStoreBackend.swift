@@ -678,8 +678,7 @@ enum AppStoreBackend {
                                        ru: "Ничего не ждёт код: вход не выполняется.",
                                        de: "Niemand wartet auf einen Code: keine Anmeldung läuft.")]
             }
-            AppStoreAuth.shared.stage = "verifying"
-            AppStoreAuth.shared.codeSecondsLeft = nil
+            AppStoreAuth.shared.markVerifying()
             return authPayload()
         case "profile":
             return profileSelect(body)
@@ -844,6 +843,12 @@ final class AppStoreAuth {
 
     var busy: Bool { stage == "running" || stage == "2fa" || stage == "verifying" }
 
+    /// Apple has the code and is checking it: the page shows its “verifying” line until the call returns.
+    func markVerifying() {
+        stage = "verifying"
+        codeSecondsLeft = nil
+    }
+
     func reset() {
         work?.cancel()
         watcher?.cancel()
@@ -898,7 +903,8 @@ final class AppStoreAuth {
                 self.error = failure.message
             case .success(let account):
                 SideBotApple.save(appleID: account.appleID, password: password)
-                if let p12 = account.p12, let message = await SideBotApple.adoptCertificate(p12, password: account.p12Password) {
+                if let p12 = account.p12,
+                   let message = await SideBotApple.adoptCertificate(p12, password: account.p12Password ?? "") {
                     self.hint = message
                 }
                 self.email = account.appleID
