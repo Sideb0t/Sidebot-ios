@@ -1363,7 +1363,8 @@ final class LocalBotServer {
 
         case "ota_config":
             let raw = string(body, "reflector").trimmingCharacters(in: .whitespacesAndNewlines)
-            WebSettings.set("ota_reflector", raw.isEmpty ? nil : raw)
+            // Stored even when empty: "" means the no-VPN install is off, nil would fall back to the built-in default.
+            WebSettings.set("ota_reflector", raw)
             return stateReply(raw.isEmpty
                               ? L10n.t("HTTPS-рефлектор прибрано: системне встановлення без VPN вимкнено.",
                                        "HTTPS reflector cleared: no-VPN system installation is off.")
@@ -2008,8 +2009,8 @@ final class LocalBotServer {
     private static func launchOTAInstaller(_ item: OTAItem) async -> (Bool, String) {
         guard let url = OTAStore.shared.itmsURL(for: item) else {
             let local = OTAStore.shared.localManifestURLString(for: item)
-            return (false, L10n.t("iOS приймає встановлення лише з HTTPS-manifest. Локальний manifest готовий: \(local) — додайте HTTPS-рефлектор у Налаштуваннях → «Встановлення без VPN» (скрипт scripts/ota-reflector-worker.js).",
-                                   "iOS accepts an install only from an HTTPS manifest. The local manifest is ready: \(local) — add an HTTPS reflector in Settings → “No-VPN install” (the script is scripts/ota-reflector-worker.js)."))
+            return (false, L10n.t("iOS приймає встановлення лише з HTTPS-manifest. Локальний manifest готовий: \(local) — увімкніть HTTPS-рефлектор у Налаштуваннях → «Встановлення без VPN» (типово https://sidebot-ota.sidebot.workers.dev, скрипт scripts/ota-reflector-worker.js).",
+                                   "iOS accepts an install only from an HTTPS manifest. The local manifest is ready: \(local) — turn the HTTPS reflector on in Settings → “No-VPN install” (the default is https://sidebot-ota.sidebot.workers.dev, the script is scripts/ota-reflector-worker.js)."))
         }
         let opened = await OTAStore.shared.open(url)
         if opened {

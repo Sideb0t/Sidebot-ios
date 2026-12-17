@@ -93,8 +93,8 @@ enum AppleIDJobs {
         case .failure(let failure):
             var message = failure.message
             if !OTAStore.shared.hasReflector {
-                message += "\n" + L10n.t("Системне OTA-встановлення без парування потребує HTTPS-рефлектора (Налаштування → «Встановлення без VPN»), наприклад https://… ; скрипт — scripts/ota-reflector-worker.js.",
-                                         "System OTA installation without a pairing needs an HTTPS reflector (Settings → “No-VPN install”), e.g. https://… ; the script is scripts/ota-reflector-worker.js.")
+                message += "\n" + L10n.t("Системне OTA-встановлення без парування потребує HTTPS-рефлектора (Налаштування → «Встановлення без VPN»), типово https://sidebot-ota.sidebot.workers.dev.",
+                                         "System OTA installation without a pairing needs an HTTPS reflector (Settings → “No-VPN install”), the default is https://sidebot-ota.sidebot.workers.dev.")
             }
             return .failure(JobFailure(message: message))
         }

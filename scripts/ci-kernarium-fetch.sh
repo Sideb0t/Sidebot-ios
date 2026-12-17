@@ -9,7 +9,8 @@
 # asset is refused by uploaders that cap a request, and a split release needs no build-time tooling beyond `cat`.
 #
 # input:  KERNARIUM_RUNTIME_SHA256   required; the hash of the whole, joined archive (kernarium-prep/dist/SHA256SUMS)
-#         KERNARIUM_RUNTIME_URL      optional; the release asset URL of one part, default the SideBot release
+#         KERNARIUM_RUNTIME_URL      optional; the URL of one part, default the sidebot-dl Worker (the parts are
+#                                    mirrored there because Sideb0t/Sidebot is private and CI has no token)
 #         KERNARIUM_RUNTIME_PARTS    optional; how many parts, default 5
 #         KERNARIUM_RUNTIME_LOCAL    optional; a local .tar.gz (or a directory of parts) used instead of the network
 # output: build/kernarium-runtime/Frameworks/*.framework
@@ -18,7 +19,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DEST="$ROOT/build/kernarium-runtime"
 CACHE="$ROOT/build/kernarium-runtime.tar.gz"
 PARTS=${KERNARIUM_RUNTIME_PARTS:-5}
-FIRST_URL=${KERNARIUM_RUNTIME_URL:-https://github.com/Sideb0t/Sidebot/releases/download/kernarium-android-1.3-20/part-00}
+FIRST_URL=${KERNARIUM_RUNTIME_URL:-https://sidebot-dl.sidebot.workers.dev/releases/download/kernarium-android-1.3-20/part-00}
 # The pin: the sha256 of the whole bundle, published in kernarium-prep/dist/SHA256SUMS and in the release notes of
 # the `kernarium-android-1.3-20` tag. The workflow may state it; the default is this build's own.
 SHA=${KERNARIUM_RUNTIME_SHA256:-ca3a253ca055fd6349461553918998045c00ed246665a7b9880bdeaf33d79fa3}

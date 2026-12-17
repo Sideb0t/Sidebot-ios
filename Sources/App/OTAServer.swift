@@ -3,6 +3,20 @@ import Foundation
 import UIKit
 import ZIPFoundation
 
+/// The HTTPS manifest reflector. This build ships with the SideBot Cloudflare Worker (`scripts/ota-reflector-worker.js`)
+/// on the project's own free `workers.dev` subdomain; it only turns the query parameters into the OTA plist.
+enum OTAEndpoint {
+    static let defaultReflector = "https://sidebot-ota.sidebot.workers.dev"
+
+    /// What a fresh install shows: the stored reflector, or the built-in default while the user has never touched the
+    /// setting. A cleared setting is stored as an empty string and turns the no-VPN install off, so the default does
+    /// not quietly come back.
+    static func reflectorSetting() -> String {
+        guard WebSettings.value("ota_reflector") != nil else { return defaultReflector }
+        return WebSettings.string("ota_reflector").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
 /// One signed `.ipa` prepared for the iOS system installer: the file lives in `Documents/OTA/<id>.ipa` and a
 /// manifest describes where to fetch it. The local HTTP server serves both; `itms-services://` opens the manifest
 /// in iOS's own installer, which downloads the `.ipa` over loopback and installs it — no pairing file, no VPN.
@@ -73,10 +87,8 @@ final class OTAStore: ObservableObject {
 
     // MARK: Reflector
 
-    /// The HTTPS reflector base URL (Settings / `ota_config`), e.g. `https://sidebot-ota.example.workers.dev/manifest`.
-    var reflector: String {
-        WebSettings.string("ota_reflector").trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    /// The HTTPS reflector base URL (Settings / `ota_config`), e.g. `https://sidebot-ota.sidebot.workers.dev`.
+    var reflector: String { OTAEndpoint.reflectorSetting() }
 
     var hasReflector: Bool {
         let value = reflector.lowercased()
