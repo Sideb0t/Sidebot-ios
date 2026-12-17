@@ -18,6 +18,7 @@ enum RuntimePaths {
             try? fileManager.createDirectory(at: url, withIntermediateDirectories: true)
         }
         installTweakLoader()
+        installAgentDylib()
     }
 
     /// The tweak loader travels in `SideBot.app/Frameworks/TweakLoader.dylib`, but the runtime looks for it in
@@ -45,6 +46,32 @@ enum RuntimePaths {
         }
         try? fm.removeItem(at: destination)
         try? fm.copyItem(at: bundled, to: destination)
+    }
+
+    /// The screen-tool agent (screenshot, tap, swipe, text for the page's agent.html) travels in
+    /// `SideBot.app/Frameworks/SideBotAgent.dylib`. `Documents/Tweaks` is the one folder the container's loader and
+    /// the signing path both look in for a library by name, so the bundled copy is put there at startup — no import,
+    /// no separate download — and registered as a tweak so the list shows it as ready.
+    static func installAgentDylib() {
+        let fm = fileManager
+        let bundled = Bundle.main.bundleURL
+            .appendingPathComponent("Frameworks/SideBotAgent.dylib")
+        guard fm.fileExists(atPath: bundled.path) else { return }
+        try? fm.createDirectory(at: tweaks, withIntermediateDirectories: true)
+        let destination = tweaks.appendingPathComponent("SideBotAgent.dylib")
+        let needsCopy: Bool
+        if let existingSize = (try? fm.attributesOfItem(atPath: destination.path))?[.size] as? NSNumber,
+           let sourceSize = (try? fm.attributesOfItem(atPath: bundled.path))?[.size] as? NSNumber,
+           existingSize.int64Value > 0, existingSize == sourceSize {
+            needsCopy = false
+        } else {
+            needsCopy = true
+        }
+        if needsCopy {
+            try? fm.removeItem(at: destination)
+            try? fm.copyItem(at: bundled, to: destination)
+        }
+        TweaksInstaller.registerBuiltIn("SideBotAgent.dylib")
     }
 
     /// Reverse-DNS characters only, no empty/leading-dot/`..` components: the id becomes a path component.

@@ -127,6 +127,37 @@ enum TweaksInstaller {
         return result.sorted { $0.package.localizedCaseInsensitiveCompare($1.package) == .orderedAscending }
     }
 
+    /// A library the app already carries — `SideBotAgent.dylib` from `SideBot.app/Frameworks`, put into the tweak
+    /// folder by `RuntimePaths.installAgentDylib`. It gets the manifest a `.dylib` import would write, marked
+    /// `source: builtin`, so the list shows a library that is embedded and ready instead of pretending the folder is
+    /// empty until something is imported.
+    static func registerBuiltIn(_ dylibName: String) {
+        let fm = FileManager.default
+        let library = tweaksRoot.appendingPathComponent(dylibName)
+        guard fm.fileExists(atPath: library.path) else { return }
+        let package = (dylibName as NSString).deletingPathExtension
+        let folder = tweaksRoot
+            .appendingPathComponent("shared", isDirectory: true)
+            .appendingPathComponent(package, isDirectory: true)
+        let manifestURL = folder.appendingPathComponent("SBTweak.json")
+        if let data = try? Data(contentsOf: manifestURL),
+           let existing = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           (existing["dylibs"] as? [String])?.contains(dylibName) == true,
+           existing["source"] as? String == "builtin" {
+            return
+        }
+        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let manifest: [String: Any] = ["Package": package,
+                                       "installedAt": ISO8601DateFormatter().string(from: Date()),
+                                       "dylibs": [dylibName],
+                                       "loader": loaderAvailable,
+                                       "source": "builtin",
+                                       "note": "embedded in SideBot.app"]
+        if let data = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted]) {
+            try? data.write(to: manifestURL)
+        }
+    }
+
     // MARK: .dylib
 
     /// Copies a raw `.dylib` into the tweak folder — the app's own, or `shared` — and gives it the same manifest a

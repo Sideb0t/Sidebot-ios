@@ -2399,7 +2399,19 @@ function applyState(st){
     if(typeof st.cell_names.off === 'string' && st.cell_names.off.trim()) S.cellNames.off = st.cell_names.off.trim();
     if(typeof st.cell_names.on === 'string' && st.cell_names.on.trim()) S.cellNames.on = st.cell_names.on.trim();
   }
-  if(typeof st.lang === 'string' && I18N[st.lang] && st.lang !== LANG){ LANG = st.lang; S.lang = st.lang; applyI18n(); }
+  if(typeof st.lang === 'string' && I18N[st.lang] && st.lang !== LANG){
+    /* The bot's answer is not always the newer choice: a page whose language was picked here keeps it in
+       localStorage, and if the app never got the setting it would push its own back on every refresh. The page
+       that has a stored choice pushes it once instead of dropping it. */
+    var _chosen = null;
+    try{ _chosen = localStorage.getItem('sidebot_lang'); }catch(e){}
+    if(_chosen && I18N[_chosen] && _chosen !== st.lang && !window._langPushed){
+      window._langPushed = 1;
+      if(typeof apiCmd === 'function'){ apiCmd({action:'set_language', lang:_chosen}, 15000).catch(function(){}); }
+    } else {
+      LANG = st.lang; S.lang = st.lang; applyI18n();
+    }
+  }
   if(Array.isArray(st.profiles)) S.profiles = st.profiles;
   if(typeof st.current_profile === 'string') S.currentProfile = st.current_profile;
   if(Array.isArray(st.apps)) S.apps = st.apps;

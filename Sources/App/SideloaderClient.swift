@@ -132,7 +132,8 @@ enum SideloaderClient {
         }
         let header = endpoints.isEmpty
             ? L10n.t("Жодної адреси для перевірки немає.", "There is no address to check.")
-            : L10n.t("Жодна адреса не відповіла (\(endpoints.count)):", "No address answered (\(endpoints.count)):")
+            : L10n.t("Жодна адреса не відповіла (\(endpoints.count)):", "No address answered (\(endpoints.count)):",
+                     ru: "Ни один адрес не ответил (\(endpoints.count)):", de: "Keine Adresse hat geantwortet (\(endpoints.count)):")
         let lines = tried.map { "• \($0)" }.joined(separator: "\n")
         let message = ([header] + (lines.isEmpty ? [] : [lines]) + [SideloaderEndpoints.summaryLine()])
             .joined(separator: "\n")

@@ -46,6 +46,47 @@ else
   fi
 fi
 
+# The screen-tool agent: built as its own target (SideBotAgent.dylib, a dynamic library, not linked into the app),
+# and put inside Frameworks/ here so the IPA carries it. RuntimePaths copies it into Documents/Tweaks at launch,
+# which is where the page's screen tools look for it. Copied before the inside-out signing below, so codesign sees it
+# with every other dylib.
+if [ "${SIDEBOT_AGENT_SKIP:-0}" != "1" ]; then
+  # The workflow builds the agent as its own step *after* this script, so on a cold run there is nothing to copy yet:
+  # build it here first, the same way that step does, and let that step reuse the product. The order matters because
+  # the agent has to be inside the bundle before the inside-out signing below.
+  if [ ! -f "$ROOT/build/AgentDerived/Build/Products/Release-iphoneos/SideBotAgent.dylib" ] && \
+     [ ! -f "${SIDEBOT_AGENT_DYLIB:-/nonexistent}" ] && \
+     [ ! -f "$ROOT/SideBotAgent.dylib" ]; then
+    echo "package-ipa.sh: building SideBotAgent.dylib (it travels inside the app)"
+    xcodebuild -project "$ROOT/SideBot.xcodeproj" -target SideBotAgent \
+      -configuration Release -sdk iphoneos \
+      -derivedDataPath "$ROOT/build/AgentDerived" \
+      build CODE_SIGNING_ALLOWED=NO >"$ROOT/build/agent-build.log" 2>&1 || {
+        echo "package-ipa.sh: the SideBotAgent build failed — see build/agent-build.log" >&2
+        tail -20 "$ROOT/build/agent-build.log" >&2 || true
+        exit 1
+      }
+  fi
+  for candidate in \
+      "${SIDEBOT_AGENT_DYLIB:-}" \
+      "$ROOT/build/AgentDerived/Build/Products/Release-iphoneos/SideBotAgent.dylib" \
+      "$ROOT/build/DerivedData/Build/Products/Release-iphoneos/SideBotAgent.dylib" \
+      "$ROOT/SideBotAgent.dylib"; do
+    [ -n "$candidate" ] || continue
+    if [ -f "$candidate" ]; then
+      mkdir -p "$APP/Frameworks"
+      cp "$candidate" "$APP/Frameworks/SideBotAgent.dylib"
+      echo "package-ipa.sh: SideBotAgent.dylib embedded from $candidate"
+      break
+    fi
+  done
+  # The bundle is the thing that ships: a missing agent here means the screen tools are dead in every install.
+  if [ ! -f "$APP/Frameworks/SideBotAgent.dylib" ]; then
+    echo "package-ipa.sh: SideBotAgent.dylib is not in $APP/Frameworks" >&2
+    exit 1
+  fi
+fi
+
 # Inside-out: nested bundles/dylibs before the app itself.
 find "$APP/Frameworks" -maxdepth 1 \( -name '*.dylib' -o -name '*.framework' \) -print0 2>/dev/null |
   xargs -0 -n 16 codesign -f -s - --timestamp=none

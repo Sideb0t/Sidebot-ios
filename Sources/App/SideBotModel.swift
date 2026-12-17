@@ -100,6 +100,15 @@ final class SideBotModel: ObservableObject {
     func startAfterLaunch() {
         guard !started else { return }
         started = true
+        // One language for both halves. The page keeps its choice in the backend's settings and the native tabs in
+        // UserDefaults; a build that set one without the other left the page showing Russian while the tabs were
+        // Ukrainian, and the page flipping back on every refresh. Adopting the page's stored choice first means the
+        // two can no longer start out disagreeing.
+        if let raw = WebSettings.value("lang") as? String,
+           let saved = L10n.Language(rawValue: raw),
+           L10n.stored != saved {
+            L10n.setLanguage(saved)
+        }
         BackgroundServices.register()
         RuntimePaths.prepareDirectories()
         // Creating the listeners touches no network and no disk: the web tab's first load and the MCP endpoint need

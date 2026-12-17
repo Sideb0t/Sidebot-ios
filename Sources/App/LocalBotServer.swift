@@ -716,11 +716,15 @@ final class LocalBotServer {
         let displayName = originalName
         Task { @MainActor in
             if isAPK {
-                let job = MiniappJobs.shared.start(kind: "apk", label: L10n.t("Імпорт \(displayName)…", "Importing \(displayName)…")) { report in
-                    report(L10n.t("Сканую \(displayName)…", "Scanning \(displayName)…"), 30)
+                let job = MiniappJobs.shared.start(kind: "apk", label: L10n.t("Імпорт \(displayName)…", "Importing \(displayName)…",
+                                                                             ru: "Импорт \(displayName)…", de: "Importiere \(displayName)…")) { report in
+                    report(L10n.t("Сканую \(displayName)…", "Scanning \(displayName)…",
+                                  ru: "Сканирую \(displayName)…", de: "Prüfe \(displayName)…"), 30)
                     await AndroidStore.shared.importAPK(from: destination)
-                    report(L10n.t("Готово: \(displayName)", "Done: \(displayName)"), 100)
-                    return (true, L10n.t("APK додано в контейнер: \(displayName)", "APK added to the container: \(displayName)"))
+                    report(L10n.t("Готово: \(displayName)", "Done: \(displayName)",
+                                  ru: "Готово: \(displayName)", de: "Fertig: \(displayName)"), 100)
+                    return (true, L10n.t("APK додано в контейнер: \(displayName)", "APK added to the container: \(displayName)",
+                                         ru: "APK добавлен в контейнер: \(displayName)", de: "APK in den Container gelegt: \(displayName)"))
                 }
                 completion(200, "application/json; charset=utf-8",
                            Self.jsonData(["ok": true, "job": job, "kind": "apk", "text": L10n.t("Імпортую…", "Importing…")]))
@@ -1356,15 +1360,19 @@ final class LocalBotServer {
                                                label: L10n.t("Перепідписую додатки…", "Re-signing the apps…")) { report in
                 let result = await GuestLibrary.shared.signAll { done, total in
                     let pct = total > 0 ? done * 100 / total : nil
-                    report(L10n.t("Підписано \(done) з \(total)…", "Signed \(done) of \(total)…"), pct)
+                    report(L10n.t("Підписано \(done) з \(total)…", "Signed \(done) of \(total)…",
+                                  ru: "Подписано \(done) из \(total)…", de: "\(done) von \(total) signiert…"), pct)
                 }
                 SideBotModel.shared.refreshInstalled()
                 if result.failures.isEmpty {
-                    return (true, L10n.t("Оновлено \(result.signed) додатків.", "Refreshed \(result.signed) app(s)."))
+                    return (true, L10n.t("Оновлено \(result.signed) додатків.", "Refreshed \(result.signed) app(s).",
+                                         ru: "Обновлено приложений: \(result.signed).", de: "\(result.signed) App(s) erneuert."))
                 }
                 let detail = result.failures.map { "\($0.0): \($0.1)" }.joined(separator: " · ")
                 return (false, L10n.t("Оновлено \(result.signed), з помилками \(result.failures.count): \(detail)",
-                                      "Refreshed \(result.signed), \(result.failures.count) failed: \(detail)"))
+                                      "Refreshed \(result.signed), \(result.failures.count) failed: \(detail)",
+                                      ru: "Обновлено \(result.signed), с ошибками \(result.failures.count): \(detail)",
+                                      de: "\(result.signed) erneuert, \(result.failures.count) fehlgeschlagen: \(detail)"))
             }
             return ["ok": true, "job": job, "status": "started",
                     "text": L10n.t("Перепідписую додатки…", "Re-signing the apps…")]
@@ -2070,7 +2078,9 @@ final class LocalBotServer {
             return ["ok": false, "text": L10n.t("Вкажіть посилання на .ipa, додаток контейнера (bundle) або id готового OTA-файлу.",
                                                 "Give an .ipa link, a container app (bundle) or the id of a prepared OTA file.")]
         }
-        let job = MiniappJobs.shared.start(kind: "ota", label: L10n.t("Готую встановлення без VPN…", "Preparing the no-VPN install…")) { report in
+        let otaLabel = L10n.t("Готую встановлення без VPN…", "Preparing the no-VPN install…",
+                              ru: "Готовлю установку без VPN…", de: "Bereite die Installation ohne VPN vor…")
+        let job = MiniappJobs.shared.start(kind: "ota", label: otaLabel) { report in
             var appPath = sourcePath
             if appPath == nil, let downloadURL {
                 do {
@@ -2098,8 +2108,7 @@ final class LocalBotServer {
                 return await launchOTAInstaller(item)
             }
         }
-        return ["ok": true, "job": job, "status": "started", "kind": "ota",
-                "text": L10n.t("Готую встановлення без VPN…", "Preparing the no-VPN install…")]
+        return ["ok": true, "job": job, "status": "started", "kind": "ota", "text": otaLabel]
     }
 
     /// Opens `itms-services://` for a prepared item; without an HTTPS reflector it says what is missing instead

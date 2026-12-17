@@ -1,0 +1,86 @@
+{
+  "Немає адреси пристрою або файлу парування.": {
+    "ru": "Нет адреса устройства или файла спаривания.",
+    "de": "Keine Geräteadresse oder Kopplungsdatei."
+  },
+  "Немає файлу парування.": {
+    "ru": "Нет файла спаривания.",
+    "de": "Keine Kopplungsdatei."
+  },
+  "Жодної адреси для перевірки немає.": {
+    "ru": "Нет ни одного адреса для проверки.",
+    "de": "Es gibt keine Adresse zum Prüfen."
+  },
+  "Жодна адреса не відповіла.": {
+    "ru": "Ни один адрес не ответил.",
+    "de": "Keine Adresse hat geantwortet."
+  },
+  "Жодна адреса не відповіла": {
+    "ru": "Ни один адрес не ответил",
+    "de": "Keine Adresse hat geantwortet"
+  },
+  "Прийнято": {
+    "ru": "Принято",
+    "de": "Angenommen"
+  },
+  "Нічого не чекає на відповідь: спробуйте ще раз.": {
+    "ru": "Ничего не ждёт ответа: попробуйте ещё раз.",
+    "de": "Nichts wartet auf eine Antwort: versuche es erneut."
+  },
+  "Профіль підпису не імпортовано.": {
+    "ru": "Профиль подписи не импортирован.",
+    "de": "Signaturprofil ist nicht importiert."
+  },
+  "Сертифікат не імпортовано.": {
+    "ru": "Сертификат не импортирован.",
+    "de": "Zertifikat ist nicht importiert."
+  },
+  "Не вдалося прочитати файл із форми.": {
+    "ru": "Не удалось прочитать файл из формы.",
+    "de": "Die Datei aus dem Formular konnte nicht gelesen werden."
+  },
+  "Це не .ipa і не .apk.": {
+    "ru": "Это не .ipa и не .apk.",
+    "de": "Das ist weder .ipa noch .apk."
+  },
+  "Імпортую…": {
+    "ru": "Импортирую…",
+    "de": "Importiere…"
+  },
+  "Встановлюю в контейнер…": {
+    "ru": "Устанавливаю в контейнер…",
+    "de": "Installiere in den Container…"
+  },
+  "Розпаковую .ipa…": {
+    "ru": "Распаковываю .ipa…",
+    "de": "Entpacke die .ipa…"
+  },
+  "Підписую ZSign…": {
+    "ru": "Подписываю ZSign…",
+    "de": "Signiere mit ZSign…"
+  },
+  "Встановлюю на iPhone…": {
+    "ru": "Устанавливаю на iPhone…",
+    "de": "Installiere auf dem iPhone…"
+  },
+  "Це не .deb: файл не починається з ar-архіву.": {
+    "ru": "Это не .deb: файл не начинается с ar-архива.",
+    "de": "Das ist kein .deb: Die Datei beginnt nicht mit einem ar-Archiv."
+  },
+  "У data.tar не знайшлося жодного файлу.": {
+    "ru": "В data.tar не нашлось ни одного файла.",
+    "de": "In data.tar war keine Datei."
+  },
+  "Твіків ще немає.": {
+    "ru": "Твиков ещё нет.",
+    "de": "Noch keine Tweaks."
+  },
+  "Імпорт .deb або .dylib": {
+    "ru": "Импорт .deb или .dylib",
+    "de": ".deb oder .dylib importieren"
+  },
+  "Розпаковано у": {
+    "ru": "Распаковано в",
+    "de": "Entpackt nach"
+  }
+}
