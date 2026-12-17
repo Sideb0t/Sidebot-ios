@@ -214,7 +214,13 @@ struct GameBrowser: View {
 
     private func applyLayout() {
         let layout = GamepadLayout(rawValue: layoutRaw) ?? .off
-        web.overlayJS = layout == .off ? "" : GameOverlay.javascript(layout: layout)
+        guard layout != .off else {
+            // .off has to take the pad away, not run an empty script: the old overlay stayed on the page.
+            web.overlayJS = ""
+            web.run(GameOverlay.removeJS)
+            return
+        }
+        web.overlayJS = GameOverlay.javascript(layout: layout)
         web.run(web.overlayJS)
     }
 
@@ -359,8 +365,9 @@ final class GameWebController: NSObject, ObservableObject, WKNavigationDelegate 
 
     nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         Task { @MainActor in
-            guard !self.overlayJS.isEmpty else { return }
-            self.run(self.overlayJS)
+            // A new document loses the pad: inject the layout in force now, or take away a pad left by the
+            // previous page when the layout is off.
+            self.run(self.overlayJS.isEmpty ? GameOverlay.removeJS : self.overlayJS)
         }
     }
 

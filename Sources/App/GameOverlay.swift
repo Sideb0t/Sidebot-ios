@@ -68,17 +68,76 @@ enum GameOverlay {
           root.id = 'sb-pad';
           root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;font-family:-apple-system,sans-serif;';
           var style = document.createElement('style');
-          style.textContent = '#sb-pad .sb-c{position:absolute;pointer-events:auto;display:flex;align-items:center;justify-content:center;color:#fff;background:rgba(20,22,30,.42);border:1px solid rgba(255,255,255,.25);border-radius:999px;font-size:11px;font-weight:700;user-select:none;-webkit-user-select:none;backdrop-filter:blur(2px);}' +
+          // touch-action:none is what keeps WKWebView from reading the drag as a scroll: without it iOS sends
+          // pointercancel after the first pixel and the stick (and every held button) dies at once.
+          var noTouch = 'touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;';
+          style.textContent = '#sb-pad .sb-c{position:absolute;pointer-events:auto;display:flex;align-items:center;justify-content:center;color:#fff;background:rgba(20,22,30,.42);border:1px solid rgba(255,255,255,.25);border-radius:999px;font-size:11px;font-weight:700;backdrop-filter:blur(2px);' + noTouch + '}' +
             '#sb-pad .sb-c.on{background:rgba(90,200,255,.55);}' +
-            '#sb-pad .sb-stick{position:absolute;pointer-events:auto;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(20,22,30,.32);}' +
-            '#sb-pad .sb-knob{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:999px;background:rgba(255,255,255,.55);}';
+            '#sb-pad .sb-stick{position:absolute;pointer-events:auto;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(20,22,30,.32);' + noTouch + '}' +
+            '#sb-pad .sb-look{position:absolute;pointer-events:auto;' + noTouch + '}' +
+            '#sb-pad .sb-knob{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:999px;background:rgba(255,255,255,.55);pointer-events:none;}';
           document.head.appendChild(style);
           document.body.appendChild(root);
 
+          // A game listens where it likes: window, document, body, a canvas or its own iframe. The old code sent
+          // one event to the focused element and to window, with no keyCode/which — HTML5 and WebGL games read
+          // those two numbers, so nothing moved. Everything gets a copy now, with the legacy fields filled in.
+          var KEYCODE = {ArrowLeft:37,ArrowUp:38,ArrowRight:39,ArrowDown:40,Space:32,Enter:13,ShiftLeft:16,
+                         ShiftRight:16,ControlLeft:17,ControlRight:17,AltLeft:18,AltRight:18,Tab:9,Escape:27,
+                         Backspace:8,Delete:46,PageUp:33,PageDown:34,Home:36,End:35,Minus:189,Equal:187,
+                         Semicolon:186,Quote:222,Comma:188,Period:190,Slash:191,Backquote:192};
+          function codeFor(key, code){
+            if(code) return code;
+            if(key===' '||key==='Spacebar') return 'Space';
+            if(key && key.length===1){
+              if(/[A-Za-z]/.test(key)) return 'Key'+key.toUpperCase();
+              if(/[0-9]/.test(key)) return 'Digit'+key;
+            }
+            return key;
+          }
+          function keyCodeFor(key, code){
+            if(KEYCODE[code]) return KEYCODE[code];
+            if(/^Key[A-Z]$/.test(code)) return code.charCodeAt(3);
+            if(/^Digit[0-9]$/.test(code)) return code.charCodeAt(5);
+            if(key && key.length===1){
+              var c = key.toUpperCase().charCodeAt(0);
+              if(c>=48 && c<=90) return c;
+            }
+            return 0;
+          }
+          function keyboardEvent(down, key, code){
+            var c = codeFor(key, code);
+            var kc = keyCodeFor(key, c);
+            var e = new KeyboardEvent(down?'keydown':'keyup',
+              {key:key, code:c, bubbles:true, cancelable:true, composed:true});
+            // The constructor ignores keyCode/which, and every game of this era reads them.
+            try{ Object.defineProperty(e, 'keyCode', {get:function(){return kc;}}); }catch(_){}
+            try{ Object.defineProperty(e, 'which', {get:function(){return kc;}}); }catch(_){}
+            try{ Object.defineProperty(e, 'charCode', {get:function(){return 0;}}); }catch(_){}
+            return e;
+          }
+          function fireKeyboard(target, down, key, code){
+            if(!target) return;
+            try{ target.dispatchEvent(keyboardEvent(down, key, code)); }catch(_){}
+          }
           function press(key, code, down){
-            var e = new KeyboardEvent(down?'keydown':'keyup', {key:key, code:code, bubbles:true});
-            (document.activeElement||document.body).dispatchEvent(e);
-            window.dispatchEvent(e);
+            var c = codeFor(key, code);
+            var targets = [document, document.body, document.activeElement];
+            try{ targets.push(document.querySelector('canvas')); }catch(_){}
+            targets.forEach(function(t){ fireKeyboard(t, down, key, c); });
+            fireKeyboard(window, down, key, c);
+            // An embedded game runs in its own document; same-origin frames are reachable.
+            var frames;
+            try{ frames = document.querySelectorAll('iframe, frame'); }catch(_){ frames = []; }
+            for(var i=0;i<frames.length;i++){
+              var d = null, w = null;
+              try{ d = frames[i].contentDocument; w = frames[i].contentWindow; }catch(_){ continue; }
+              if(!d) continue;
+              fireKeyboard(d, down, key, c);
+              fireKeyboard(d.body, down, key, c);
+              fireKeyboard(w, down, key, c);
+              try{ fireKeyboard(d.querySelector('canvas'), down, key, c); }catch(_){}
+            }
           }
           function mouse(type, x, y, button){
             var e = new MouseEvent(type, {clientX:x, clientY:y, button:button||0, buttons:type==='mouseup'?0:1, bubbles:true});
@@ -138,14 +197,16 @@ enum GameOverlay {
           // Mouse look area for the phone layout: drags move the pointer like a mouse would.
           if(spec.look){
             var look=document.createElement('div');
-            look.style.cssText='position:absolute;left:52%;top:18%;width:46%;height:58%;pointer-events:auto;';
+            look.className='sb-look';
+            look.style.cssText='left:52%;top:18%;width:46%;height:58%;';
             var last=null;
-            look.addEventListener('pointerdown', function(ev){ last={x:ev.clientX,y:ev.clientY}; look.setPointerCapture(ev.pointerId); });
+            look.addEventListener('pointerdown', function(ev){ ev.preventDefault(); last={x:ev.clientX,y:ev.clientY}; try{ look.setPointerCapture(ev.pointerId); }catch(_){} });
             look.addEventListener('pointermove', function(ev){ if(!last) return;
               var dx=ev.clientX-last.x, dy=ev.clientY-last.y; last={x:ev.clientX,y:ev.clientY};
               var e=new MouseEvent('mousemove',{movementX:dx, movementY:dy, clientX:ev.clientX, clientY:ev.clientY, bubbles:true});
               (document.elementFromPoint(ev.clientX,ev.clientY)||document.body).dispatchEvent(e); });
             look.addEventListener('pointerup', function(){ last=null; });
+            look.addEventListener('pointercancel', function(){ last=null; });
             root.appendChild(look);
           }
         })();
