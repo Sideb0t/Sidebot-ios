@@ -1,5 +1,7 @@
+import Darwin
 import Foundation
 import Network
+import UserNotifications
 
 /// The local SideBot backend: an HTTP server on `127.0.0.1:8080` that serves the interface bundled in the app and
 /// a JSON API over the same state the native tabs use. It is what makes the first tab work with no Minis,
@@ -103,8 +105,8 @@ final class LocalBotServer {
         // API first: /api/…, the /miniapp-* endpoints the real sidebot.html and agent.html call, app icons, and the
         // notification endpoints scripts in Alpine use.
         if request.path.hasPrefix("/api/") || request.path.hasPrefix("/miniapp-")
-            || request.path.hasPrefix("/appicon/") || request.path == "/health"
-            || request.path == "/notify" || request.path == "/live" {
+            || request.path.hasPrefix("/appstore-api/") || request.path.hasPrefix("/appicon/")
+            || request.path == "/health" || request.path == "/notify" || request.path == "/live" {
             api(request) { [weak self] status, type, body in
                 self?.send(status: status, type: type, body: body, on: connection)
             }
@@ -613,6 +615,23 @@ final class LocalBotServer {
         case ("POST", "/miniapp-upload"):
             handleUpload(request, completion: completion)
 
+        case ("POST", "/miniapp-dylib"):
+            // «Файли» in the sign sheet: one `.dylib` from the phone, copied into the app's own folder and added to
+            // the list the signer uses.
+            let contentType = request.headers["content-type"] ?? ""
+            guard let form = MultipartForm(body: request.body, contentType: contentType), let file = form.file() else {
+                completion(400, "application/json; charset=utf-8",
+                           Self.jsonData(["ok": false,
+                                          "error": L10n.t("Не вдалося прочитати файл із форми.", "Could not read the uploaded file.")]))
+                return
+            }
+            let name = (file.fileName ?? "tweak.dylib").replacingOccurrences(of: "/", with: "_")
+            let data = file.data
+            Task { @MainActor in
+                let reply = TweakRepos.addDylib(data: data, name: name)
+                completion(200, "application/json; charset=utf-8", Self.jsonData(reply))
+            }
+
         case ("GET", "/miniapp-cert-export"):
             Task { @MainActor in
                 let kind = request.query["kind"] ?? "p12"
@@ -662,6 +681,15 @@ final class LocalBotServer {
             completion(204, "text/plain", Data())
 
         default:
+            // The App Store tab's own endpoints: `appstore-api/<action>`, JSON in and JSON out.
+            if request.path.hasPrefix("/appstore-api/") {
+                Task { @MainActor in
+                    let action = (request.path as NSString).lastPathComponent
+                    let reply = await AppStoreBackend.handle(action: action, body: request.json ?? [:])
+                    completion(200, "application/json; charset=utf-8", Self.jsonData(reply))
+                }
+                return
+            }
             if request.path.hasPrefix("/appicon/") {
                 Task { @MainActor in
                     let bundle = (request.path as NSString).lastPathComponent
@@ -1379,9 +1407,39 @@ final class LocalBotServer {
 
         case "refresh", "resign":
             let bundle = string(body, "bundle")
-            guard let app = model.installed.first(where: { $0.bundleID == bundle || $0.displayName == bundle }) else {
-                return ["ok": false, "text": L10n.t("Додаток «\(bundle)» не з контейнера. Перепідписувати на iPhone можна лише гостьові .ipa.",
-                                                    "“\(bundle)” is not a container app. Only guest .ipa apps can be re-signed here.")]
+            let guest = model.installed.first(where: { $0.bundleID == bundle || $0.displayName == bundle })
+            if guest == nil, !bundle.isEmpty {
+                // An app installed on the iPhone from an .ipa is re-signed from that file: iOS does not let one app
+                // re-sign another app's installed bundle, but the same `.ipa` in this app's folders can be signed and
+                // installed again — which is what a sideloaded app's 7-day expiry needs.
+                if let ipa = AppStoreBackend.ipaFile(forBundle: bundle) {
+                    let label = L10n.t("Перепідписую \(bundle)…", "Re-signing \(bundle)…",
+                                       ru: "Переподписываю \(bundle)…", de: "Signiere \(bundle) neu…")
+                    let job = MiniappJobs.shared.start(kind: "refresh", label: label) { report in
+                        report(label, 20)
+                        let result = await PhoneInstaller.installIPA(fileURL: ipa) { line in report(line, nil) }
+                        switch result {
+                        case .success(let text): return (true, text)
+                        case .failure(let failure): return (false, failure.message)
+                        }
+                    }
+                    return ["ok": true, "job": job, "status": "started", "text": label, "source": "ipa"]
+                }
+                if let entry = await catalogEntry(for: bundle), let url = URL(string: entry.downloadURL) {
+                    return startInstall(url: url, name: entry.name, dest: "phone", kind: "install_program")
+                }
+                return ["ok": false,
+                        "text": L10n.t("«\(bundle)» немає ні в контейнері, ні серед .ipa у Documents. Перепідпис на iPhone іде з файлу: додайте .ipa (Документи → Imports) або посилання в джерелах — далі ZSign, Apple ID і sideloader підпишуть і встановлять його.",
+                                       "“\(bundle)” is neither in the container nor among the .ipa files in Documents. Re-signing on the iPhone starts from a file: add the .ipa (Documents → Imports) or a source link, and ZSign, the Apple ID and the sideloader sign and install it.",
+                                       ru: "«\(bundle)» нет ни в контейнере, ни среди .ipa в Documents. Переподпись на iPhone идёт из файла: добавьте .ipa (Документы → Imports) или ссылку в источниках — дальше ZSign, Apple ID и sideloader подпишут и установят его.",
+                                       de: "„\(bundle)“ ist weder im Container noch unter den .ipa-Dateien in Documents. Die Neusignatur auf dem iPhone beginnt mit einer Datei: die .ipa (Dokumente → Imports) oder einen Quellen-Link hinzufügen — ZSign, Apple ID und der Sideloader signieren und installieren sie.")]
+            }
+            guard let app = guest else {
+                return ["ok": false,
+                        "text": L10n.t("Не вказано bundle додатка для перепідпису.",
+                                       "No app bundle was given to re-sign.",
+                                       ru: "Не указан bundle приложения для переподписи.",
+                                       de: "Keine App-Bundle zum Neusignieren angegeben.")]
             }
             guard CertificateStore.shared.isConfigured else {
                 return ["ok": false, "text": GuestLibraryError.noCertificate.errorDescription ?? "no certificate"]
@@ -1861,21 +1919,31 @@ final class LocalBotServer {
             return stateReply(L10n.t("Збережено", "Saved"))
 
         case "sign_opts_get":
-            return ["ok": true, "opts": WebSettings.dictionary("sign_opts")]
+            // The sheet reads `sign_opts` and the dylib list next to it; `opts` stays for older callers.
+            let options = WebSettings.dictionary("sign_opts")
+            return ["ok": true, "sign_opts": options, "opts": options, "dylibs_info": TweakRepos.dylibsInfo()]
 
         case "sign_opts_set":
-            var opts = body
+            // The page sends its choices as `sign_opts`; the dylib list the sheet already built is kept unless the
+            // new options carry one of their own.
+            var opts = (body["sign_opts"] as? [String: Any]) ?? body
             opts.removeValue(forKey: "action")
             opts.removeValue(forKey: "token")
+            opts.removeValue(forKey: "sign_opts")
+            let existing = WebSettings.dictionary("sign_opts")
+            if opts["dylibs"] == nil, let dylibs = existing["dylibs"] { opts["dylibs"] = dylibs }
             WebSettings.set("sign_opts", opts)
-            return stateReply(L10n.t("Параметри підпису збережено", "Signing options saved"))
+            if body["ask"] != nil { WebSettings.set("ask_signopts", flag(body, "ask")) }
+            return stateReply(L10n.t("Параметри підпису збережено", "Signing options saved",
+                                     ru: "Параметры подписи сохранены", de: "Signieroptionen gespeichert"),
+                              extra: ["sign_opts": opts, "dylibs_info": TweakRepos.dylibsInfo()])
 
         case "preset_toggle":
-            var presets = WebSettings.dictionary("presets")
-            let key = string(body, "key").isEmpty ? string(body, "id") : string(body, "key")
-            presets[key] = !((presets[key] as? Bool) ?? false)
-            WebSettings.set("presets", presets)
-            return stateReply(L10n.t("Збережено", "Saved"))
+            // A preset is one pinned dylib: turning it on downloads it (SHA-256 checked) and adds it to sign_opts,
+            // turning it off takes it out. The sheet redraws from `presets` in the answer.
+            let id = string(body, "id").isEmpty ? string(body, "key") : string(body, "id")
+            let on = body["on"] != nil ? flag(body, "on") : !flag(body, "value")
+            return await TweakRepos.togglePreset(id: id, on: on)
 
         case "set_ntfy":
             WebSettings.set("ntfy", string(body, "url").isEmpty ? string(body, "topic") : string(body, "url"))
@@ -1994,8 +2062,111 @@ final class LocalBotServer {
                               extra: ["ready": LocalBotServer.shared.ready])
 
         case "tool_procs":
-            let list = model.installed.map { ["name": $0.displayName, "bundle": $0.bundleID] }
-            return ["ok": true, "items": list, "text": ""]
+            // What this app can actually stop is what it runs: its container guests. iOS does not let an app list or
+            // signal other apps' processes, so the answer is that list and not a made-up one.
+            let procs = model.installed.map { app in
+                ["name": app.displayName, "pid": app.bundleID, "app": true] as [String: Any]
+            }
+            return ["ok": true, "procs": procs,
+                    "items": model.installed.map { ["name": $0.displayName, "bundle": $0.bundleID] as [String: Any] },
+                    "text": procs.isEmpty
+                        ? L10n.t("Контейнер порожній: немає гостьових додатків, процеси яких можна зупинити.",
+                                 "The container is empty: no guest apps whose processes could be stopped.",
+                                 ru: "Контейнер пуст: нет гостевых приложений, процессы которых можно остановить.",
+                                 de: "Der Container ist leer: keine Gast-Apps, deren Prozesse sich stoppen ließen.")
+                        : ""]
+
+        case "tool_kill_app":
+            let pid = string(body, "pid").isEmpty ? string(body, "bundle") : string(body, "pid")
+            guard let app = model.installed.first(where: { $0.bundleID == pid || $0.displayName == pid }) else {
+                return ["ok": false,
+                        "text": L10n.t("«\(pid)» немає в контейнері. Процеси інших застосунків iOS застосунку не видно й не зупинити.",
+                                       "“\(pid)” is not in the container. Other iOS apps' processes are neither visible nor stoppable from an app.",
+                                       ru: "«\(pid)» нет в контейнере. Процессы других приложений iOS приложению не видны и не останавливаются.",
+                                       de: "„\(pid)“ ist nicht im Container. Prozesse anderer iOS-Apps sind für eine App weder sichtbar noch stoppbar.")]
+            }
+            if model.launchedApp?.bundleID == app.bundleID {
+                model.launchedApp = nil
+                return stateReply(L10n.t("Гостя \(app.displayName) закрито.", "\(app.displayName) is closed.",
+                                         ru: "Гость \(app.displayName) закрыт.", de: "Gast \(app.displayName) ist geschlossen."))
+            }
+            return ["ok": false,
+                    "text": L10n.t("\(app.displayName) зараз не запущено в контейнері — зупиняти нічого.",
+                                   "\(app.displayName) is not running in the container — nothing to stop.",
+                                   ru: "\(app.displayName) сейчас не запущен в контейнере — останавливать нечего.",
+                                   de: "\(app.displayName) läuft gerade nicht im Container — nichts zu stoppen.")]
+
+        case "tool_net_cond":
+            // Network Link Conditioner is a developer setting on the Mac (or Apple Configurator), not something an
+            // app may switch on the phone: the list is empty and the answer says where the profiles live.
+            let profile = string(body, "profile")
+            if profile.isEmpty {
+                return ["ok": false, "profiles": [],
+                        "text": L10n.t("Мережеві умови (Network Link Conditioner) вмикаються на Mac або через Apple Configurator — iOS не дає застосунку їх змінювати. Тому список профілів порожній.",
+                                       "Network conditions (Network Link Conditioner) are switched on a Mac or through Apple Configurator — iOS does not let an app change them. That is why the profile list is empty.",
+                                       ru: "Сетевые условия (Network Link Conditioner) включаются на Mac или через Apple Configurator — iOS не даёт приложению их менять. Поэтому список профилей пуст.",
+                                       de: "Netzwerkbedingungen (Network Link Conditioner) werden auf einem Mac oder über Apple Configurator gesetzt — iOS lässt eine App sie nicht ändern. Deshalb ist die Profilliste leer.")]
+            }
+            return ["ok": false,
+                    "text": L10n.t("Профіль «\(profile)» не застосовано: iOS не дає застосунку змінювати мережеві умови пристрою.",
+                                   "Profile “\(profile)” was not applied: iOS does not let an app change the device's network conditions.",
+                                   ru: "Профиль «\(profile)» не применён: iOS не даёт приложению менять сетевые условия устройства.",
+                                   de: "Profil „\(profile)“ wurde nicht angewendet: iOS lässt eine App die Netzwerkbedingungen des Geräts nicht ändern.")]
+
+        case "tool_tailcat":
+            // Tailcat is Minis' relay binary; this app has no such binary and no relay. What it does have is a local
+            // server the same Wi-Fi can reach, and that address is the useful answer.
+            if string(body, "sub").lowercased() == "stop" {
+                return ["ok": true, "running": false, "addr": "",
+                        "text": L10n.t("Tailcat у цій збірці не працює — зупиняти нічого.",
+                                       "Tailcat does not run in this build — there is nothing to stop.",
+                                       ru: "Tailcat в этой сборке не работает — останавливать нечего.",
+                                       de: "Tailcat läuft in diesem Build nicht — nichts zu stoppen.")]
+            }
+            let address = localIPv4()
+            let port = LocalBotServer.defaultPort
+            if address.isEmpty {
+                return ["ok": false,
+                        "text": L10n.t("Tailcat — релей Minis, у SideBot.ipa його немає. Локальний сервер слухає 127.0.0.1:\(port); адреси в цій мережі зараз не видно (Wi-Fi вимкнено або ізольовано).",
+                                       "Tailcat is Minis' relay and SideBot.ipa has none. The local server listens on 127.0.0.1:\(port); no address on this network is visible right now (Wi-Fi off or isolated).",
+                                       ru: "Tailcat — релей Minis, в SideBot.ipa его нет. Локальный сервер слушает 127.0.0.1:\(port); адреса в этой сети сейчас не видно (Wi-Fi выключен или изолирован).",
+                                       de: "Tailcat ist Minis' Relay und SideBot.ipa hat keines. Der lokale Server hört auf 127.0.0.1:\(port); eine Adresse in diesem Netz ist gerade nicht sichtbar (WLAN aus oder isoliert).")]
+            }
+            return ["ok": true, "running": false, "addr": "\(address):\(port)", "port": Int(port),
+                    "text": L10n.t("Tailcat — релей Minis, у SideBot.ipa його немає. Локальний сервер цього iPhone відповідає в тій самій мережі: http://\(address):\(port)/ — відкрийте цю адресу з компʼютера.",
+                                   "Tailcat is Minis' relay and SideBot.ipa has none. This iPhone's local server answers on the same network: http://\(address):\(port)/ — open that address from the computer.",
+                                   ru: "Tailcat — релей Minis, в SideBot.ipa его нет. Локальный сервер этого iPhone отвечает в той же сети: http://\(address):\(port)/ — откройте этот адрес с компьютера.",
+                                   de: "Tailcat ist Minis' Relay und SideBot.ipa hat keines. Der lokale Server dieses iPhone antwortet im selben Netz: http://\(address):\(port)/ — diese Adresse vom Computer öffnen.")]
+
+        case "fetch_games_site":
+            return await fetchGamesSite(string(body, "url"))
+
+        case "test_cell_notify":
+            return await testCellNotify()
+
+        case "list_programs":
+            return await listPrograms(body)
+
+        case "tweak_repos_get":
+            return TweakRepos.reposPayload()
+
+        case "tweak_repo_add":
+            return TweakRepos.addRepo(string(body, "repo"))
+
+        case "tweak_repo_remove":
+            return TweakRepos.removeRepo(string(body, "repo"))
+
+        case "tweak_repo_list":
+            return await TweakRepos.items(repo: string(body, "repo"), force: flag(body, "force"))
+
+        case "tweak_add":
+            return await TweakRepos.addTweak(url: string(body, "url"), name: string(body, "name"))
+
+        case "sign_dylib_remove":
+            return TweakRepos.removeDylib(path: string(body, "path"))
+
+        case "ha_list", "ha_read", "ha_write", "ha_delete":
+            return haAction(action: action, body: body, model: model)
 
         // The screen tools of the «AI Автоклікер» page (agent.html) and of the terminal tab. They answer for real
         // through SBAAgent on 127.0.0.1:8788 when it is loaded, and say exactly what is missing when it is not.
@@ -2008,6 +2179,277 @@ final class LocalBotServer {
                     "text": L10n.t("Локальний бекенд не вміє дію «\(action)». Вона доступна лише на зовнішньому сервері SideBot.",
                                    "The local backend does not implement “\(action)”. That action is only available on an external SideBot server.")]
         }
+    }
+
+    // MARK: The rest of the page's actions
+
+    /// `list_programs`: the Browse list over the enabled sources, paged, with the source filter the page draws.
+    @MainActor
+    private static func listPrograms(_ body: [String: Any]) async -> [String: Any] {
+        let offset = max(0, intValue(body["offset"]) ?? 0)
+        let limit = min(50, max(1, intValue(body["limit"]) ?? 30))
+        let source = string(body, "source").lowercased()
+        let result = await CatalogStore.shared.load()
+        var seen = Set<String>()
+        var sources: [String] = []
+        var pool: [[String: Any]] = []
+        for entry in result.apps {
+            let key = entry.bundleID + "|" + entry.name.lowercased()
+            guard seen.insert(key).inserted else { continue }
+            if !sources.contains(entry.sourceName) { sources.append(entry.sourceName) }
+            if !source.isEmpty,
+               entry.sourceName.lowercased() != source, entry.sourceURL.lowercased() != source,
+               entry.sourceName.lowercased().contains(source) == false {
+                continue
+            }
+            var card = entry.payload
+            card["first"] = String(entry.name.prefix(1)).uppercased()
+            card["size"] = formatSize(entry.size)
+            card["ram"] = WebAppIDs.isRAM(entry.bundleID)
+            pool.append(card)
+        }
+        let slice = Array(pool.dropFirst(offset).prefix(limit))
+        return ["ok": true, "items": slice, "total": pool.count,
+                "more": offset + slice.count < pool.count,
+                "sources_list": sources,
+                "text": pool.isEmpty
+                    ? L10n.t("Каталог порожній — додайте джерело (repo.json) у Налаштуваннях.",
+                             "The catalog is empty — add a source (repo.json) in Settings.",
+                             ru: "Каталог пуст — добавьте источник (repo.json) в настройках.",
+                             de: "Der Katalog ist leer — eine Quelle (repo.json) in den Einstellungen hinzufügen.")
+                    : ""]
+    }
+
+    /// `fetch_games_site`: the game links on one page, for the Автоклікер's Web-games list.
+    private static func fetchGamesSite(_ raw: String) async -> [String: Any] {
+        let address = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: address), let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
+            return ["ok": false,
+                    "text": L10n.t("Посилання має починатися з http:// або https://",
+                                   "The link must start with http:// or https://",
+                                   ru: "Ссылка должна начинаться с http:// или https://",
+                                   de: "Der Link muss mit http:// oder https:// beginnen")]
+        }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+        request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15",
+                         forHTTPHeaderField: "User-Agent")
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                return ["ok": false, "text": "HTTP \(http.statusCode)"]
+            }
+            let html = String(decoding: data.prefix(300_000), as: UTF8.self)
+            let title = (regexMatches(html, "<title[^>]*>(.*?)</title>").first?.last ?? url.host ?? address)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let host = url.host ?? ""
+            var games: [[String: Any]] = []
+            var seen = Set<String>()
+            for match in regexMatches(html, "<a[^>]+href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>") where match.count >= 3 {
+                let href = match[1].trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !href.isEmpty, !href.hasPrefix("#"), !href.lowercased().hasPrefix("javascript:"),
+                      !href.lowercased().hasPrefix("mailto:") else { continue }
+                let full = URL(string: href, relativeTo: url)?.absoluteString ?? href
+                let text = decodeEntities(regexMatches(match[2], "<[^>]+>")
+                    .map { $0[0] }
+                    .reduce(match[2]) { $0.replacingOccurrences(of: $1, with: " ") })
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                guard text.count >= 3, text.count <= 55, !seen.contains(full) else { continue }
+                let lower = full.lowercased()
+                let wanted = ["/game", "/play", "/app", "itch.io", "dos.zone", "quenq.com"]
+                guard wanted.contains(where: { lower.contains($0) }) else { continue }
+                seen.insert(full)
+                games.append(["name": String(text.prefix(60)), "url": full, "desc": host, "cat": "custom"])
+                if games.count >= 20 { break }
+            }
+            if games.isEmpty {
+                games = [["name": title.isEmpty ? address : String(title.prefix(60)), "url": address,
+                          "desc": host, "cat": "custom"]]
+            }
+            return ["ok": true, "games": games, "title": String(title.prefix(60))]
+        } catch {
+            return ["ok": false, "text": error.localizedDescription]
+        }
+    }
+
+    /// `test_cell_notify`: a real local notification through `UNUserNotificationCenter`, so the button proves the
+    /// permission and the banner instead of printing “sent”.
+    private static func testCellNotify() async -> [String: Any] {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
+            return ["ok": false,
+                    "text": L10n.t("Сповіщення не дозволені для SideBot — увімкніть їх у Налаштуваннях iOS.",
+                                   "Notifications are not allowed for SideBot — enable them in iOS Settings.",
+                                   ru: "Уведомления не разрешены для SideBot — включите их в настройках iOS.",
+                                   de: "Mitteilungen sind für SideBot nicht erlaubt — in den iOS-Einstellungen aktivieren.")]
+        }
+        let body = L10n.t("Тестове сповіщення SideBot.ipa: канал працює.",
+                          "SideBot.ipa test notification: the channel works.",
+                          ru: "Тестовое уведомление SideBot.ipa: канал работает.",
+                          de: "SideBot.ipa-Testmitteilung: der Kanal funktioniert.")
+        BackgroundServices.notify(title: "SideBot", body: body, sound: true)
+        return ["ok": true, "text": body]
+    }
+
+    /// The files of one container guest's data folder: `ha_list`, `ha_read`, `ha_write`, `ha_delete`.
+    ///
+    /// A container guest keeps its files inside this app, so they are read and written for real. A phone-installed
+    /// app's container needs HouseArrest over the pairing tunnel, which this build's sideloader does not carry, and
+    /// that is what the answer says for those bundles.
+    @MainActor
+    private static func haAction(action: String, body: [String: Any], model: SideBotModel) -> [String: Any] {
+        let bundle = string(body, "bundle").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !bundle.isEmpty else {
+            return ["ok": false, "text": L10n.t("Вкажіть Bundle ID.", "Give a bundle ID.",
+                                                ru: "Укажите Bundle ID.", de: "Bitte eine Bundle-ID angeben.")]
+        }
+        guard RuntimePaths.isSafeBundleID(bundle),
+              let guest = model.installed.first(where: { $0.bundleID == bundle }) else {
+            return ["ok": false,
+                    "text": L10n.t("«\(bundle)» немає в контейнері. Файли застосунків з iPhone читаються через HouseArrest по тунелю, а в цій збірці sideloader його не має; файли гостьових .ipa — доступні тут.",
+                                   "“\(bundle)” is not in the container. A phone app's files are read through HouseArrest over the tunnel, which this build's sideloader does not carry; a container guest's files are available here.",
+                                   ru: "«\(bundle)» нет в контейнере. Файлы приложений с iPhone читаются через HouseArrest по туннелю, а в этой сборке sideloader его не имеет; файлы гостевых .ipa доступны здесь.",
+                                   de: "„\(bundle)“ ist nicht im Container. Dateien von iPhone-Apps liest HouseArrest über den Tunnel, das dieser Sideloader nicht mitbringt; Dateien von Container-Gästen sind hier verfügbar.")]
+        }
+        let fm = FileManager.default
+        let dataUUID = guest.dataUUID
+        let root: URL = dataUUID.isEmpty
+            ? RuntimePaths.data.appendingPathComponent(bundle, isDirectory: true)
+            : RuntimePaths.data.appendingPathComponent(dataUUID, isDirectory: true)
+        guard fm.fileExists(atPath: root.path) else {
+            return ["ok": false,
+                    "text": L10n.t("У \(guest.displayName) ще немає папки даних — запустіть додаток один раз у контейнері.",
+                                   "\(guest.displayName) has no data folder yet — run it once in the container.",
+                                   ru: "У \(guest.displayName) ещё нет папки данных — запустите приложение один раз в контейнере.",
+                                   de: "\(guest.displayName) hat noch keinen Datenordner — die App einmal im Container starten.")]
+        }
+        let requested = string(body, "path").isEmpty ? "/Documents" : string(body, "path")
+        let parts = requested.split(separator: "/").map(String.init)
+            .filter { !$0.isEmpty && $0 != "." && $0 != ".." }
+        var target = root
+        for part in parts { target.appendPathComponent(part) }
+        var remote = "/" + parts.joined(separator: "/")
+        if remote == "/" { remote = "" }
+
+        switch action {
+        case "ha_list":
+            let entries = (try? fm.contentsOfDirectory(at: target,
+                                                       includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey])) ?? []
+            var rows: [[String: Any]] = []
+            for entry in entries {
+                let values = try? entry.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+                let isDirectory = values?.isDirectory ?? false
+                rows.append(["name": entry.lastPathComponent,
+                             "path": remote + "/" + entry.lastPathComponent,
+                             "is_dir": isDirectory,
+                             "size": isDirectory ? 0 : Int64(values?.fileSize ?? 0)])
+            }
+            rows.sort {
+                let left = ($0["is_dir"] as? Bool) ?? false
+                let right = ($1["is_dir"] as? Bool) ?? false
+                if left != right { return left }
+                return string($0, "name").lowercased() < string($1, "name").lowercased()
+            }
+            return ["ok": true, "path": remote.isEmpty ? "/" : remote, "entries": rows]
+        case "ha_read":
+            guard let data = try? Data(contentsOf: target) else {
+                return ["ok": false, "text": L10n.t("Не вдалося прочитати файл.", "The file could not be read.",
+                                                    ru: "Не удалось прочитать файл.", de: "Die Datei ließ sich nicht lesen.")]
+            }
+            guard data.count <= 64 * 1024 * 1024 else {
+                return ["ok": false,
+                        "text": L10n.t("Файл більший за 64 МБ — завантаження в сторінку стільки не тягне.",
+                                       "The file is larger than 64 MB — the page cannot carry that.",
+                                       ru: "Файл больше 64 МБ — страница столько не вытянет.",
+                                       de: "Die Datei ist größer als 64 MB — das schafft die Seite nicht.")]
+            }
+            return ["ok": true, "b64": data.base64EncodedString(), "size": data.count,
+                    "text": L10n.t("Прочитано \(target.lastPathComponent)", "Read \(target.lastPathComponent)",
+                                   ru: "Прочитано \(target.lastPathComponent)", de: "\(target.lastPathComponent) gelesen")]
+        case "ha_write":
+            guard let data = Data(base64Encoded: string(body, "b64")) else {
+                return ["ok": false, "text": L10n.t("Тіло файлу не в base64.", "The file body is not base64.",
+                                                    ru: "Тело файла не в base64.", de: "Der Dateikörper ist kein base64.")]
+            }
+            do {
+                try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try data.write(to: target, options: .atomic)
+                return ["ok": true, "text": L10n.t("Записано \(target.lastPathComponent)", "Wrote \(target.lastPathComponent)",
+                                                   ru: "Записано \(target.lastPathComponent)", de: "\(target.lastPathComponent) geschrieben")]
+            } catch {
+                return ["ok": false, "text": error.localizedDescription]
+            }
+        default:
+            guard target.path != root.path else {
+                return ["ok": false, "text": L10n.t("Корінь папки даних не видаляється.", "The data root is not deleted.",
+                                                    ru: "Корень папки данных не удаляется.", de: "Der Datenstamm wird nicht gelöscht.")]
+            }
+            do {
+                try fm.removeItem(at: target)
+                return ["ok": true, "text": L10n.t("Видалено \(target.lastPathComponent)", "Deleted \(target.lastPathComponent)",
+                                                   ru: "Удалено \(target.lastPathComponent)", de: "\(target.lastPathComponent) gelöscht")]
+            } catch {
+                return ["ok": false, "text": error.localizedDescription]
+            }
+        }
+    }
+
+    /// This phone's own address on the local network, for the answer `tool_tailcat` gives instead of a relay.
+    private static func localIPv4() -> String {
+        var address = ""
+        var interfaces: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&interfaces) == 0, let head = interfaces else { return "" }
+        defer { freeifaddrs(head) }
+        var pointer: UnsafeMutablePointer<ifaddrs>? = head
+        while let current = pointer {
+            let flags = Int32(current.pointee.ifa_flags)
+            if let addr = current.pointee.ifa_addr, addr.pointee.sa_family == UInt8(AF_INET),
+               flags & IFF_LOOPBACK == 0, flags & IFF_UP != 0 {
+                var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                if getnameinfo(addr, socklen_t(addr.pointee.sa_len), &host, socklen_t(host.count),
+                               nil, 0, NI_NUMERICHOST) == 0 {
+                    let text = String(cString: host)
+                    let private4 = text.hasPrefix("192.168.") || text.hasPrefix("10.")
+                        || text.hasPrefix("172.") || text.hasPrefix("100.")
+                    if private4 {
+                        address = text
+                        break
+                    }
+                }
+            }
+            pointer = current.pointee.ifa_next
+        }
+        return address
+    }
+
+    private static func regexMatches(_ text: String, _ pattern: String) -> [[String]] {
+        guard let expression = try? NSRegularExpression(pattern: pattern,
+                                                        options: [.caseInsensitive, .dotMatchesLineSeparators]) else {
+            return []
+        }
+        let range = NSRange(text.startIndex ..< text.endIndex, in: text)
+        return expression.matches(in: text, range: range).map { match in
+            (0 ..< match.numberOfRanges).map { index in
+                guard let found = Range(match.range(at: index), in: text) else { return "" }
+                return String(text[found])
+            }
+        }
+    }
+
+    private static func decodeEntities(_ text: String) -> String {
+        var value = text
+        for (entity, replacement) in [("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""),
+                                      ("&#39;", "'"), ("&nbsp;", " ")] {
+            value = value.replacingOccurrences(of: entity, with: replacement)
+        }
+        return value.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+    }
+
+    private static func intValue(_ value: Any?) -> Int? {
+        if let number = value as? NSNumber { return number.intValue }
+        if let text = value as? String { return Int(text.trimmingCharacters(in: .whitespaces)) }
+        return nil
     }
 
     // MARK: Install jobs

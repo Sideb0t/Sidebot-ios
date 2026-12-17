@@ -60,6 +60,8 @@ final class SwiptermBridge: ObservableObject {
     private var consoleBuffer = ""
     private var desktopProcess: LinuxProcess?
     private var desktopTerminal: LinuxTerminal?
+    /// The interpreter `/usr/bin/dash`, `/usr/bin/bash`, `/usr/bin/sh`, `/bin/bash` or `/bin/sh` this guest really has.
+    private var guestShell: String?
     private var started = false
     private static let path = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
@@ -233,6 +235,7 @@ final class SwiptermBridge: ObservableObject {
     private func runtimeDidHalt(_ reason: LinuxRuntime.HaltReason) {
         booted = false
         runtime = nil
+        guestShell = nil
         desktopRunning = false
         desktopProcess = nil
         desktopTerminal = nil
@@ -246,6 +249,7 @@ final class SwiptermBridge: ObservableObject {
         desktopRunning = false
         runtime?.shutdown()
         runtime = nil
+        guestShell = nil
         booted = false
     }
 
@@ -293,8 +297,12 @@ final class SwiptermBridge: ObservableObject {
         }
         // The guest has no init in managed mode, so bring up the standard kernel filesystems the tools expect.
         await runSetupCommands(runtime)
+        guard let shell = await shellPath(for: runtime) else {
+            lastError = noShell
+            return
+        }
         let configuration = LinuxProcess.Configuration(
-            executablePath: "/bin/sh",
+            executablePath: shell,
             arguments: ["/root/sidebot-desktop.sh"],
             environment: ["PATH": Self.path, "HOME": "/root", "TERM": "xterm", "DEBIAN_FRONTEND": "noninteractive"],
             workingDirectory: "/root",
@@ -324,6 +332,44 @@ final class SwiptermBridge: ObservableObject {
         }
     }
 
+    /// The shells a Debian or Ubuntu image actually carries. `debian:bookworm-slim` keeps `/bin` as a symlink into
+    /// `/usr/bin`, and the guest filesystem the VMM presents does not always follow it: asking for `/bin/sh` then
+    /// answers `No such file or directory` even though the image boots fine. So the path is never assumed — each
+    /// candidate is started for real and the first one the guest can run wins.
+    private static let shellCandidates = ["/usr/bin/dash", "/usr/bin/bash", "/usr/bin/sh", "/bin/bash", "/bin/sh"]
+
+    private var noShell: String {
+        L10n.t("У гостьовій системі немає жодної оболонки з /usr/bin/dash, /usr/bin/bash, /usr/bin/sh, /bin/bash, /bin/sh — скрипт робочого стола запустити нічим.",
+               "The guest has none of /usr/bin/dash, /usr/bin/bash, /usr/bin/sh, /bin/bash, /bin/sh — there is no shell to run the desktop script with.",
+               ru: "В гостевой системе нет ни одной оболочки из /usr/bin/dash, /usr/bin/bash, /usr/bin/sh, /bin/bash, /bin/sh — скрипт рабочего стола запускать нечем.",
+               de: "Im Gast gibt es keine der Shells /usr/bin/dash, /usr/bin/bash, /usr/bin/sh, /bin/bash, /bin/sh — das Desktop-Skript hat keine Shell.")
+    }
+
+    /// The first interpreter the guest can start, remembered for the next call. A probe is a real spawn with
+    /// `-c true`: a path the guest does not have fails there, and a path it has answers at once.
+    private func shellPath(for runtime: LinuxRuntime) async -> String? {
+        if let guestShell { return guestShell }
+        for candidate in Self.shellCandidates {
+            let probe = LinuxProcess.Configuration(
+                executablePath: candidate,
+                arguments: ["-c", "true"],
+                environment: ["PATH": Self.path],
+                workingDirectory: "/",
+                standardInput: .null,
+                standardOutput: .null,
+                standardError: .null
+            )
+            if let process = try? await runtime.spawn(probe) {
+                _ = await process.termination
+                guestShell = candidate
+                console(L10n.t("оболонка гостя: \(candidate)", "guest shell: \(candidate)",
+                                ru: "оболочка гостя: \(candidate)", de: "Gast-Shell: \(candidate)"))
+                return candidate
+            }
+        }
+        return nil
+    }
+
     /// The kernel filesystems a managed root does not mount by itself (best effort; failures are harmless).
     private func runSetupCommands(_ runtime: LinuxRuntime) async {
         let setup = "mkdir -p /proc /sys /dev /dev/pts /tmp /run /etc && " +
@@ -334,8 +380,9 @@ final class SwiptermBridge: ObservableObject {
             "(mount -t tmpfs tmpfs /tmp 2>/dev/null || true) && " +
             "(mount -t tmpfs tmpfs /run 2>/dev/null || true) && " +
             "echo 'nameserver 100.115.92.2' > /etc/resolv.conf 2>/dev/null || true"
+        guard let shell = await shellPath(for: runtime) else { return }
         let configuration = LinuxProcess.Configuration(
-            executablePath: "/bin/sh",
+            executablePath: shell,
             arguments: ["-c", setup],
             environment: ["PATH": Self.path],
             workingDirectory: "/",

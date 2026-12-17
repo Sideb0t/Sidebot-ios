@@ -74,10 +74,92 @@ enum L10n {
     static func t(_ uk: String, _ en: String, ru: String? = nil, de: String? = nil) -> String {
         switch language {
         case .uk: return uk
-        case .ru: return ru ?? L10nGenerated.ru[uk] ?? uk
+        case .ru:
+            if let ru { return ru }
+            if let exact = L10nGenerated.ru[uk] { return exact }
+            return fromTemplate(uk, table: L10nGenerated.ru, name: "ru") ?? uk
         case .en: return en
-        case .de: return de ?? L10nGenerated.de[uk] ?? en
+        case .de:
+            if let de { return de }
+            if let exact = L10nGenerated.de[uk] { return exact }
+            return fromTemplate(uk, table: L10nGenerated.de, name: "de") ?? en
         }
+    }
+
+    // MARK: Translations of texts that carry a value
+
+    /// A table key with an interpolation in it is stored as it is written in the call (`… \(port) відповідає`), while
+    /// the call hands over the finished string (`… 8080 відповідає`), so an exact lookup can never find it. After the
+    /// exact lookup misses, the text is matched against those keys as patterns: every placeholder becomes a capture,
+    /// and the captured values are put into the translation's own placeholders in order. The index and the answers are
+    /// kept behind a lock because the interface draws on the main thread while jobs and the local server ask too.
+    private final class TemplateIndex {
+        static let shared = TemplateIndex()
+        private let lock = NSLock()
+        private var patterns: [String: NSRegularExpression] = [:]
+        private var answers: [String: String] = [:]
+        private var keyLists: [String: [String]] = [:]
+
+        func keys(for name: String, table: [String: String]) -> [String] {
+            lock.lock(); defer { lock.unlock() }
+            if let cached = keyLists[name] { return cached }
+            let list = table.keys.filter { $0.contains("\\(") }.sorted { $0.count > $1.count }
+            keyLists[name] = list
+            return list
+        }
+
+        func answer(for text: String) -> String? {
+            lock.lock(); defer { lock.unlock() }
+            return answers[text]
+        }
+
+        func store(_ answer: String, for text: String) {
+            lock.lock(); defer { lock.unlock() }
+            answers[text] = answer
+        }
+
+        func pattern(for key: String) -> NSRegularExpression? {
+            lock.lock(); defer { lock.unlock() }
+            if let cached = patterns[key] { return cached }
+            var source = "^"
+            var rest = Substring(key)
+            while let open = rest.range(of: "\\(") {
+                source += NSRegularExpression.escapedPattern(for: String(rest[..<open.lowerBound]))
+                guard let close = rest.range(of: ")", range: open.upperBound ..< rest.endIndex) else { break }
+                source += "(.*?)"
+                rest = rest[close.upperBound...]
+            }
+            source += NSRegularExpression.escapedPattern(for: String(rest)) + "$"
+            guard let expression = try? NSRegularExpression(pattern: source,
+                                                           options: [.dotMatchesLineSeparators]) else {
+                return nil
+            }
+            patterns[key] = expression
+            return expression
+        }
+    }
+
+    private static func fromTemplate(_ text: String, table: [String: String], name: String) -> String? {
+        let index = TemplateIndex.shared
+        if let known = index.answer(for: text) { return known }
+        let range = NSRange(text.startIndex ..< text.endIndex, in: text)
+        for key in index.keys(for: name, table: table) {
+            guard let expression = index.pattern(for: key),
+                  let match = expression.firstMatch(in: text, range: range) else { continue }
+            var values: [String] = []
+            for group in 1 ..< match.numberOfRanges {
+                if let found = Range(match.range(at: group), in: text) { values.append(String(text[found])) }
+            }
+            var result = table[key] ?? ""
+            for value in values {
+                guard let open = result.range(of: "\\("),
+                      let close = result.range(of: ")", range: open.upperBound ..< result.endIndex) else { break }
+                result.replaceSubrange(open.lowerBound ..< close.upperBound, with: value)
+            }
+            index.store(result, for: text)
+            return result
+        }
+        return nil
     }
 }
 

@@ -467,12 +467,14 @@ struct FloatingBubble: View {
     }
 }
 
-/// The bar itself: dark glass, the active tab cyan with its label under the icon and a short glowing bar beneath it.
-/// A long press anywhere on it opens the same panel menu the bubble carries.
+/// The bar itself: the floating glass capsule of `sidebot.html` — one `Capsule` of `ultraThinMaterial` with a soft
+/// white outline, a glass pill that slides under the active tab, and margins all round, so it floats over the page
+/// instead of docking to the edge. A long press anywhere on it opens the same panel menu the bubble carries.
 struct SideBotTabBar: View {
     let selected: SideBotTab
     let onTap: (SideBotTab) -> Void
     @ObservedObject private var chrome = TabChrome.shared
+    @Namespace private var activePill
 
     var body: some View {
         HStack(spacing: 2) {
@@ -481,45 +483,47 @@ struct SideBotTabBar: View {
                 Button {
                     onTap(tab)
                 } label: {
-                    VStack(spacing: 4) {
+                    VStack(spacing: 3) {
                         VectorIconView(icon: chrome.icon(for: tab))
                             .frame(width: 22, height: 22)
                         Text(chrome.title(for: tab))
                             .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
-                        RoundedRectangle(cornerRadius: 1.5)
-                            .frame(width: active ? 28 : 0, height: 3)
-                            .foregroundStyle(Theme.accent)
-                            .shadow(color: Theme.accent.opacity(active ? 0.85 : 0), radius: 6)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .foregroundStyle(active ? Theme.accent : Color.white.opacity(0.5))
-                    .background(
-                        RoundedRectangle(cornerRadius: 16)
-                            .fill(active ? Theme.accent.opacity(0.10) : Color.clear)
-                    )
-                    .contentShape(Rectangle())
+                    .padding(.vertical, 5)
+                    .foregroundStyle(active ? Theme.accent : Color.white.opacity(0.62))
+                    .background {
+                        if active {
+                            Capsule(style: .continuous)
+                                .fill(LinearGradient(colors: [Color.white.opacity(0.16),
+                                                              Color.white.opacity(0.03),
+                                                              Color.white.opacity(0.09)],
+                                                     startPoint: .top, endPoint: .bottom))
+                                .overlay(Capsule(style: .continuous)
+                                    .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.5),
+                                                                          Color.white.opacity(0.16)],
+                                                                 startPoint: .top, endPoint: .bottom),
+                                                  lineWidth: 1))
+                                .shadow(color: .black.opacity(0.22), radius: 6, y: 2)
+                                .matchedGeometryEffect(id: "active-pill", in: activePill)
+                        }
+                    }
+                    .contentShape(Capsule(style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 6)
-        .padding(.top, 7)
-        .padding(.bottom, 3)
-        .background(
-            RoundedRectangle(cornerRadius: 26)
-                .fill(.ultraThinMaterial)
-                .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.white.opacity(0.08)))
-                .shadow(color: .black.opacity(0.5), radius: 18, y: -4)
-        )
+        .animation(.spring(response: 0.3, dampingFraction: 0.82), value: selected)
+        .padding(6)
+        .background(capsule)
         .overlay(alignment: .topTrailing) {
             if chrome.pinned {
                 Image(systemName: "pin.fill")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(Theme.accent)
-                    .padding(6)
+                    .padding(7)
             }
         }
         .contextMenu {
@@ -531,7 +535,7 @@ struct SideBotTabBar: View {
                       systemImage: chrome.pinned ? "pin.slash" : "pin")
             }
             Button {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { chrome.setCollapsed(true) }
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { chrome.setCollapsed(true) }
             } label: {
                 Label(L10n.t("Згорнути в бульбашку", "Collapse to a bubble"), systemImage: "circle.dashed")
             }
@@ -541,11 +545,30 @@ struct SideBotTabBar: View {
                 Label(L10n.t("Редагувати вкладки", "Edit the tabs"), systemImage: "slider.horizontal.3")
             }
         }
+        .frame(maxWidth: 480)
         .padding(.horizontal, 10)
-        .padding(.bottom, 4)
+        .padding(.bottom, 6)
+    }
+
+    /// The glass itself: the material, the sheen the page's `linear-gradient` draws over it, the soft white outline
+    /// (0.18 at the edge, brighter along the top rim) and the drop shadow that lifts it off the page.
+    private var capsule: some View {
+        Capsule(style: .continuous)
+            .fill(.ultraThinMaterial)
+            .overlay(Capsule(style: .continuous)
+                .fill(LinearGradient(colors: [Color.white.opacity(0.07),
+                                              Color.white.opacity(0.015),
+                                              Color.white.opacity(0.05)],
+                                     startPoint: .top, endPoint: .bottom)))
+            .overlay(Capsule(style: .continuous)
+                .strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+            .overlay(Capsule(style: .continuous)
+                .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.34), Color.white.opacity(0)],
+                                             startPoint: .top, endPoint: .center),
+                              lineWidth: 1))
+            .shadow(color: .black.opacity(0.4), radius: 18, y: 8)
     }
 }
-
 /// The compact handle that replaces the global bar while a section is open.
 struct CompactTabHandle: View {
     let selected: SideBotTab

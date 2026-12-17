@@ -82,5 +82,1413 @@
   "Розпаковано у": {
     "ru": "Распаковано в",
     "de": "Entpackt nach"
+  },
+  " · завершено": {
+    "ru": " · завершено",
+    "de": " · abgeschlossen"
+  },
+  "10.7.0.1 не відповідає (VPN вимкнено)": {
+    "ru": "10.7.0.1 не отвечает (VPN выключен)",
+    "de": "10.7.0.1 antwortet nicht (VPN aus)"
+  },
+  "10.7.0.1:49152 відповідає": {
+    "ru": "10.7.0.1:49152 отвечает",
+    "de": "10.7.0.1:49152 antwortet"
+  },
+  "10.7.0.1:49152 не відповідає": {
+    "ru": "10.7.0.1:49152 не отвечает",
+    "de": "10.7.0.1:49152 antwortet nicht"
+  },
+  "10.7.0.1:\\(port) відповідає": {
+    "ru": "10.7.0.1:\\(port) отвечает",
+    "de": "10.7.0.1:\\(port) antwortet"
+  },
+  "API-ключ (зберігається в Keychain)": {
+    "ru": "API-ключ (хранится в Keychain)",
+    "de": "API-Schlüssel (im Keychain gespeichert)"
+  },
+  "APK додано": {
+    "ru": "APK добавлен",
+    "de": "APK hinzugefügt"
+  },
+  "APK додано в контейнер: \\(label)": {
+    "ru": "APK добавлен в контейнер: \\(label)",
+    "de": "APK in den Container gelegt: \\(label)"
+  },
+  "Anisette-сервер": {
+    "ru": "Anisette-сервер",
+    "de": "Anisette-Server"
+  },
+  "Anisette-сервер видає Apple ідентичність Mac для входу. Зараз: \\(current)": {
+    "ru": "Anisette-сервер выдаёт Apple идентичность Mac для входа. Сейчас: \\(current)",
+    "de": "Der Anisette-Server liefert Apple die Mac-Identität für die Anmeldung. Jetzt: \\(current)"
+  },
+  "Apple FoundationModels є, але модель недоступна (потрібен Apple Intelligence). Завантажте .gguf модель нижче — вона працює без Apple Intelligence.": {
+    "ru": "Apple FoundationModels есть, но модель недоступна (нужен Apple Intelligence). Загрузите .gguf модель ниже — она работает без Apple Intelligence.",
+    "de": "Apple FoundationModels ist da, das Modell aber nicht erreichbar (Apple Intelligence nötig). Unten eine .gguf-Datei laden — sie läuft ohne Apple Intelligence."
+  },
+  "Apple ID \\(email): сесія спливла, потрібен вхід": {
+    "ru": "Apple ID \\(email): сессия истекла, нужен вход",
+    "de": "Apple ID \\(email): Sitzung abgelaufen, erneut anmelden"
+  },
+  "Apple ID не підключено": {
+    "ru": "Apple ID не подключён",
+    "de": "Apple ID nicht verbunden"
+  },
+  "Apple ID і 2FA": {
+    "ru": "Apple ID и 2FA",
+    "de": "Apple ID und 2FA"
+  },
+  "Apple Intelligence недоступний на цьому пристрої — завантажте .gguf модель нижче або вкажіть хмарний ключ.": {
+    "ru": "Apple Intelligence недоступен на этом устройстве — загрузите .gguf модель ниже или укажите облачный ключ.",
+    "de": "Apple Intelligence ist auf diesem Gerät nicht verfügbar — unten eine .gguf-Datei laden oder einen Cloud-Schlüssel angeben."
+  },
+  "Apple не відповів: \\(failure.message)": {
+    "ru": "Apple не ответил: \\(failure.message)",
+    "de": "Apple hat nicht geantwortet: \\(failure.message)"
+  },
+  "Apple питає про сертифікат": {
+    "ru": "Apple спрашивает про сертификат",
+    "de": "Apple fragt nach dem Zertifikat"
+  },
+  "Apple чекає вибір способу": {
+    "ru": "Apple ждёт выбор способа",
+    "de": "Apple wartet auf die Wahl des Weges"
+  },
+  "Apple чекає код 2FA": {
+    "ru": "Apple ждёт код 2FA",
+    "de": "Apple wartet auf den 2FA-Code"
+  },
+  "Bonjour: \\(count) адрес(и)": {
+    "ru": "Bonjour: \\(count) адрес(ов)",
+    "de": "Bonjour: \\(count) Adresse(n)"
+  },
+  "Bonjour: нічого не знайдено": {
+    "ru": "Bonjour: ничего не найдено",
+    "de": "Bonjour: nichts gefunden"
+  },
+  "Developer Disk Image з SideBot.ipa не монтується: DDI ставить хост із кабелем. Для тапів у застосунку є SBAAgent на 127.0.0.1:\\(LocalAgent.port).": {
+    "ru": "Developer Disk Image из SideBot.ipa не монтируется: DDI ставит хост с кабелем. Для тапов в приложении есть SBAAgent на 127.0.0.1:\\(LocalAgent.port).",
+    "de": "Ein Developer Disk Image lässt sich aus SideBot.ipa nicht einbinden: das DDI setzt ein Host mit Kabel. Für Taps in der App gibt es SBAAgent auf 127.0.0.1:\\(LocalAgent.port)."
+  },
+  "HTTPS-рефлектор задано — системний інсталятор iOS доступний": {
+    "ru": "HTTPS-рефлектор задан — системный установщик iOS доступен",
+    "de": "HTTPS-Reflektor gesetzt — der iOS-Systeminstaller ist verfügbar"
+  },
+  "HTTPS-рефлектор збережено": {
+    "ru": "HTTPS-рефлектор сохранён",
+    "de": "HTTPS-Reflektor gespeichert"
+  },
+  "HTTPS-рефлектор прибрано": {
+    "ru": "HTTPS-рефлектор убран",
+    "de": "HTTPS-Reflektor entfernt"
+  },
+  "HTTPS-рефлектор прибрано: системне встановлення без VPN вимкнено.": {
+    "ru": "HTTPS-рефлектор убран: системная установка без VPN выключена.",
+    "de": "HTTPS-Reflektor entfernt: Installation ohne VPN ist aus."
+  },
+  "HTTPS-рефлектор: \\(raw)": {
+    "ru": "HTTPS-рефлектор: \\(raw)",
+    "de": "HTTPS-Reflektor: \\(raw)"
+  },
+  "Linux (Swipterm) завантажено · ядро без JIT · порт робочого стола \\(desktopPort)": {
+    "ru": "Linux (Swipterm) загружен · ядро без JIT · порт рабочего стола \\(desktopPort)",
+    "de": "Linux (Swipterm) gestartet · Kernel ohne JIT · Desktop-Port \\(desktopPort)"
+  },
+  "Linux VMM (Swipterm) · root.ext4 і робочий стіл": {
+    "ru": "Linux VMM (Swipterm) · root.ext4 и рабочий стол",
+    "de": "Linux VMM (Swipterm) · root.ext4 und Desktop"
+  },
+  "Linux VMM (Swipterm) · завантажити OCI-образ": {
+    "ru": "Linux VMM (Swipterm) · загрузить OCI-образ",
+    "de": "Linux VMM (Swipterm) · OCI-Image laden"
+  },
+  "Linux VMM (Swipterm) · немає в збірці": {
+    "ru": "Linux VMM (Swipterm) · нет в сборке",
+    "de": "Linux VMM (Swipterm) · nicht in diesem Build"
+  },
+  "Linux працює (managed, без init)": {
+    "ru": "Linux работает (managed, без init)",
+    "de": "Linux läuft (managed, ohne init)"
+  },
+  "MCP \\(target.url) не відповів: \\(probe.error)": {
+    "ru": "MCP \\(target.url) не ответил: \\(probe.error)",
+    "de": "MCP \\(target.url) hat nicht geantwortet: \\(probe.error)"
+  },
+  "MCP \\(target.url): \\(probe.tools) інструментів.": {
+    "ru": "MCP \\(target.url): \\(probe.tools) инструментов.",
+    "de": "MCP \\(target.url): \\(probe.tools) Werkzeuge."
+  },
+  "MCP вимкнено в налаштуваннях.": {
+    "ru": "MCP выключен в настройках.",
+    "de": "MCP ist in den Einstellungen aus."
+  },
+  "MCP не слухає: \\(mcp.lastError ?? ": {
+    "ru": "MCP не слушает: \\(mcp.lastError ?? ",
+    "de": "MCP hört nicht: \\(mcp.lastError ?? "
+  },
+  "MCP слухає на всіх інтерфейсах: \\(MCPServer.endpoint)": {
+    "ru": "MCP слушает на всех интерфейсах: \\(MCPServer.endpoint)",
+    "de": "MCP hört auf allen Schnittstellen: \\(MCPServer.endpoint)"
+  },
+  "MCP-сервер зупинено.": {
+    "ru": "MCP-сервер остановлен.",
+    "de": "MCP-Server gestoppt."
+  },
+  "OCI arm64 → root.ext4 через LinuxRootImageBuilder": {
+    "ru": "OCI arm64 → root.ext4 через LinuxRootImageBuilder",
+    "de": "OCI arm64 → root.ext4 über LinuxRootImageBuilder"
+  },
+  "OTA-файл видалено: \\(item.title)": {
+    "ru": "OTA-файл удалён: \\(item.title)",
+    "de": "OTA-Datei gelöscht: \\(item.title)"
+  },
+  "RAM+ позначено для \\(bundle).": {
+    "ru": "RAM+ отмечен для \\(bundle).",
+    "de": "RAM+ für \\(bundle) markiert."
+  },
+  "RAM+ увімкнено для \\(app.displayName); додаток перепідписано.": {
+    "ru": "RAM+ включён для \\(app.displayName); приложение переподписано.",
+    "de": "RAM+ für \\(app.displayName) aktiv; die App wurde neu signiert."
+  },
+  "Root-образ видалено.": {
+    "ru": "Root-образ удалён.",
+    "de": "Root-Image entfernt."
+  },
+  "Root-образ готовий: \\(text)": {
+    "ru": "Root-образ готов: \\(text)",
+    "de": "Root-Image fertig: \\(text)"
+  },
+  "Root-образ на місці (Documents/swipterm)": {
+    "ru": "Root-образ на месте (Documents/swipterm)",
+    "de": "Root-Image liegt bereit (Documents/swipterm)"
+  },
+  "Root-образу ще немає": {
+    "ru": "Root-образа ещё нет",
+    "de": "Noch kein Root-Image"
+  },
+  "Rust idevice у застосунку: адреса з _remotepairing._tcp, 10.7.0.1:49152 — коли ввімкнено VPN, далі власна адреса Wi-Fi і loopback.": {
+    "ru": "Rust idevice в приложении: адрес из _remotepairing._tcp, 10.7.0.1:49152 — когда включён VPN, дальше собственный адрес Wi-Fi и loopback.",
+    "de": "Rust idevice in der App: Adresse aus _remotepairing._tcp, 10.7.0.1:49152 — mit VPN danach die eigene WLAN-Adresse und Loopback."
+  },
+  "SBAAgent відповів HTTP \\(code) на 127.0.0.1:\\(port).": {
+    "ru": "SBAAgent ответил HTTP \\(code) на 127.0.0.1:\\(port).",
+    "de": "SBAAgent antwortete mit HTTP \\(code) auf 127.0.0.1:\\(port)."
+  },
+  "SBAAgent не дав знімок екрана.": {
+    "ru": "SBAAgent не дал снимок экрана.",
+    "de": "SBAAgent lieferte keinen Bildschirmabzug."
+  },
+  "SBAAgent не запущено (127.0.0.1:\\(port)).": {
+    "ru": "SBAAgent не запущен (127.0.0.1:\\(port)).",
+    "de": "SBAAgent läuft nicht (127.0.0.1:\\(port))."
+  },
+  "SBAAgent не запущено: це екран самого SideBot.": {
+    "ru": "SBAAgent не запущен: это экран самого SideBot.",
+    "de": "SBAAgent läuft nicht: das ist der Bildschirm von SideBot selbst."
+  },
+  "SBAAgent: 127.0.0.1:\\(port) · живий": {
+    "ru": "SBAAgent: 127.0.0.1:\\(port) · живой",
+    "de": "SBAAgent: 127.0.0.1:\\(port) · lebendig"
+  },
+  "UDID (необов'язково)": {
+    "ru": "UDID (необязательно)",
+    "de": "UDID (optional)"
+  },
+  "UDID скопійовано": {
+    "ru": "UDID скопирован",
+    "de": "UDID kopiert"
+  },
+  "\\(MCPServer.toolCount) інструментів: додатки, контейнер, ROM-профілі, сертифікат, файли, Пульт.": {
+    "ru": "\\(MCPServer.toolCount) инструментов: приложения, контейнер, ROM-профили, сертификат, файлы, Пульт.",
+    "de": "\\(MCPServer.toolCount) Werkzeuge: Apps, Container, ROM-Profile, Zertifikat, Dateien, Fernbedienung."
+  },
+  "\\(app.displayName) перепідписано.": {
+    "ru": "\\(app.displayName) переподписан.",
+    "de": "\\(app.displayName) neu signiert."
+  },
+  "\\(bundle) встановлено на iPhone поза контейнером — видалення з пристрою в цій збірці недоступне.": {
+    "ru": "\\(bundle) установлен на iPhone вне контейнера — удаление с устройства в этой сборке недоступно.",
+    "de": "\\(bundle) ist auf dem iPhone außerhalb des Containers installiert — Löschen vom Gerät geht in diesem Build nicht."
+  },
+  "\\(days) дн.": {
+    "ru": "\\(days) дн.",
+    "de": "\\(days) Tage"
+  },
+  "\\(items.count) App IDs на Apple ID \\(SideBotApple.savedEmail ?? ": {
+    "ru": "\\(items.count) App IDs на Apple ID \\(SideBotApple.savedEmail ?? ",
+    "de": "\\(items.count) App-IDs auf der Apple-ID \\(SideBotApple.savedEmail ?? "
+  },
+  "\\(name) вже в списку — копію не додаю.": {
+    "ru": "\\(name) уже в списке — копию не добавляю.",
+    "de": "\\(name) ist schon in der Liste — keine Kopie hinzugefügt."
+  },
+  "\\(name) видалено": {
+    "ru": "\\(name) удалён",
+    "de": "\\(name) gelöscht"
+  },
+  "\\(rows.count) сертифікатів Apple на цьому акаунті. Підписує SideBot своїм ключем — він у Keychain.": {
+    "ru": "\\(rows.count) сертификатов Apple на этом аккаунте. Подписывает SideBot своим ключом — он в Keychain.",
+    "de": "\\(rows.count) Apple-Zertifikate in diesem Account. Signiert wird mit SideBots eigenem Schlüssel im Keychain."
+  },
+  "iOS не прийняв itms-services-посилання (перевірте, що рефлектор відкривається в Safari).": {
+    "ru": "iOS не принял itms-services-ссылку (проверьте, что рефлектор открывается в Safari).",
+    "de": "iOS hat den itms-services-Link nicht angenommen (prüfen, ob der Reflektor in Safari lädt)."
+  },
+  "iOS приймає встановлення лише з HTTPS-manifest. Локальний manifest готовий: \\(local) — увімкніть HTTPS-рефлектор у Налаштуваннях → «Встановлення без VPN» (типово https://sidebot-ota.sidebot.workers.dev, скрипт scripts/ota-reflector-worker.js).": {
+    "ru": "iOS принимает установку только с HTTPS-manifest. Локальный manifest готов: \\(local) — включите HTTPS-рефлектор в Настройках → «Установка без VPN» (по умолчанию https://sidebot-ota.sidebot.workers.dev, скрипт scripts/ota-reflector-worker.js).",
+    "de": "iOS installiert nur über ein HTTPS-Manifest. Das lokale Manifest liegt bereit: \\(local) — in den Einstellungen → „Installation ohne VPN“ den HTTPS-Reflektor einschalten (Standard https://sidebot-ota.sidebot.workers.dev, Skript scripts/ota-reflector-worker.js)."
+  },
+  "iPhone: без відповіді — \\(SideloaderClient.oneLine(failure.message))": {
+    "ru": "iPhone: без ответа — \\(SideloaderClient.oneLine(failure.message))",
+    "de": "iPhone: keine Antwort — \\(SideloaderClient.oneLine(failure.message))"
+  },
+  "iPhone: файлу парування немає — зв'язок не перевіряється.": {
+    "ru": "iPhone: файла спаривания нет — связь не проверяется.",
+    "de": "iPhone: keine Kopplungsdatei — die Verbindung wird nicht geprüft."
+  },
+  "llama.cpp не виділив batch.": {
+    "ru": "llama.cpp не выделил batch.",
+    "de": "llama.cpp konnte keinen Batch reservieren."
+  },
+  "llama.cpp не зміг завантажити модель \\(URL(fileURLWithPath: path).lastPathComponent).": {
+    "ru": "llama.cpp не смог загрузить модель \\(URL(fileURLWithPath: path).lastPathComponent).",
+    "de": "llama.cpp konnte das Modell \\(URL(fileURLWithPath: path).lastPathComponent) nicht laden."
+  },
+  "llama.cpp не зміг створити контекст.": {
+    "ru": "llama.cpp не смог создать контекст.",
+    "de": "llama.cpp konnte keinen Kontext anlegen."
+  },
+  "llama.cpp не знайшов словник моделі.": {
+    "ru": "llama.cpp не нашёл словарь модели.",
+    "de": "llama.cpp hat das Vokabular des Modells nicht gefunden."
+  },
+  "llama.cpp не створив sampler.": {
+    "ru": "llama.cpp не создал sampler.",
+    "de": "llama.cpp konnte keinen Sampler anlegen."
+  },
+  "llama.cpp не токенізував запит.": {
+    "ru": "llama.cpp не токенизировал запрос.",
+    "de": "llama.cpp konnte die Anfrage nicht tokenisieren."
+  },
+  "sideloader: у цій збірці заглушка.": {
+    "ru": "sideloader: в этой сборке заглушка.",
+    "de": "sideloader: in diesem Build nur ein Platzhalter."
+  },
+  "«\\(needle)» немає ні в контейнері, ні серед схем на цьому iPhone.": {
+    "ru": "«\\(needle)» нет ни в контейнере, ни среди схем на этом iPhone.",
+    "de": "„\\(needle)“ gibt es weder im Container noch als URL-Schema auf diesem iPhone."
+  },
+  "Імпорт твіка (.deb / .dylib)": {
+    "ru": "Импорт твика (.deb / .dylib)",
+    "de": "Tweak importieren (.deb / .dylib)"
+  },
+  "Автооновлення: \\(!current ? ": {
+    "ru": "Автообновление: \\(!current ? ",
+    "de": "Auto-Update: \\(!current ? "
+  },
+  "Агент бачить екран через модель, яка розуміє знімки: у вкладці AI (або в «API-ключ» цієї сторінки) виберіть провайдера й вставте ключ — Gemini, GPT-4.1 mini або Claude. Без ключа кроки Пульта і сценарії виконуються, а «подивись і зроби» — ні.": {
+    "ru": "Агент видит экран через модель, которая понимает снимки: во вкладке AI (или в «API-ключ» этой страницы) выберите провайдера и вставьте ключ — Gemini, GPT-4.1 mini или Claude. Без ключа шаги Пульта и сценарии выполняются, а «посмотри и сделай» — нет.",
+    "de": "Der Agent sieht den Bildschirm über ein Modell, das Bilder versteht: im AI-Tab (oder unter „API-Schlüssel“ dieser Seite) den Anbieter wählen und den Schlüssel einfügen — Gemini, GPT-4.1 mini oder Claude. Ohne Schlüssel laufen die Schritte der Fernbedienung und Szenarien, aber „schauen und machen“ nicht."
+  },
+  "Адресу ntfy не задано.": {
+    "ru": "Адрес ntfy не задан.",
+    "de": "Keine ntfy-Adresse gesetzt."
+  },
+  "Активний ROM: \\(profile.name)": {
+    "ru": "Активный ROM: \\(profile.name)",
+    "de": "Aktives ROM: \\(profile.name)"
+  },
+  "Активний сертифікат: \\(CertificateStore.shared.info?.teamID ?? ": {
+    "ru": "Активный сертификат: \\(CertificateStore.shared.info?.teamID ?? ",
+    "de": "Aktives Zertifikat: \\(CertificateStore.shared.info?.teamID ?? "
+  },
+  "Без HTTPS-рефлектора iOS не прийме manifest (лише http на 127.0.0.1)": {
+    "ru": "Без HTTPS-рефлектора iOS не примет manifest (только http на 127.0.0.1)",
+    "de": "Ohne HTTPS-Reflektor nimmt iOS das Manifest nicht an (nur http auf 127.0.0.1)"
+  },
+  "Без JIT arm64-бібліотеки APK не завантажуються (їм потрібен MAP_JIT). Режим без JIT виконує класи APK у вбудованому інтерпретаторі Dalvik: без виконуваної пам'яті й без втручання інших застосунків.": {
+    "ru": "Без JIT arm64-библиотеки APK не загружаются (им нужен MAP_JIT). Режим без JIT выполняет классы APK во встроенном интерпретаторе Dalvik: без исполняемой памяти и без вмешательства других приложений.",
+    "de": "Ohne JIT lassen sich arm64-Bibliotheken aus APKs nicht laden (sie brauchen MAP_JIT). Der Modus ohne JIT führt die APK-Klassen in einem eingebauten Dalvik-Interpreter aus: ohne ausführbaren Speicher und ohne Eingriff in andere Apps."
+  },
+  "Без входу .ipa не підписати": {
+    "ru": "Без входа .ipa не подписать",
+    "de": "Ohne Anmeldung lässt sich keine .ipa signieren"
+  },
+  "Без парування .ipa ставиться системним інсталятором через Apple ID — увійдіть в Apple ID і задайте HTTPS-рефлектор у Налаштуваннях («Встановлення без VPN»).": {
+    "ru": "Без пары .ipa ставится системным установщиком через Apple ID — войдите в Apple ID и задайте HTTPS-рефлектор в Настройках («Установка без VPN»).",
+    "de": "Ohne Kopplung installiert der Systeminstaller die .ipa über die Apple-ID — in der Apple-ID anmelden und in den Einstellungen den HTTPS-Reflektor setzen („Installation ohne VPN“)."
+  },
+  "Версія": {
+    "ru": "Версия",
+    "de": "Version"
+  },
+  "Виберіть, що зробити:": {
+    "ru": "Выберите, что сделать:",
+    "de": "Wählen, was geschehen soll:"
+  },
+  "Вибір надіслано Apple": {
+    "ru": "Выбор отправлен Apple",
+    "de": "Auswahl an Apple gesendet"
+  },
+  "Видалено з контейнера: \\(app.displayName)": {
+    "ru": "Удалено из контейнера: \\(app.displayName)",
+    "de": "Aus dem Container entfernt: \\(app.displayName)"
+  },
+  "Видалити ROM «\\(pendingDelete?.name ?? ": {
+    "ru": "Удалить ROM «\\(pendingDelete?.name ?? ",
+    "de": "ROM „\\(pendingDelete?.name ?? "
+  },
+  "Видалити \\(pendingDelete?.displayName ?? ": {
+    "ru": "Удалить \\(pendingDelete?.displayName ?? ",
+    "de": "\\(pendingDelete?.displayName ?? "
+  },
+  "Видалити \\(pendingDelete?.name ?? ": {
+    "ru": "Удалить \\(pendingDelete?.name ?? ",
+    "de": "\\(pendingDelete?.name ?? "
+  },
+  "Видалити root-образ": {
+    "ru": "Удалить root-образ",
+    "de": "Root-Image löschen"
+  },
+  "Видалити образ?": {
+    "ru": "Удалить образ?",
+    "de": "Image löschen?"
+  },
+  "Вийти з Apple ID": {
+    "ru": "Выйти из Apple ID",
+    "de": "Von der Apple-ID abmelden"
+  },
+  "Вийшли з Apple ID: \\(result)": {
+    "ru": "Вышли из Apple ID: \\(result)",
+    "de": "Von der Apple-ID abgemeldet: \\(result)"
+  },
+  "Виконати в терміналі": {
+    "ru": "Выполнить в терминале",
+    "de": "Im Terminal ausführen"
+  },
+  "Виконую \\(raw.count) крок(ів) через SBAAgent.": {
+    "ru": "Выполняю \\(raw.count) шаг(ов) через SBAAgent.",
+    "de": "Führe \\(raw.count) Schritt(e) über SBAAgent aus."
+  },
+  "Виконується…": {
+    "ru": "Выполняется…",
+    "de": "Läuft…"
+  },
+  "Вкажіть API-ключ хмарного провайдера в блоці «Хмарний API».": {
+    "ru": "Укажите API-ключ облачного провайдера в блоке «Облачный API».",
+    "de": "Den API-Schlüssel des Cloud-Anbieters im Block „Cloud-API“ angeben."
+  },
+  "Вкажіть Apple ID і пароль.": {
+    "ru": "Укажите Apple ID и пароль.",
+    "de": "Apple-ID und Passwort angeben."
+  },
+  "Вкажіть посилання на .ipa, додаток контейнера (bundle) або id готового OTA-файлу.": {
+    "ru": "Укажите ссылку на .ipa, приложение контейнера (bundle) или id готового OTA-файла.",
+    "de": "Einen .ipa-Link, eine Container-App (Bundle) oder die ID einer fertigen OTA-Datei angeben."
+  },
+  "Встановити": {
+    "ru": "Установить",
+    "de": "Installieren"
+  },
+  "Встановити на iPhone": {
+    "ru": "Установить на iPhone",
+    "de": "Auf dem iPhone installieren"
+  },
+  "Встановлення на iPhone потребує вбудованого sideloader-а.": {
+    "ru": "Установка на iPhone требует встроенного sideloader-а.",
+    "de": "Die Installation auf dem iPhone braucht den eingebauten Sideloader."
+  },
+  "Встановлено в контейнер": {
+    "ru": "Установлено в контейнер",
+    "de": "In den Container installiert"
+  },
+  "Встановлено в контейнер. Запускайте з «Моїх додатків».": {
+    "ru": "Установлено в контейнер. Запускайте из «Моих приложений».",
+    "de": "In den Container installiert. Aus „Meine Apps“ starten."
+  },
+  "Встановлено в контейнер: \\(label)": {
+    "ru": "Установлено в контейнер: \\(label)",
+    "de": "In den Container installiert: \\(label)"
+  },
+  "Встановлено на iPhone": {
+    "ru": "Установлено на iPhone",
+    "de": "Auf dem iPhone installiert"
+  },
+  "Встановлено на iPhone: \\(app.displayName)": {
+    "ru": "Установлено на iPhone: \\(app.displayName)",
+    "de": "Auf dem iPhone installiert: \\(app.displayName)"
+  },
+  "Встановлено на iPhone: \\(label)": {
+    "ru": "Установлено на iPhone: \\(label)",
+    "de": "Auf dem iPhone installiert: \\(label)"
+  },
+  "Встановлюю…": {
+    "ru": "Устанавливаю…",
+    "de": "Installiere…"
+  },
+  "Входжу в Apple ID…": {
+    "ru": "Вхожу в Apple ID…",
+    "de": "Melde mich bei der Apple-ID an…"
+  },
+  "Вхід в Apple ID…": {
+    "ru": "Вход в Apple ID…",
+    "de": "Anmeldung bei der Apple-ID…"
+  },
+  "Вхід схвалено: \\(account.team)": {
+    "ru": "Вход одобрен: \\(account.team)",
+    "de": "Anmeldung bestätigt: \\(account.team)"
+  },
+  "Відкриваю \\(needle).": {
+    "ru": "Открываю \\(needle).",
+    "de": "Öffne \\(needle)."
+  },
+  "Відкрити робочий стіл": {
+    "ru": "Открыть рабочий стол",
+    "de": "Desktop öffnen"
+  },
+  "Відкрити робочий стіл (noVNC)": {
+    "ru": "Открыть рабочий стол (noVNC)",
+    "de": "Desktop öffnen (noVNC)"
+  },
+  "Відкрити робочий стіл ROM": {
+    "ru": "Открыть рабочий стол ROM",
+    "de": "ROM-Desktop öffnen"
+  },
+  "Відповідь API без choices.": {
+    "ru": "Ответ API без choices.",
+    "de": "API-Antwort ohne choices."
+  },
+  "Гостьова RAM": {
+    "ru": "Гостевая RAM",
+    "de": "Gast-RAM"
+  },
+  "Гостьове ядро (iSH-ARM64) є в цій збірці — натисніть «Завантажити ядро», щоб увійти в Alpine.": {
+    "ru": "Гостевое ядро (iSH-ARM64) есть в этой сборке — нажмите «Загрузить ядро», чтобы войти в Alpine.",
+    "de": "Der Gast-Kernel (iSH-ARM64) ist in diesem Build — „Kernel laden“ drücken, um in Alpine zu starten."
+  },
+  "Гостьове ядро вже працює": {
+    "ru": "Гостевое ядро уже работает",
+    "de": "Der Gast-Kernel läuft bereits"
+  },
+  "Гостьове ядро не зібране в цій збірці": {
+    "ru": "Гостевое ядро не собрано в этой сборке",
+    "de": "Der Gast-Kernel ist in diesem Build nicht gebaut"
+  },
+  "Гостьове ядро працює": {
+    "ru": "Гостевое ядро работает",
+    "de": "Der Gast-Kernel läuft"
+  },
+  "Гостьовий додаток закрито — SideBot на екрані.": {
+    "ru": "Гостевое приложение закрыто — SideBot на экране.",
+    "de": "Die Gast-App ist geschlossen — SideBot ist auf dem Bildschirm."
+  },
+  "Готових .ipa: \\(rows.count)": {
+    "ru": "Готовых .ipa: \\(rows.count)",
+    "de": "Fertige .ipa: \\(rows.count)"
+  },
+  "Готово: \\(name) · \\(bundleID)": {
+    "ru": "Готово: \\(name) · \\(bundleID)",
+    "de": "Fertig: \\(name) · \\(bundleID)"
+  },
+  "Готово: \\(steps.count) крок(ів)": {
+    "ru": "Готово: \\(steps.count) шаг(ов)",
+    "de": "Fertig: \\(steps.count) Schritt(e)"
+  },
+  "Готово: \\(text)": {
+    "ru": "Готово: \\(text)",
+    "de": "Fertig: \\(text)"
+  },
+  "Готові дії SideBot для застосунку «Команди»: оновити додатки, запустити гру, тримати фон, перевірити сертифікат, встановити .ipa. Один тап нижче відкриває їх у «Командах» — там же створюється автоматизація.": {
+    "ru": "Готовые действия SideBot для приложения «Команды»: обновить приложения, запустить игру, держать фон, проверить сертификат, установить .ipa. Один тап ниже открывает их в «Командах» — там же создаётся автоматизация.",
+    "de": "Fertige SideBot-Aktionen für die App „Kurzbefehle“: Apps erneuern, Spiel starten, Hintergrund halten, Zertifikat prüfen, .ipa installieren. Ein Tipp unten öffnet sie in „Kurzbefehle“ — dort entsteht auch die Automatisierung."
+  },
+  "Готую .ipa для системного інсталятора…": {
+    "ru": "Готовлю .ipa для системного установщика…",
+    "de": "Bereite die .ipa für den Systeminstaller vor…"
+  },
+  "Готую робочий стіл…": {
+    "ru": "Готовлю рабочий стол…",
+    "de": "Bereite den Desktop vor…"
+  },
+  "Дані": {
+    "ru": "Данные",
+    "de": "Daten"
+  },
+  "Дані відновлено зі знімка.": {
+    "ru": "Данные восстановлены из снимка.",
+    "de": "Daten aus dem Schnappschuss wiederhergestellt."
+  },
+  "Джерела не дали посилання для «\\(bundle)».": {
+    "ru": "Источники не дали ссылку для «\\(bundle)».",
+    "de": "Keine Quelle bietet einen Link für „\\(bundle)“."
+  },
+  "Джерело": {
+    "ru": "Источник",
+    "de": "Quelle"
+  },
+  "Джерело видалено.": {
+    "ru": "Источник удалён.",
+    "de": "Quelle entfernt."
+  },
+  "Диск гостья": {
+    "ru": "Диск гостя",
+    "de": "Gast-Datenträger"
+  },
+  "Додаток «\\(bundle)» не знайдено.": {
+    "ru": "Приложение «\\(bundle)» не найдено.",
+    "de": "Die App „\\(bundle)“ wurde nicht gefunden."
+  },
+  "Екран від SBAAgent · 127.0.0.1:\\(LocalAgent.port)": {
+    "ru": "Экран от SBAAgent · 127.0.0.1:\\(LocalAgent.port)",
+    "de": "Bildschirm von SBAAgent · 127.0.0.1:\\(LocalAgent.port)"
+  },
+  "Екран і тапи: через SBAAgent (127.0.0.1:\\(LocalAgent.port)).": {
+    "ru": "Экран и тапы: через SBAAgent (127.0.0.1:\\(LocalAgent.port)).",
+    "de": "Bildschirm und Taps: über SBAAgent (127.0.0.1:\\(LocalAgent.port))."
+  },
+  "Екран: знімок самого SideBot (публічний API). Тапи по інших застосунках без SBAAgent неможливі.": {
+    "ru": "Экран: снимок самого SideBot (публичный API). Тапы по другим приложениям без SBAAgent невозможны.",
+    "de": "Bildschirm: ein Abzug von SideBot selbst (öffentliche API). Taps in andere Apps sind ohne SBAAgent nicht möglich."
+  },
+  "З іншого пристрою: \\(lan)": {
+    "ru": "С другого устройства: \\(lan)",
+    "de": "Von einem anderen Gerät: \\(lan)"
+  },
+  "Завантажити Linux": {
+    "ru": "Загрузить Linux",
+    "de": "Linux laden"
+  },
+  "Завантажити образ (OCI)": {
+    "ru": "Загрузить образ (OCI)",
+    "de": "Image laden (OCI)"
+  },
+  "Завантажити ядро (Alpine)": {
+    "ru": "Загрузить ядро (Alpine)",
+    "de": "Kernel laden (Alpine)"
+  },
+  "Завантажую \\(downloadURL.lastPathComponent)…": {
+    "ru": "Загружаю \\(downloadURL.lastPathComponent)…",
+    "de": "Lade \\(downloadURL.lastPathComponent)…"
+  },
+  "Завантажую \\(label)…": {
+    "ru": "Загружаю \\(label)…",
+    "de": "Lade \\(label)…"
+  },
+  "Завантажую \\(remoteURL.lastPathComponent)…": {
+    "ru": "Загружаю \\(remoteURL.lastPathComponent)…",
+    "de": "Lade \\(remoteURL.lastPathComponent)…"
+  },
+  "Завантажую й розпаковую…": {
+    "ru": "Загружаю и распаковываю…",
+    "de": "Lade und entpacke…"
+  },
+  "Завантажую машину…": {
+    "ru": "Загружаю машину…",
+    "de": "Lade die Maschine…"
+  },
+  "Завантажую шар \\(index + 1) з \\(image.layers.count) · \\(Self.megabytes(done)) з \\(Self.megabytes(totalBytes))": {
+    "ru": "Загружаю слой \\(index + 1) из \\(image.layers.count) · \\(Self.megabytes(done)) из \\(Self.megabytes(totalBytes))",
+    "de": "Lade Schicht \\(index + 1) von \\(image.layers.count) · \\(Self.megabytes(done)) von \\(Self.megabytes(totalBytes))"
+  },
+  "Залишилось \\(days) дн.": {
+    "ru": "Осталось \\(days) дн.",
+    "de": "Noch \\(days) Tage"
+  },
+  "Записи очищено.": {
+    "ru": "Записи очищены.",
+    "de": "Einträge gelöscht."
+  },
+  "Запитайте що-небудь — відповідь дасть вибраний рушій: llama.cpp на завантаженій .gguf або хмарний API.": {
+    "ru": "Спросите что-нибудь — ответ даст выбранный движок: llama.cpp на загруженной .gguf или облачный API.",
+    "de": "Frag etwas — die gewählte Engine antwortet: llama.cpp mit der geladenen .gguf oder die Cloud-API."
+  },
+  "Запитання до AI": {
+    "ru": "Вопрос к AI",
+    "de": "Frage an die KI"
+  },
+  "Запуск без JIT (інтерпретатор DEX)": {
+    "ru": "Запуск без JIT (интерпретатор DEX)",
+    "de": "Start ohne JIT (DEX-Interpreter)"
+  },
+  "Запускаю \\(app.displayName) у контейнері.": {
+    "ru": "Запускаю \\(app.displayName) в контейнере.",
+    "de": "Starte \\(app.displayName) im Container."
+  },
+  "Запускаю \\(guest)…": {
+    "ru": "Запускаю \\(guest)…",
+    "de": "Starte \\(guest)…"
+  },
+  "Зберегти ключ": {
+    "ru": "Сохранить ключ",
+    "de": "Schlüssel speichern"
+  },
+  "Зберегти рефлектор": {
+    "ru": "Сохранить рефлектор",
+    "de": "Reflektor speichern"
+  },
+  "Збережено": {
+    "ru": "Сохранено",
+    "de": "Gespeichert"
+  },
+  "Збережено.": {
+    "ru": "Сохранено.",
+    "de": "Gespeichert."
+  },
+  "Звертаюсь до Apple через \\(host(server))…": {
+    "ru": "Обращаюсь к Apple через \\(host(server))…",
+    "de": "Frage Apple über \\(host(server))…"
+  },
+  "Звертаюсь до реєстру образів: \\(text)…": {
+    "ru": "Обращаюсь к реестру образов: \\(text)…",
+    "de": "Frage die Image-Registry: \\(text)…"
+  },
+  "Змійка сама (1 крок/с)": {
+    "ru": "Змейка сама (1 шаг/с)",
+    "de": "Snake selbst (1 Schritt/s)"
+  },
+  "Знімків ще немає": {
+    "ru": "Снимков ещё нет",
+    "de": "Noch keine Schnappschüsse"
+  },
+  "Знімок збережено: \\(url.lastPathComponent)": {
+    "ru": "Снимок сохранён: \\(url.lastPathComponent)",
+    "de": "Schnappschuss gespeichert: \\(url.lastPathComponent)"
+  },
+  "Знімок не знайдено.": {
+    "ru": "Снимок не найден.",
+    "de": "Schnappschuss nicht gefunden."
+  },
+  "Знімок — це .zip теки даних у цьому ROM; відновлення зберігає попередню теку як .before-restore. Твік — це .deb або сирий .dylib: обидва лягають у теку твіків цього додатка, а .dylib ще й у спільну теку, звідки його бере лоадер.": {
+    "ru": "Снимок — это .zip папки данных в этом ROM; восстановление сохраняет предыдущую папку как .before-restore. Твик — это .deb или сырой .dylib: оба ложатся в папку твиков этого приложения, а .dylib ещё и в общую папку, откуда его берёт лоадер.",
+    "de": "Ein Schnappschuss ist eine .zip des Datenordners dieses ROM; beim Wiederherstellen bleibt der vorige Ordner als .before-restore. Ein Tweak ist eine .deb oder eine rohe .dylib: beide landen im Tweak-Ordner dieser App, die .dylib zusätzlich im gemeinsamen Ordner, aus dem der Loader sie nimmt."
+  },
+  "Зупинено.": {
+    "ru": "Остановлено.",
+    "de": "Gestoppt."
+  },
+  "Зупинити машину": {
+    "ru": "Остановить машину",
+    "de": "Maschine stoppen"
+  },
+  "Зупинити машину разом із робочим столом": {
+    "ru": "Остановить машину вместе с рабочим столом",
+    "de": "Maschine samt Desktop stoppen"
+  },
+  "Кадрів не було — лог нижче.": {
+    "ru": "Кадров не было — лог ниже.",
+    "de": "Es gab keine Bilder — das Log steht unten."
+  },
+  "Кнопку Home на iPhone з SideBot.ipa не натиснути; у контейнері ця дія закриває гостьовий додаток.": {
+    "ru": "Кнопку Home на iPhone из SideBot.ipa не нажать; в контейнере это действие закрывает гостевую программу.",
+    "de": "Die Home-Taste des iPhone lässt sich aus SideBot.ipa nicht drücken; im Container schließt diese Aktion die Gast-App."
+  },
+  "Код 2FA від Apple (6 цифр):": {
+    "ru": "Код 2FA от Apple (6 цифр):",
+    "de": "2FA-Code von Apple (6 Ziffern):"
+  },
+  "Код надіслано Apple": {
+    "ru": "Код отправлен Apple",
+    "de": "Code an Apple gesendet"
+  },
+  "Код — 6 цифр.": {
+    "ru": "Код — 6 цифр.",
+    "de": "Der Code hat 6 Ziffern."
+  },
+  "Команди й автоматизації": {
+    "ru": "Команды и автоматизации",
+    "de": "Kurzbefehle und Automatisierungen"
+  },
+  "Консоль": {
+    "ru": "Консоль",
+    "de": "Konsole"
+  },
+  "Контейнер і Android-спроба запускаються на весь екран, без верхньої панелі: назад веде скляна кнопка «Назад», яку можна перетягнути будь-куди — вона запам'ятовує місце.": {
+    "ru": "Контейнер и Android-попытка запускаются на весь экран, без верхней панели: назад ведёт стеклянная кнопка «Назад», которую можно перетащить куда угодно — она запоминает место.",
+    "de": "Container und Android-Versuch starten im Vollbild, ohne obere Leiste: zurück führt die gläserne „Zurück“-Taste, die sich überallhin ziehen lässt — sie merkt sich ihren Platz."
+  },
+  "Копіювати": {
+    "ru": "Копировать",
+    "de": "Kopieren"
+  },
+  "Копіювати весь лог": {
+    "ru": "Копировать весь лог",
+    "de": "Das ganze Log kopieren"
+  },
+  "Копіювати код": {
+    "ru": "Копировать код",
+    "de": "Code kopieren"
+  },
+  "Копіювати посилання": {
+    "ru": "Копировать ссылку",
+    "de": "Link kopieren"
+  },
+  "Крок моделі виконується через SBAAgent: \\(runnable)": {
+    "ru": "Шаг модели выполняется через SBAAgent: \\(runnable)",
+    "de": "Der Modellschritt läuft über SBAAgent: \\(runnable)"
+  },
+  "Локалку перезапущено": {
+    "ru": "Локалку перезапущено",
+    "de": "Der lokale Bereich wurde neu gestartet"
+  },
+  "Локальна модель": {
+    "ru": "Локальная модель",
+    "de": "Lokales Modell"
+  },
+  "Локальний AI не вибрано: завантажте модель .gguf або вкажіть хмарний API-ключ.": {
+    "ru": "Локальный AI не выбран: загрузите модель .gguf или укажите облачный API-ключ.",
+    "de": "Keine lokale KI gewählt: eine .gguf-Datei laden oder einen Cloud-API-Schlüssel angeben."
+  },
+  "Локальний бекенд не вміє дію «\\(action)». Вона доступна лише на зовнішньому сервері SideBot.": {
+    "ru": "Локальный бекенд не умеет действие «\\(action)». Оно доступно только на внешнем сервере SideBot.",
+    "de": "Das lokale Backend kennt „\\(action)“ nicht. Diese Aktion gibt es nur auf einem externen SideBot-Server."
+  },
+  "Машина без JIT": {
+    "ru": "Машина без JIT",
+    "de": "Maschine ohne JIT"
+  },
+  "Машина зупинена": {
+    "ru": "Машина остановлена",
+    "de": "Maschine gestoppt"
+  },
+  "Машина зупинилась: \\(String(describing: reason))": {
+    "ru": "Машина остановилась: \\(String(describing: reason))",
+    "de": "Die Maschine hielt an: \\(String(describing: reason))"
+  },
+  "Мову збережено": {
+    "ru": "Язык сохранён",
+    "de": "Sprache gespeichert"
+  },
+  "Модель": {
+    "ru": "Модель",
+    "de": "Modell"
+  },
+  "Модель не дала виконуваного кроку: \\(step)": {
+    "ru": "Модель не дала выполняемого шага: \\(step)",
+    "de": "Das Modell gab keinen ausführbaren Schritt: \\(step)"
+  },
+  "Модель не дала кроку: \\(content.prefix(200))": {
+    "ru": "Модель не дала шага: \\(content.prefix(200))",
+    "de": "Das Modell gab keinen Schritt: \\(content.prefix(200))"
+  },
+  "Модель не завантажена.": {
+    "ru": "Модель не загружена.",
+    "de": "Kein Modell geladen."
+  },
+  "Модель не завершила виклик інструментів.": {
+    "ru": "Модель не завершила вызов инструментов.",
+    "de": "Das Modell hat den Werkzeugaufruf nicht abgeschlossen."
+  },
+  "Мінімум системи": {
+    "ru": "Минимум системы",
+    "de": "Systemminimum"
+  },
+  "На iPhone": {
+    "ru": "На iPhone",
+    "de": "Auf dem iPhone"
+  },
+  "Надіслати код": {
+    "ru": "Отправить код",
+    "de": "Code senden"
+  },
+  "Назад": {
+    "ru": "Назад",
+    "de": "Zurück"
+  },
+  "Назва кнопки порожня.": {
+    "ru": "Название кнопки пустое.",
+    "de": "Der Knopfname ist leer."
+  },
+  "Налаштування й режим": {
+    "ru": "Настройки и режим",
+    "de": "Einstellungen und Modus"
+  },
+  "Наступна команда": {
+    "ru": "Следующая команда",
+    "de": "Nächster Befehl"
+  },
+  "Не вдалося": {
+    "ru": "Не удалось",
+    "de": "Fehlgeschlagen"
+  },
+  "Не вдалося відкрити термінал гостя.": {
+    "ru": "Не удалось открыть терминал гостя.",
+    "de": "Das Gast-Terminal ließ sich nicht öffnen."
+  },
+  "Не вдалося записати скрипт у гость: \\(error.localizedDescription)": {
+    "ru": "Не удалось записать скрипт в гостя: \\(error.localizedDescription)",
+    "de": "Das Skript ließ sich nicht in den Gast schreiben: \\(error.localizedDescription)"
+  },
+  "Не вдалося запустити скрипт робочого стола: \\(error.localizedDescription)": {
+    "ru": "Не удалось запустить скрипт рабочего стола: \\(error.localizedDescription)",
+    "de": "Das Desktop-Skript ließ sich nicht starten: \\(error.localizedDescription)"
+  },
+  "Не вдалося зняти екран.": {
+    "ru": "Не удалось снять экран.",
+    "de": "Der Bildschirm ließ sich nicht aufnehmen."
+  },
+  "Не вдалося зробити знімок.": {
+    "ru": "Не удалось сделать снимок.",
+    "de": "Der Schnappschuss ließ sich nicht anlegen."
+  },
+  "Не вдалося зібрати образ: \\(message)": {
+    "ru": "Не удалось собрать образ: \\(message)",
+    "de": "Das Image ließ sich nicht bauen: \\(message)"
+  },
+  "Не вдалося почати вхід.": {
+    "ru": "Не удалось начать вход.",
+    "de": "Die Anmeldung ließ sich nicht starten."
+  },
+  "Не вдалося прочитати профіль.": {
+    "ru": "Не удалось прочитать профиль.",
+    "de": "Das Profil ließ sich nicht lesen."
+  },
+  "Не вдалося спакувати .ipa: \\(error.localizedDescription)": {
+    "ru": "Не удалось упаковать .ipa: \\(error.localizedDescription)",
+    "de": "Die .ipa ließ sich nicht packen: \\(error.localizedDescription)"
+  },
+  "Не вказано bundle або схему.": {
+    "ru": "Не указан bundle или схема.",
+    "de": "Weder Bundle noch Schema angegeben."
+  },
+  "Невідомий крок AI-агента «\\(sub)».": {
+    "ru": "Неизвестный шаг AI-агента «\\(sub)».",
+    "de": "Unbekannter Schritt des KI-Agenten „\\(sub)“."
+  },
+  "Невідомий крок tapd «\\(sub)».": {
+    "ru": "Неизвестный шаг tapd «\\(sub)».",
+    "de": "Unbekannter tapd-Schritt „\\(sub)“."
+  },
+  "Некоректна адреса джерела.": {
+    "ru": "Некорректный адрес источника.",
+    "de": "Die Quelladresse ist ungültig."
+  },
+  "Немає ROM «\\(id)».": {
+    "ru": "Нет ROM «\\(id)».",
+    "de": "Kein ROM „\\(id)“."
+  },
+  "Немає відомостей про «\\(bundle)».": {
+    "ru": "Нет сведений о «\\(bundle)».",
+    "de": "Keine Angaben zu „\\(bundle)“."
+  },
+  "Немає локальної моделі: завантажте .gguf нижче (рушій llama.cpp у збірці) або вкажіть хмарний API-ключ.": {
+    "ru": "Нет локальной модели: загрузите .gguf ниже (движок llama.cpp в сборке) или укажите облачный API-ключ.",
+    "de": "Kein lokales Modell: unten eine .gguf laden (die llama.cpp-Engine ist im Build) oder einen Cloud-API-Schlüssel angeben."
+  },
+  "Немає мети: передайте goal (що зробити) або steps (готові кроки Пульта).": {
+    "ru": "Нет цели: передайте goal (что сделать) или steps (готовые шаги ПУЛЬТА).",
+    "de": "Kein Ziel: goal (was zu tun ist) oder steps (fertige Schritte der Fernbedienung) übergeben."
+  },
+  "Немає посилання на .ipa для «\\(bundle)».": {
+    "ru": "Нет ссылки на .ipa для «\\(bundle)».",
+    "de": "Kein .ipa-Link für „\\(bundle)“."
+  },
+  "Немає посилання на .ipa. Виберіть файл через «+ Імпорт IPA» або вставте URL.": {
+    "ru": "Нет ссылки на .ipa. Выберите файл через «+ Импорт IPA» или вставьте URL.",
+    "de": "Kein .ipa-Link. Eine Datei über „+ IPA importieren“ wählen oder eine URL einfügen."
+  },
+  "Немає підготовлених .ipa для OTA.": {
+    "ru": "Нет подготовленных .ipa для OTA.",
+    "de": "Keine vorbereiteten .ipa für OTA."
+  },
+  "Немає такого OTA-файлу.": {
+    "ru": "Нет такого OTA-файла.",
+    "de": "Diese OTA-Datei gibt es nicht."
+  },
+  "Немає такого додатка в контейнері.": {
+    "ru": "Нет такого приложения в контейнере.",
+    "de": "Diese App gibt es nicht im Container."
+  },
+  "Немає файлу для підпису.": {
+    "ru": "Нет файла для подписи.",
+    "de": "Keine Datei zum Signieren."
+  },
+  "Немає файлу парування (Documents/Pairing). Додайте файл парування в Налаштуваннях.": {
+    "ru": "Нет файла спаривания (Documents/Pairing). Добавьте файл спаривания в Настройках.",
+    "de": "Keine Kopplungsdatei (Documents/Pairing). In den Einstellungen eine Kopplungsdatei hinzufügen."
+  },
+  "Немає хмарного ключа або адреси API.": {
+    "ru": "Нет облачного ключа или адреса API.",
+    "de": "Kein Cloud-Schlüssel und keine API-Adresse."
+  },
+  "Обидва режими можуть викликати інструменти MCP (127.0.0.1:8787/mcp), коли перемикач MCP увімкнено.": {
+    "ru": "Оба режима могут вызывать инструменты MCP (127.0.0.1:8787/mcp), когда переключатель MCP включён.",
+    "de": "Beide Modi können die MCP-Werkzeuge (127.0.0.1:8787/mcp) aufrufen, wenn der MCP-Schalter an ist."
+  },
+  "Образ Linux (OCI / Docker rootfs)": {
+    "ru": "Образ Linux (OCI / Docker rootfs)",
+    "de": "Linux-Image (OCI / Docker-Rootfs)"
+  },
+  "Очистити історію": {
+    "ru": "Очистить историю",
+    "de": "Verlauf löschen"
+  },
+  "Пакую .ipa для системного інсталятора…": {
+    "ru": "Упаковываю .ipa для системного установщика…",
+    "de": "Packe die .ipa für den Systeminstaller…"
+  },
+  "Пакую \\(name) у .ipa…": {
+    "ru": "Упаковываю \\(name) в .ipa…",
+    "de": "Packe \\(name) in eine .ipa…"
+  },
+  "Пароль Apple ID": {
+    "ru": "Пароль Apple ID",
+    "de": "Apple-ID-Passwort"
+  },
+  "Перевірити підключення (без VPN)": {
+    "ru": "Проверить подключение (без VPN)",
+    "de": "Verbindung prüfen (ohne VPN)"
+  },
+  "Перевіряю…": {
+    "ru": "Проверяю…",
+    "de": "Prüfe…"
+  },
+  "Перезавантажити": {
+    "ru": "Перезагрузить",
+    "de": "Neu laden"
+  },
+  "Перезапустити (спершу зупинити)": {
+    "ru": "Перезапустить (сначала остановить)",
+    "de": "Neu starten (zuerst stoppen)"
+  },
+  "Перепідписую додатки…": {
+    "ru": "Переподписываю приложения…",
+    "de": "Signiere die Apps neu…"
+  },
+  "Плаваюча «Назад» у повноекранному запуску": {
+    "ru": "Плавающая «Назад» в полноэкранном запуске",
+    "de": "Schwebendes „Zurück“ im Vollbildstart"
+  },
+  "Повернуто": {
+    "ru": "Возвращено",
+    "de": "Zurückgegeben"
+  },
+  "Показує стан SideBot, запущений додаток і дні сертифіката на екрані блокування та в Dynamic Island. Авто-хід змійки працює, поки SideBot відкритий або ввімкнено «Фон ON»; керувати можна стрілками на екрані блокування та в Dynamic Island.": {
+    "ru": "Показывает состояние SideBot, запущенное приложение и дни сертификата на экране блокировки и в Dynamic Island. Автоход змейки работает, пока SideBot открыт или включён «Фон ON»; управлять можно стрелками на экране блокировки и в Dynamic Island.",
+    "de": "Zeigt den SideBot-Zustand, die gestartete App und die Zertifikatstage auf dem Sperrbildschirm und in der Dynamic Island. Der Snake-Autolauf arbeitet, solange SideBot offen oder „Hintergrund AN“ ist; steuern lässt sich mit den Pfeilen auf dem Sperrbildschirm und in der Dynamic Island."
+  },
+  "Попередня команда": {
+    "ru": "Предыдущая команда",
+    "de": "Vorheriger Befehl"
+  },
+  "Порожня відповідь.": {
+    "ru": "Пустой ответ.",
+    "de": "Leere Antwort."
+  },
+  "Порожній запит.": {
+    "ru": "Пустой запрос.",
+    "de": "Leere Anfrage."
+  },
+  "Посилання для Android-гостя": {
+    "ru": "Ссылка для Android-гостя",
+    "de": "Link für den Android-Gast"
+  },
+  "Потрібне посилання http(s) на .ipa або .apk.": {
+    "ru": "Нужна ссылка http(s) на .ipa или .apk.",
+    "de": "Es braucht einen http(s)-Link auf eine .ipa oder .apk."
+  },
+  "Потрібні x і y у відсотках екрана.": {
+    "ru": "Нужны x и y в процентах экрана.",
+    "de": "x und y in Prozent des Bildschirms werden gebraucht."
+  },
+  "Потрібні x1, y1, x2, y2 у відсотках екрана.": {
+    "ru": "Нужны x1, y1, x2, y2 в процентах экрана.",
+    "de": "x1, y1, x2, y2 in Prozent des Bildschirms werden gebraucht."
+  },
+  "Прибрано дублікатів APK: \\(duplicates)": {
+    "ru": "Убрано дубликатов APK: \\(duplicates)",
+    "de": "APK-Duplikate entfernt: \\(duplicates)"
+  },
+  "Приховано": {
+    "ru": "Скрыто",
+    "de": "Verborgen"
+  },
+  "Провайдер": {
+    "ru": "Провайдер",
+    "de": "Anbieter"
+  },
+  "Продовжую…": {
+    "ru": "Продолжаю…",
+    "de": "Mache weiter…"
+  },
+  "Профіль «\\(profile.name)» імпортовано · \\(profile.daysRemaining) дн.": {
+    "ru": "Профиль «\\(profile.name)» импортирован · \\(profile.daysRemaining) дн.",
+    "de": "Profil „\\(profile.name)“ importiert · \\(profile.daysRemaining) Tage"
+  },
+  "Профіль вибрано: \\(SideBotApple.statusLine)": {
+    "ru": "Профиль выбран: \\(SideBotApple.statusLine)",
+    "de": "Profil gewählt: \\(SideBotApple.statusLine)"
+  },
+  "Профіль підпису не знайдено в бандлі.": {
+    "ru": "Профиль подписи не найден в бандле.",
+    "de": "Im Bundle wurde kein Signierprofil gefunden."
+  },
+  "Пульт і агент працюють через SBAAgent: відкрийте його (вкладка «Контейнер» → «Пульт») і повторіть.": {
+    "ru": "Пульт и агент работают через SBAAgent: откройте его (вкладка «Контейнер» → «Пульт») и повторите.",
+    "de": "Fernbedienung und Agent laufen über SBAAgent: ihn öffnen (Tab „Container“ → „Fernbedienung“) und wiederholen."
+  },
+  "Підготовлених .ipa ще немає: вони з'являються після підпису через Apple ID (встановлення на iPhone або ota_install).": {
+    "ru": "Подготовленных .ipa ещё нет: они появляются после подписи через Apple ID (установка на iPhone или ota_install).",
+    "de": "Noch keine vorbereiteten .ipa: sie entstehen nach der Signatur über die Apple-ID (Installation auf dem iPhone oder ota_install)."
+  },
+  "Підпис оновлено · залишилось \\(info.days) дн.": {
+    "ru": "Подпись обновлена · осталось \\(info.days) дн.",
+    "de": "Signatur erneuert · noch \\(info.days) Tage"
+  },
+  "Підписаний бандл .app не знайдено.": {
+    "ru": "Подписанный бандл .app не найден.",
+    "de": "Kein signiertes .app-Bundle gefunden."
+  },
+  "Підписано \\(signed.name) як \\(signed.bundleID)": {
+    "ru": "Подписано \\(signed.name) как \\(signed.bundleID)",
+    "de": "\\(signed.name) als \\(signed.bundleID) signiert"
+  },
+  "Підписано й додано в контейнер": {
+    "ru": "Подписано и добавлено в контейнер",
+    "de": "Signiert und in den Container gelegt"
+  },
+  "Підписую ZSign і встановлюю на iPhone…": {
+    "ru": "Подписываю ZSign и устанавливаю на iPhone…",
+    "de": "Signiere mit ZSign und installiere auf dem iPhone…"
+  },
+  "Підписую \\(app.displayName)…": {
+    "ru": "Подписываю \\(app.displayName)…",
+    "de": "Signiere \\(app.displayName)…"
+  },
+  "Підписую й встановлюю на iPhone…": {
+    "ru": "Подписываю и устанавливаю на iPhone…",
+    "de": "Signiere und installiere auf dem iPhone…"
+  },
+  "Підписую й встановлюю…": {
+    "ru": "Подписываю и устанавливаю…",
+    "de": "Signiere und installiere…"
+  },
+  "Підписую через Apple ID…": {
+    "ru": "Подписываю через Apple ID…",
+    "de": "Signiere über die Apple-ID…"
+  },
+  "Підписую…": {
+    "ru": "Подписываю…",
+    "de": "Signiere…"
+  },
+  "Підписує цей .app сертифікатом із Keychain (ZSign) і встановлює через вбудований sideloader без VPN.": {
+    "ru": "Подписывает этот .app сертификатом из Keychain (ZSign) и устанавливает через встроенный sideloader без VPN.",
+    "de": "Signiert dieses .app mit dem Zertifikat aus dem Keychain (ZSign) und installiert über den eingebauten Sideloader ohne VPN."
+  },
+  "Режим тунелю: \\(mode)": {
+    "ru": "Режим туннеля: \\(mode)",
+    "de": "Tunnelmodus: \\(mode)"
+  },
+  "Реліз": {
+    "ru": "Релиз",
+    "de": "Release"
+  },
+  "Робочий стіл · Xvfb + x11vnc + noVNC": {
+    "ru": "Рабочий стол · Xvfb + x11vnc + noVNC",
+    "de": "Desktop · Xvfb + x11vnc + noVNC"
+  },
+  "Робочий стіл ще не запущено.": {
+    "ru": "Рабочий стол ещё не запущен.",
+    "de": "Der Desktop läuft noch nicht."
+  },
+  "Розклад збережено": {
+    "ru": "Расписание сохранено",
+    "de": "Zeitplan gespeichert"
+  },
+  "Розпаковую Alpine і завантажую ядро…": {
+    "ru": "Распаковываю Alpine и загружаю ядро…",
+    "de": "Entpacke Alpine und lade den Kernel…"
+  },
+  "Розпаковую root.ext4 · \\(Int(fraction * 100))%": {
+    "ru": "Распаковываю root.ext4 · \\(Int(fraction * 100))%",
+    "de": "Entpacke root.ext4 · \\(Int(fraction * 100))%"
+  },
+  "Розпаковую шари в root.ext4 (\\(image.configuration.architecture) \\(image.configuration.os))…": {
+    "ru": "Распаковываю слои в root.ext4 (\\(image.configuration.architecture) \\(image.configuration.os))…",
+    "de": "Entpacke die Schichten nach root.ext4 (\\(image.configuration.architecture) \\(image.configuration.os))…"
+  },
+  "Сервер не повернув джоб.": {
+    "ru": "Сервер не вернул джоб.",
+    "de": "Der Server hat keinen Job zurückgegeben."
+  },
+  "Сертифікат Apple отримано, але ZSign його не прочитав: \\(error)": {
+    "ru": "Сертификат Apple получен, но ZSign его не прочитал: \\(error)",
+    "de": "Das Apple-Zertifikat kam an, ZSign konnte es aber nicht lesen: \\(error)"
+  },
+  "Сертифікат Apple у Keychain (team \\(account.teamID))": {
+    "ru": "Сертификат Apple в Keychain (team \\(account.teamID))",
+    "de": "Apple-Zertifikat im Keychain (Team \\(account.teamID))"
+  },
+  "Сертифікат видалено з Keychain.": {
+    "ru": "Сертификат удалён из Keychain.",
+    "de": "Zertifikat aus dem Keychain entfernt."
+  },
+  "Сертифікат зберігається в Keychain і використовується ZSign для підпису.": {
+    "ru": "Сертификат хранится в Keychain и используется ZSign для подписи.",
+    "de": "Das Zertifikat liegt im Keychain und ZSign signiert damit."
+  },
+  "Сертифікат у Keychain": {
+    "ru": "Сертификат в Keychain",
+    "de": "Zertifikat im Keychain"
+  },
+  "Сертифікат у Keychain (SideBot підписує ним)": {
+    "ru": "Сертификат в Keychain (SideBot подписывает им)",
+    "de": "Zertifikat im Keychain (SideBot signiert damit)"
+  },
+  "Сертифікат імпортовано (team \\(info.teamID ?? ": {
+    "ru": "Сертификат импортирован (team \\(info.teamID ?? ",
+    "de": "Zertifikat importiert (Team \\(info.teamID ?? "
+  },
+  "Сертифікат імпортовано з Documents.": {
+    "ru": "Сертификат импортирован из Documents.",
+    "de": "Zertifikat aus Documents importiert."
+  },
+  "Сертифіката ще немає. Увійдіть в Apple ID — Certificate Wizard видасть його сам.": {
+    "ru": "Сертификата ещё нет. Войдите в Apple ID — Certificate Wizard выдаст его сам.",
+    "de": "Noch kein Zertifikat. In der Apple-ID anmelden — der Certificate Wizard stellt es selbst aus."
+  },
+  "Сесія Apple активна — .ipa підписуються цим акаунтом": {
+    "ru": "Сессия Apple активна — .ipa подписываются этим аккаунтом",
+    "de": "Die Apple-Sitzung ist aktiv — .ipa werden mit diesem Account signiert"
+  },
+  "Сесія Apple спливла — входжу знову…": {
+    "ru": "Сессия Apple истекла — вхожу снова…",
+    "de": "Die Apple-Sitzung ist abgelaufen — melde mich erneut an…"
+  },
+  "Системне OTA-встановлення без парування потребує HTTPS-рефлектора (Налаштування → «Встановлення без VPN»), типово https://sidebot-ota.sidebot.workers.dev.": {
+    "ru": "Системная установка OTA без спаривания требует HTTPS-рефлектора (Настройки → «Установка без VPN»), по умолчанию https://sidebot-ota.sidebot.workers.dev.",
+    "de": "Die OTA-Systeminstallation ohne Kopplung braucht den HTTPS-Reflektor (Einstellungen → „Installation ohne VPN“), standardmäßig https://sidebot-ota.sidebot.workers.dev."
+  },
+  "Системний інсталятор iOS відкрито для \\(item.title) — підтвердьте встановлення на екрані.": {
+    "ru": "Системный установщик iOS открыт для \\(item.title) — подтвердите установку на экране.",
+    "de": "Der iOS-Systeminstaller ist für \\(item.title) offen — die Installation auf dem Bildschirm bestätigen."
+  },
+  "Системний інсталятор iOS відкрито для \\(signed.name) — підтвердьте встановлення на екрані.": {
+    "ru": "Системный установщик iOS открыт для \\(signed.name) — подтвердите установку на экране.",
+    "de": "Der iOS-Systeminstaller ist für \\(signed.name) offen — die Installation auf dem Bildschirm bestätigen."
+  },
+  "Системний інсталятор не відкрився — переходжу до sideloader.": {
+    "ru": "Системный установщик не открылся — перехожу к sideloader.",
+    "de": "Der Systeminstaller öffnete nicht — wechsle zum Sideloader."
+  },
+  "Сканую \\(label)…": {
+    "ru": "Сканирую \\(label)…",
+    "de": "Prüfe \\(label)…"
+  },
+  "Скинуто": {
+    "ru": "Сброшено",
+    "de": "Zurückgesetzt"
+  },
+  "Скопіювати UDID": {
+    "ru": "Скопировать UDID",
+    "de": "UDID kopieren"
+  },
+  "Скрипт робочого стола завершився з кодом \\(code) — дивіться лог.": {
+    "ru": "Скрипт рабочего стола завершился с кодом \\(code) — смотрите лог.",
+    "de": "Das Desktop-Skript endete mit Code \\(code) — siehe Log."
+  },
+  "Скрипт робочого стола зупинено сигналом \\(signal.rawValue).": {
+    "ru": "Скрипт рабочего стола остановлен сигналом \\(signal.rawValue).",
+    "de": "Das Desktop-Skript wurde durch Signal \\(signal.rawValue) gestoppt."
+  },
+  "Список iPhone: \\(DeviceAppsStore.shared.apps.count)": {
+    "ru": "Список iPhone: \\(DeviceAppsStore.shared.apps.count)",
+    "de": "iPhone-Liste: \\(DeviceAppsStore.shared.apps.count)"
+  },
+  "Спочатку завантажте Linux-машину.": {
+    "ru": "Сначала загрузите Linux-машину.",
+    "de": "Zuerst die Linux-Maschine laden."
+  },
+  "Спочатку задайте HTTPS-рефлектор.": {
+    "ru": "Сначала задайте HTTPS-рефлектор.",
+    "de": "Zuerst den HTTPS-Reflektor setzen."
+  },
+  "Спочатку увійдіть в Apple ID: без нього .ipa не підписати.": {
+    "ru": "Сначала войдите в Apple ID: без него .ipa не подписать.",
+    "de": "Zuerst bei der Apple-ID anmelden: ohne sie lässt sich keine .ipa signieren."
+  },
+  "Спробувати запуск (JIT → інтерпретатор)": {
+    "ru": "Попробовать запуск (JIT → интерпретатор)",
+    "de": "Start versuchen (JIT → Interpreter)"
+  },
+  "Стан": {
+    "ru": "Состояние",
+    "de": "Zustand"
+  },
+  "Створити автоматизацію в Командах": {
+    "ru": "Создать автоматизацию в Командах",
+    "de": "Automatisierung in Kurzbefehle anlegen"
+  },
+  "Сценарій без кроків.": {
+    "ru": "Сценарий без шагов.",
+    "de": "Das Szenario hat keine Schritte."
+  },
+  "Сценарій зупинено.": {
+    "ru": "Сценарий остановлен.",
+    "de": "Das Szenario ist gestoppt."
+  },
+  "Тап не надіслано: SBAAgent на 127.0.0.1:\\(LocalAgent.port) не запущено, а iOS не дає застосунку синтезувати дотики в інший застосунок. Завантажте SBAAgent у потрібний застосунок або керуйте пристроєм через сервер SideBot.": {
+    "ru": "Тап не отправлен: SBAAgent на 127.0.0.1:\\(LocalAgent.port) не запущен, а iOS не даёт приложению синтезировать касания в другое приложение. Загрузите SBAAgent в нужное приложение или управляйте устройством через сервер SideBot.",
+    "de": "Der Tap ging nicht raus: SBAAgent auf 127.0.0.1:\\(LocalAgent.port) läuft nicht, und iOS lässt eine App keine Berührungen in eine andere App einspeisen. SBAAgent in die gewünschte App laden oder das Gerät über einen SideBot-Server steuern."
+  },
+  "Тека": {
+    "ru": "Папка",
+    "de": "Ordner"
+  },
+  "Тека даних: \\(folder.path)\\nЗнімків: \\(snapshots.count)": {
+    "ru": "Папка данных: \\(folder.path)\\nСнимков: \\(snapshots.count)",
+    "de": "Datenordner: \\(folder.path)\\nSchnappschüsse: \\(snapshots.count)"
+  },
+  "Текст порожній.": {
+    "ru": "Текст пустой.",
+    "de": "Der Text ist leer."
+  },
+  "Текст у буфері обміну. SBAAgent не запущено, а друкувати в іншому застосунку SideBot не може.": {
+    "ru": "Текст в буфере обмена. SBAAgent не запущен, а печатать в другом приложении SideBot не может.",
+    "de": "Der Text liegt in der Zwischenablage. SBAAgent läuft nicht, und in eine andere App kann SideBot nicht tippen."
+  },
+  "У джерелах немає посилання для «\\(bundle)».": {
+    "ru": "В источниках нет ссылки для «\\(bundle)».",
+    "de": "Die Quellen haben keinen Link für „\\(bundle)“."
+  },
+  "У контейнері немає .ipa для знімків.": {
+    "ru": "В контейнере нет .ipa для снимков.",
+    "de": "Im Container gibt es keine .ipa für Schnappschüsse."
+  },
+  "У цій збірці лише заглушка sideloader.": {
+    "ru": "В этой сборке только заглушка sideloader.",
+    "de": "In diesem Build ist der Sideloader nur ein Platzhalter."
+  },
+  "У цій збірці немає SwiptermKernel — OCI-образ без ядра в root не завантажити.": {
+    "ru": "В этой сборке нет SwiptermKernel — OCI-образ без ядра в root не загрузить.",
+    "de": "Dieser Build hat kein SwiptermKernel — ein OCI-Image ohne Kernel im Root lässt sich nicht starten."
+  },
+  "У цій збірці немає SwiptermKernel: OCI-образ без власного ядра не завантажиться.": {
+    "ru": "В этой сборке нет SwiptermKernel: OCI-образ без собственного ядра не загрузится.",
+    "de": "Dieser Build hat kein SwiptermKernel: ein OCI-Image ohne eigenes Kernel startet nicht."
+  },
+  "У цій збірці немає sideloader для встановлення на iPhone.": {
+    "ru": "В этой сборке нет sideloader для установки на iPhone.",
+    "de": "In diesem Build fehlt der Sideloader für die Installation auf dem iPhone."
+  },
+  "Увійти в Apple ID": {
+    "ru": "Войти в Apple ID",
+    "de": "Bei der Apple-ID anmelden"
+  },
+  "Увімкнути робочий стіл (Xvfb + noVNC)": {
+    "ru": "Включить рабочий стол (Xvfb + noVNC)",
+    "de": "Desktop einschalten (Xvfb + noVNC)"
+  },
+  "Файл моделі не знайдено: \\(path)": {
+    "ru": "Файл модели не найден: \\(path)",
+    "de": "Modelldatei nicht gefunden: \\(path)"
+  },
+  "Файл не схожий на .ipa: усередині немає Payload.": {
+    "ru": "Файл не похож на .ipa: внутри нет Payload.",
+    "de": "Die Datei sieht nicht wie eine .ipa aus: kein Payload darin."
+  },
+  "Файл не схожий на repo.json (немає списку apps).": {
+    "ru": "Файл не похож на repo.json (нет списка apps).",
+    "de": "Die Datei ist kein repo.json (keine apps-Liste)."
+  },
+  "Файл парування видалено.": {
+    "ru": "Файл спаривания удалён.",
+    "de": "Die Kopplungsdatei wurde entfernt."
+  },
+  "Файлів парування немає.": {
+    "ru": "Файлов спаривания нет.",
+    "de": "Es gibt keine Kopplungsdateien."
+  },
+  "Хмарний API": {
+    "ru": "Облачный API",
+    "de": "Cloud-API"
+  },
+  "Хмарний API · \\(store.cloudModel)": {
+    "ru": "Облачный API · \\(store.cloudModel)",
+    "de": "Cloud-API · \\(store.cloudModel)"
+  },
+  "Хмарний API вибрано, але ключа немає — введіть ключ або перемкніться на локальну модель.": {
+    "ru": "Облачный API выбран, но ключа нет — введите ключ или переключитесь на локальную модель.",
+    "de": "Cloud-API gewählt, aber kein Schlüssel — Schlüssel eingeben oder auf das lokale Modell wechseln."
+  },
+  "Хмарний API збережено": {
+    "ru": "Облачный API сохранён",
+    "de": "Cloud-API gespeichert"
+  },
+  "Хмарний API: \\(error.localizedDescription)": {
+    "ru": "Облачный API: \\(error.localizedDescription)",
+    "de": "Cloud-API: \\(error.localizedDescription)"
+  },
+  "Це бандли з контейнера й iPhone. Справжні App IDs Apple покаже після входу в Apple ID.": {
+    "ru": "Это бандлы из контейнера и iPhone. Настоящие App IDs Apple покажет после входа в Apple ID.",
+    "de": "Das sind Bundles aus dem Container und vom iPhone. Echte App-IDs zeigt Apple nach der Anmeldung."
+  },
+  "Це не .mobileprovision: у файлі немає ExpirationDate.": {
+    "ru": "Это не .mobileprovision: в файле нет ExpirationDate.",
+    "de": "Das ist kein .mobileprovision: die Datei hat kein ExpirationDate."
+  },
+  "без JIT": {
+    "ru": "без JIT",
+    "de": "ohne JIT"
+  },
+  "вимкнено": {
+    "ru": "выключено",
+    "de": "aus"
+  },
+  "гость завантажується": {
+    "ru": "гость загружается",
+    "de": "Gast startet"
+  },
+  "гость працює": {
+    "ru": "гость работает",
+    "de": "Gast läuft"
+  },
+  "готовий до запуску": {
+    "ru": "готов к запуску",
+    "de": "startbereit"
+  },
+  "гість завершився (код \\(status))": {
+    "ru": "гость завершился (код \\(status))",
+    "de": "Gast beendet (Code \\(status))"
+  },
+  "до ": {
+    "ru": "до ",
+    "de": "bis "
+  },
+  "до \\(formatter.string(from: expires))": {
+    "ru": "до \\(formatter.string(from: expires))",
+    "de": "bis \\(formatter.string(from: expires))"
+  },
+  "модель не вибрано": {
+    "ru": "модель не выбрана",
+    "de": "kein Modell gewählt"
+  },
+  "натисніть, щоб вибрати": {
+    "ru": "нажмите, чтобы выбрать",
+    "de": "antippen zum Auswählen"
+  },
+  "перевіряю…": {
+    "ru": "проверяю…",
+    "de": "prüfe…"
+  },
+  "серійний ": {
+    "ru": "серийный ",
+    "de": "Serien-"
+  },
+  "текст": {
+    "ru": "текст",
+    "de": "Text"
+  },
+  "увімкнено": {
+    "ru": "включено",
+    "de": "an"
+  },
+  "швидкий і живий · натисніть, щоб вибрати": {
+    "ru": "быстрый и живой · нажмите, чтобы выбрать",
+    "de": "schnell und lebendig · antippen zum Auswählen"
+  },
+  "інструменти MCP:": {
+    "ru": "инструменты MCP:",
+    "de": "MCP-Werkzeuge:"
   }
 }
