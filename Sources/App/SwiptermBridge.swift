@@ -1,28 +1,71 @@
+import Combine
 import Foundation
 
 /// SwiptermKit is a 64-bit ARM64 Linux machine for iOS: a user-space VMM that boots an unmodified Linux kernel
 /// without JIT or hypervisor entitlements, with a libghostty terminal. `scripts/fetch-swipterm.sh` vendors it and
-/// wires the package into the generated project; the whole file below disappears from the build when the package
-/// is not there, which is why it is wrapped in `canImport`.
+/// wires the package into the generated project; the code below disappears from the build when the package is
+/// not there, which is why it is wrapped in `canImport`.
 ///
-/// The root image is not in the package: it is built from a distribution archive (or an OCI image) with
-/// `LinuxRootImage`, and the kernel comes from the project's `kernel.*` releases. Until that image is installed the
-/// bridge reports exactly that instead of pretending to boot.
+/// The root image is not in the package: this bridge pulls an OCI image (an arm64 Linux rootfs such as
+/// `debian:bookworm-slim`), builds `Documents/swipterm/root.ext4` with `LinuxRootImageBuilder`, and boots it with
+/// the bundled `SwiptermKernel` (no kernel has to live inside the rootfs). Booting never needs JIT: the VMM's
+/// interpreter runs every instruction; a JIT is only used when a debugger prepared one.
 #if canImport(SwiptermKit)
 import SwiptermKit
+#if canImport(SwiptermKernel)
+import SwiptermKernel
+#endif
 
 @MainActor
-final class SwiptermBridge {
+final class SwiptermBridge: ObservableObject {
     static let shared = SwiptermBridge()
 
-    private(set) var booted = false
-    private(set) var booting = false
-    private(set) var lastError: String?
+    /// The default OCI image: a small arm64 Debian rootfs with apt.
+    static let defaultReference = "debian:bookworm-slim"
+
+    enum ImagePhase: Equatable {
+        case idle
+        case pulling(Double)
+        case building(Double)
+        case ready
+        case failed(String)
+    }
+
+    static var isLinked: Bool { true }
+
+    /// Whether the bundled kernel (`SwiptermKernel`) is in this build. Without it an OCI root has no kernel to
+    /// boot (the root only carries one for distribution images that include it).
+    static var hasNativeKernel: Bool {
+        #if canImport(SwiptermKernel)
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    @Published private(set) var booted = false
+    @Published private(set) var booting = false
+    @Published private(set) var lastError: String?
+    @Published private(set) var consoleLines: [String] = []
+    @Published private(set) var imagePhase: ImagePhase = .idle
+    @Published private(set) var imageStatus = ""
+    @Published private(set) var desktopPreparing = false
+    @Published private(set) var desktopRunning = false
+    @Published private(set) var desktopLog: [String] = []
+    @Published var desktopURL: String?
+    /// The guest's noVNC port, mirrored to the same port on the host by SwiptermKit's port mirror.
+    let desktopPort: UInt16 = 6080
+
     private var runtime: LinuxRuntime?
+    private var consoleBuffer = ""
+    private var desktopProcess: LinuxProcess?
+    private var desktopTerminal: LinuxTerminal?
+    private var started = false
+    private static let path = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
     private init() {}
 
-    static var isLinked: Bool { true }
+    // MARK: Paths
 
     /// Where `LinuxRootImage` keeps `swipterm.json` + `root.ext4`.
     var rootPath: URL {
@@ -34,52 +77,358 @@ final class SwiptermBridge {
         LinuxRootImage.isInstalled(at: rootPath)
     }
 
-    /// Boots the kernel with the console wired into the Linux tab's log.
-    func boot(console: @escaping @Sendable (String) -> Void) async {
+    var layersPath: URL { rootPath.appendingPathComponent("layers", isDirectory: true) }
+
+    // MARK: Image (OCI → LinuxRootImage)
+
+    /// Pulls `reference` from an OCI registry, unpacks its layers into `Documents/swipterm` and records the
+    /// result as an installed `LinuxRootImage`. One tap in the Linux tab calls this, then `boot()`.
+    func installImage(reference: String = SwiptermBridge.defaultReference) async {
+        guard !isPulling else { return }
+        let trimmed = reference.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = trimmed.isEmpty ? SwiptermBridge.defaultReference : trimmed
+        imagePhase = .pulling(0)
+        imageStatus = L10n.t("Звертаюсь до реєстру образів: \(text)…", "Asking the image registry for \(text)…")
+        let fm = FileManager.default
+        let staging = rootPath.deletingLastPathComponent()
+            .appendingPathComponent("swipterm-build-\(UUID().uuidString.prefix(6))", isDirectory: true)
+        do {
+            let parsed = try OCIReference(parsing: text)
+            let client = OCIRegistryClient()
+            let image = try await client.resolve(parsed)
+            let total = image.layers.reduce(Int64(0)) { $0 + $1.size }
+            let layerDirectory = staging.appendingPathComponent("layers", isDirectory: true)
+            try? fm.removeItem(at: staging)
+            try fm.createDirectory(at: layerDirectory, withIntermediateDirectories: true)
+            var completed: Int64 = 0
+            var layerFiles: [URL] = []
+            for (index, layer) in image.layers.enumerated() {
+                let name = layer.digest.replacingOccurrences(of: ":", with: "-")
+                let file = layerDirectory.appendingPathComponent(name)
+                if !fm.fileExists(atPath: file.path) {
+                    let base = completed
+                    let totalBytes = max(total, 1)
+                    try await client.download(layer, of: parsed, to: file) { written, _ in
+                        let done = base + written
+                        let fraction = min(0.95, Double(done) / Double(totalBytes))
+                        Task { @MainActor in
+                            SwiptermBridge.shared.setPhase(.pulling(fraction),
+                                                            L10n.t("Завантажую шар \(index + 1) з \(image.layers.count) · \(Self.megabytes(done)) з \(Self.megabytes(totalBytes))",
+                                                                   "Downloading layer \(index + 1) of \(image.layers.count) · \(Self.megabytes(done)) of \(Self.megabytes(totalBytes))"))
+                        }
+                    }
+                }
+                completed += layer.size
+                layerFiles.append(file)
+            }
+            let layers = zip(image.layers, layerFiles).map { descriptor, url in
+                LinuxRootLayer(url: url, size: descriptor.size)
+            }
+            imagePhase = .building(0)
+            imageStatus = L10n.t("Розпаковую шари в root.ext4 (\(image.configuration.architecture) \(image.configuration.os))…",
+                                 "Unpacking the layers into root.ext4 (\(image.configuration.architecture) \(image.configuration.os))…")
+            let builder = try LinuxRootImageBuilder(root: staging)
+            try await builder.addLayers(layers) { fraction in
+                Task { @MainActor in
+                    SwiptermBridge.shared.setPhase(.building(min(0.99, fraction)),
+                                                    L10n.t("Розпаковую root.ext4 · \(Int(fraction * 100))%",
+                                                           "Unpacking root.ext4 · \(Int(fraction * 100))%"))
+                }
+            }
+            try await builder.finish()
+            try? fm.removeItem(at: layerDirectory)
+            try? fm.removeItem(at: rootPath)
+            try fm.moveItem(at: staging, to: rootPath)
+            imagePhase = .ready
+            imageStatus = L10n.t("Root-образ готовий: \(text)", "The root image is ready: \(text)")
+        } catch {
+            try? fm.removeItem(at: staging)
+            let message = error.localizedDescription
+            imagePhase = .failed(message)
+            imageStatus = L10n.t("Не вдалося зібрати образ: \(message)", "Could not build the image: \(message)")
+        }
+    }
+
+    private var isPulling: Bool {
+        switch imagePhase {
+        case .pulling, .building: return true
+        default: return false
+        }
+    }
+
+    private func setPhase(_ phase: ImagePhase, _ status: String) {
+        imagePhase = phase
+        imageStatus = status
+    }
+
+    private static func megabytes(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    func removeImage() {
+        guard !isPulling, !booted else { return }
+        try? FileManager.default.removeItem(at: rootPath)
+        imagePhase = .idle
+        imageStatus = L10n.t("Root-образ видалено.", "The root image is removed.")
+    }
+
+    // MARK: Boot
+
+    /// Boots the kernel with the assembled root in managed mode (no /sbin/init needed: the guest agent
+    /// configures the disk, network and mounts, and commands run through `spawn`).
+    func boot(console: @escaping @Sendable (String) -> Void = { _ in }) async {
         guard !booted, !booting else { return }
         guard rootInstalled else {
             lastError = L10n.t("root-образ ще не встановлено (Documents/swipterm)",
                                "no root image installed yet (Documents/swipterm)")
             return
         }
+        #if !canImport(SwiptermKernel)
+        lastError = L10n.t("У цій збірці немає SwiptermKernel — OCI-образ без ядра в root не завантажити.",
+                           "This build has no SwiptermKernel — an OCI image without a kernel in the root cannot boot.")
+        return
+        #endif
         booting = true
         defer { booting = false }
+        consoleLines.removeAll()
+        lastError = nil
+        let port = LinuxPort(.tcp, desktopPort)
         let configuration = LinuxRuntime.Configuration(
             root: rootPath,
-            hostname: "kernarium",
+            initMode: .managed,
+            kernel: kernelChoice,
+            hostname: "swipterm",
+            forwarding: [port: true, LinuxPort(.tcp, 5900): true],
             consoleOutput: { data in
-                if let text = String(data: data, encoding: .utf8), !text.isEmpty {
-                    console(text)
-                }
+                if let text = String(data: data, encoding: .utf8), !text.isEmpty { console(text) }
             },
             haltHandler: { reason in
-                console("машина зупинилась: \(String(describing: reason))")
+                Task { @MainActor in SwiptermBridge.shared.runtimeDidHalt(reason) }
             }
         )
         do {
-            runtime = try await LinuxRuntime.boot(configuration) { _ in }
+            let instance = try await LinuxRuntime.boot(configuration) { runtime in
+                // The guest agent already configured the interface and /run/host/resolv.conf; touch nothing here.
+                _ = runtime
+            }
+            runtime = instance
+            instance.setForwarding(port, enabled: true)
+            instance.setForwarding(LinuxPort(.tcp, 5900), enabled: true)
             booted = true
-            lastError = nil
+            console(L10n.t("Linux (Swipterm) завантажено · ядро без JIT · порт робочого стола \(desktopPort)",
+                           "Linux (Swipterm) booted · no-JIT kernel · desktop port \(desktopPort)"))
         } catch {
             lastError = error.localizedDescription
         }
     }
 
+    private var kernelChoice: LinuxRuntime.Configuration.Kernel {
+        #if canImport(SwiptermKernel)
+        return .native(.swipterm)
+        #else
+        return .installed
+        #endif
+    }
+
+    private func runtimeDidHalt(_ reason: LinuxRuntime.HaltReason) {
+        booted = false
+        runtime = nil
+        desktopRunning = false
+        desktopProcess = nil
+        desktopTerminal = nil
+        lastError = L10n.t("Машина зупинилась: \(String(describing: reason))", "The machine stopped: \(String(describing: reason))")
+    }
+
     func shutdown() {
+        if let desktopProcess { try? desktopProcess.send(.kill) }
+        desktopProcess = nil
+        desktopTerminal = nil
+        desktopRunning = false
         runtime?.shutdown()
         runtime = nil
         booted = false
     }
+
+    func suspend() {
+        runtime?.suspend()
+    }
+
+    func resume() {
+        runtime?.resume()
+    }
+
+    private func console(_ line: String) {
+        consoleLines.append(line)
+        if consoleLines.count > 300 { consoleLines.removeFirst(consoleLines.count - 300) }
+    }
+
+    // MARK: Desktop (Xvfb + x11vnc + noVNC inside the guest)
+
+    /// Installs and starts Xvfb, x11vnc and noVNC inside the guest with one script. The guest's port 6080 is
+    /// mirrored by SwiptermKit to the host's 127.0.0.1:6080, which `desktopURL` opens in the desktop sheet.
+    /// Needs apt (a Debian/Ubuntu image) and the guest's own network; no JIT is involved at any point.
+    func startDesktop() async {
+        guard booted, let runtime else {
+            lastError = L10n.t("Спочатку завантажте Linux-машину.", "Boot the Linux machine first.")
+            return
+        }
+        guard !desktopPreparing else { return }
+        desktopPreparing = true
+        desktopRunning = false
+        desktopURL = nil
+        desktopLog.removeAll()
+        defer { desktopPreparing = false }
+        do {
+            try await runtime.fileSystem.writeFile("/root/sidebot-desktop.sh",
+                                                   contents: Data(Self.desktopScript(port: desktopPort).utf8),
+                                                   permissions: 0o755)
+        } catch {
+            lastError = L10n.t("Не вдалося записати скрипт у гость: \(error.localizedDescription)",
+                               "Could not write the script into the guest: \(error.localizedDescription)")
+            return
+        }
+        guard let terminal = try? runtime.makeTerminal(size: LinuxTerminal.Size(columns: 110, rows: 30)) else {
+            lastError = L10n.t("Не вдалося відкрити термінал гостя.", "Could not open a guest terminal.")
+            return
+        }
+        // The guest has no init in managed mode, so bring up the standard kernel filesystems the tools expect.
+        await runSetupCommands(runtime)
+        let configuration = LinuxProcess.Configuration(
+            executablePath: "/bin/sh",
+            arguments: ["/root/sidebot-desktop.sh"],
+            environment: ["PATH": Self.path, "HOME": "/root", "TERM": "xterm", "DEBIAN_FRONTEND": "noninteractive"],
+            workingDirectory: "/root",
+            standardInput: .null,
+            standardOutput: .terminal(terminal),
+            standardError: .terminal(terminal)
+        )
+        do {
+            let process = try await runtime.spawn(configuration)
+            desktopProcess = process
+            desktopTerminal = terminal
+            desktopRunning = true
+            desktopURL = "http://127.0.0.1:\(desktopPort)/vnc.html?autoconnect=1&resize=scale"
+            Task { [weak self] in
+                for await chunk in terminal.output {
+                    let text = String(decoding: chunk, as: UTF8.self)
+                    Task { @MainActor in self?.appendDesktopLog(text) }
+                }
+            }
+            Task { [weak self] in
+                let termination = await process.termination
+                Task { @MainActor in self?.desktopExited(termination) }
+            }
+        } catch {
+            lastError = L10n.t("Не вдалося запустити скрипт робочого стола: \(error.localizedDescription)",
+                               "Could not start the desktop script: \(error.localizedDescription)")
+        }
+    }
+
+    /// The kernel filesystems a managed root does not mount by itself (best effort; failures are harmless).
+    private func runSetupCommands(_ runtime: LinuxRuntime) async {
+        let setup = "mkdir -p /proc /sys /dev /dev/pts /tmp /run /etc && " +
+            "(mount -t proc proc /proc 2>/dev/null || true) && " +
+            "(mount -t sysfs sysfs /sys 2>/dev/null || true) && " +
+            "(mount -t devtmpfs devtmpfs /dev 2>/dev/null || true) && " +
+            "(mount -t devpts devpts /dev/pts 2>/dev/null || true) && " +
+            "(mount -t tmpfs tmpfs /tmp 2>/dev/null || true) && " +
+            "(mount -t tmpfs tmpfs /run 2>/dev/null || true) && " +
+            "echo 'nameserver 100.115.92.2' > /etc/resolv.conf 2>/dev/null || true"
+        let configuration = LinuxProcess.Configuration(
+            executablePath: "/bin/sh",
+            arguments: ["-c", setup],
+            environment: ["PATH": Self.path],
+            workingDirectory: "/",
+            standardInput: .null,
+            standardOutput: .null,
+            standardError: .null
+        )
+        if let process = try? await runtime.spawn(configuration) {
+            _ = await process.termination
+        }
+    }
+
+    static func desktopScript(port: UInt16) -> String {
+        """
+        #!/bin/sh
+        # SideBot: a desktop view inside the Linux guest — Xvfb + x11vnc + noVNC. No JIT, no GPU.
+        export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+        export DEBIAN_FRONTEND=noninteractive
+        export HOME=/root
+        echo "[sidebot] apt-get update"
+        apt-get update || { echo "[sidebot] apt-get update failed (check the image's apt sources and network)"; exit 10; }
+        echo "[sidebot] installing Xvfb, x11vnc, noVNC, xterm, openbox"
+        apt-get install -y --no-install-recommends xvfb x11vnc novnc websockify xterm openbox xfonts-base \\
+          || { echo "[sidebot] apt-get install failed"; exit 11; }
+        echo "[sidebot] starting Xvfb :1"
+        Xvfb :1 -screen 0 1024x768x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
+        sleep 2
+        DISPLAY=:1 openbox >/tmp/openbox.log 2>&1 &
+        DISPLAY=:1 xterm -geometry 86x26+30+30 -title "SideBot" >/tmp/xterm.log 2>&1 &
+        echo "[sidebot] starting x11vnc on 5900"
+        x11vnc -display :1 -forever -shared -nopw -rfbport 5900 -listen 0.0.0.0 >/tmp/x11vnc.log 2>&1 &
+        sleep 1
+        WEB=/usr/share/novnc
+        [ -d "$WEB" ] || WEB=/usr/share/novnc-pkg
+        echo "[sidebot] starting noVNC on 0.0.0.0:\(port)"
+        exec websockify --web="$WEB" 0.0.0.0:\(port) 127.0.0.1:5900
+        """
+    }
+
+    private func appendDesktopLog(_ chunk: String) {
+        let cleaned = chunk.replacingOccurrences(of: "\r", with: "")
+        for line in cleaned.split(separator: "\n", omittingEmptySubsequences: true) {
+            let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            desktopLog.append(String(text))
+        }
+        if desktopLog.count > 200 { desktopLog.removeFirst(desktopLog.count - 200) }
+    }
+
+    private func desktopExited(_ termination: LinuxProcess.Termination) {
+        desktopRunning = false
+        desktopProcess = nil
+        desktopTerminal = nil
+        switch termination {
+        case .exited(let code) where code != 0:
+            lastError = L10n.t("Скрипт робочого стола завершився з кодом \(code) — дивіться лог.",
+                               "The desktop script exited with code \(code) — see the log.")
+        case .signaled(let signal):
+            lastError = L10n.t("Скрипт робочого стола зупинено сигналом \(signal.rawValue).",
+                               "The desktop script was stopped by signal \(signal.rawValue).")
+        default:
+            break
+        }
+    }
 }
 #else
 @MainActor
-final class SwiptermBridge {
+final class SwiptermBridge: ObservableObject {
     static let shared = SwiptermBridge()
     static var isLinked: Bool { false }
-    private(set) var booted = false
-    private(set) var booting = false
-    private(set) var lastError: String? =
+    static var hasNativeKernel: Bool { false }
+    static let defaultReference = "debian:bookworm-slim"
+
+    enum ImagePhase: Equatable {
+        case idle
+        case pulling(Double)
+        case building(Double)
+        case ready
+        case failed(String)
+    }
+
+    @Published private(set) var booted = false
+    @Published private(set) var booting = false
+    @Published private(set) var lastError: String? =
         L10n.t("Linux VMM не підключений у цій збірці", "The Linux VMM is not part of this build")
+    @Published private(set) var consoleLines: [String] = []
+    @Published private(set) var imagePhase: ImagePhase = .idle
+    @Published private(set) var imageStatus = ""
+    @Published private(set) var desktopPreparing = false
+    @Published private(set) var desktopRunning = false
+    @Published private(set) var desktopLog: [String] = []
+    @Published var desktopURL: String?
+    let desktopPort: UInt16 = 6080
 
     var rootPath: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -88,7 +437,16 @@ final class SwiptermBridge {
 
     var rootInstalled: Bool { false }
 
-    func boot(console: @escaping @Sendable (String) -> Void) async {}
+    private init() {}
+
+    func installImage(reference: String = SwiptermBridge.defaultReference) async {}
+    func removeImage() {}
+    func boot(console: @escaping @Sendable (String) -> Void = { _ in }) async {}
     func shutdown() {}
+    func suspend() {}
+    func resume() {}
+    func startDesktop() async {}
+
+    static func desktopScript(port: UInt16) -> String { "" }
 }
 #endif

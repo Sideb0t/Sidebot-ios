@@ -8,6 +8,9 @@ Source of every file under this directory except `PATCHES.md`, `UPSTREAM.md`, `L
 | litehook (LC submodule) | https://github.com/LiveContainer/litehook | `a7e9f599d7f0b3d77008ad62bf10cb10dab6eca9` |
 | OpenSSL.xcframework (not committed) | https://github.com/krzyzanowskim/OpenSSL/releases/download/3.6.5000/OpenSSL.xcframework.zip | sha256 `f50188506490c643715489217d32e458d06cee5579399ff616f0ce2038169fea` |
 
+`TweakLoader/` (BackgroundTasks.m, DocumentPicker.m, Notification.m, TweakLoader.m, UIKit+GuestHooks.m) is upstream's
+tweak loader target at the same pin, unmodified; its mangled name is different so the MIT license header is kept.
+
 Paths are the same as upstream (litehook files keep their `litehook/` prefix). OpenSSL lands in
 `Dependencies/` (gitignored) via `scripts/fetch-lc-deps.sh`, which `scripts/build-device-ipa.sh` runs.
 

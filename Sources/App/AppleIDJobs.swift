@@ -57,15 +57,75 @@ enum AppleIDJobs {
                 "text": L10n.t("Вхід в Apple ID…", "Signing in to the Apple ID…")]
     }
 
-    /// Signs an `.ipa` with the account's own App ID and profile, then installs the signed bundle on this iPhone
-    /// through the in-process sideloader. Everything Apple asks for (a 2FA code when the session has expired, a
-    /// certificate to revoke) is asked on the job.
+    /// Signs an `.ipa` with the account's own App ID and profile, then installs it on this iPhone. Two routes:
+    /// the iOS system installer over `itms-services` (no pairing file and no VPN; when an HTTPS reflector is set)
+    /// and the in-process sideloader as the fallback. Everything Apple asks for (a 2FA code when the session has
+    /// expired, a certificate to revoke) is asked on the job while the sign-in runs.
     static func installIPA(_ ipa: URL, memory: Bool, report progress: @escaping (String) -> Void) async -> Result<String, JobFailure> {
-        await withAppleSession(progress) { _ in
+        let signed: SideBotApple.Signed
+        switch await signedBundle(appPath: ipa.path, memory: memory, progress: progress) {
+        case .failure(let failure):
+            return .failure(failure)
+        case .success(let value):
+            signed = value
+        }
+        if OTAStore.shared.hasReflector {
+            progress(L10n.t("Пакую .ipa для системного інсталятора…", "Packaging the .ipa for the system installer…"))
+            do {
+                let item = try await OTAStore.shared.prepare(signedAppDir: signed.appDir) { line in progress(line) }
+                if let url = OTAStore.shared.itmsURL(for: item), await OTAStore.shared.open(url) {
+                    return .success(L10n.t("Системний інсталятор iOS відкрито для \(signed.name) — підтвердьте встановлення на екрані.",
+                                           "iOS's system installer is open for \(signed.name) — confirm the install on screen."))
+                }
+                progress(L10n.t("Системний інсталятор не відкрився — переходжу до sideloader.",
+                               "The system installer did not open — falling back to the sideloader."))
+            } catch {
+                progress(L10n.t("Не вдалося спакувати .ipa: \(error.localizedDescription)",
+                               "Could not package the .ipa: \(error.localizedDescription)"))
+            }
+        }
+        progress(L10n.t("Встановлюю на iPhone…", "Installing on the iPhone…"))
+        let result = await blocking { SideloaderClient.installFirst(appDir: signed.appDir) }
+        switch result {
+        case .success(let text):
+            SideBotModel.shared.refreshInstalled()
+            return .success(text.isEmpty ? "\(signed.name) — \(signed.bundleID)" : text)
+        case .failure(let failure):
+            var message = failure.message
+            if !OTAStore.shared.hasReflector {
+                message += "\n" + L10n.t("Системне OTA-встановлення без парування потребує HTTPS-рефлектора (Налаштування → «Встановлення без VPN»), наприклад https://… ; скрипт — scripts/ota-reflector-worker.js.",
+                                         "System OTA installation without a pairing needs an HTTPS reflector (Settings → “No-VPN install”), e.g. https://… ; the script is scripts/ota-reflector-worker.js.")
+            }
+            return .failure(JobFailure(message: message))
+        }
+    }
+
+    /// Signs an `.ipa` or an `.app` with the Apple ID and packages it for the system installer (itms-services).
+    /// Used by the page's `ota_install` action; the caller opens the returned item's `itms` URL.
+    static func signForOTA(appPath: String, memory: Bool, report progress: @escaping (String) -> Void) async -> Result<OTAItem, JobFailure> {
+        switch await signedBundle(appPath: appPath, memory: memory, progress: progress) {
+        case .failure(let failure):
+            return .failure(failure)
+        case .success(let signed):
+            progress(L10n.t("Пакую .ipa для системного інсталятора…", "Packaging the .ipa for the system installer…"))
+            do {
+                let item = try await OTAStore.shared.prepare(signedAppDir: signed.appDir) { line in progress(line) }
+                return .success(item)
+            } catch {
+                return .failure(JobFailure(message: error.localizedDescription))
+            }
+        }
+    }
+
+    /// The signing half: a live Apple session, the device the profile has to cover, Apple's App ID and profile, the
+    /// certificate into the Keychain and the profile kept for container re-signs.
+    private static func signedBundle(appPath: String, memory: Bool,
+                                     progress: @escaping (String) -> Void) async -> Result<SideBotApple.Signed, JobFailure> {
+        return await withAppleSession(progress) { _ in
             progress(L10n.t("Підписую через Apple ID…", "Signing with the Apple ID…"))
             let udid = await deviceUDID()
             var signed: SideBotApple.Signed
-            switch await blocking({ SideBotApple.sign(appPath: ipa.path, udid: udid.udid,
+            switch await blocking({ SideBotApple.sign(appPath: appPath, udid: udid.udid,
                                                       deviceName: udid.name, memory: memory) }) {
             case .failure(let failure):
                 return .failure(JobFailure(message: failure.message))
@@ -78,22 +138,14 @@ enum AppleIDJobs {
                 SideBotModel.shared.refreshCertificateState()
             }
             keepProfile(from: signed.appDir)
-            progress(L10n.t("Встановлюю на iPhone…", "Installing on the iPhone…"))
-            let result = await blocking { SideloaderClient.installFirst(appDir: signed.appDir) }
-            switch result {
-            case .success(let text):
-                SideBotModel.shared.refreshInstalled()
-                return .success(text.isEmpty ? "\(signed.name) — \(signed.bundleID)" : text)
-            case .failure(let failure):
-                return .failure(JobFailure(message: failure.message))
-            }
+            return .success(signed)
         }
     }
 
     /// Signs in with the saved account when the session has expired, so a signing call has a live session. Apple's
     /// password comes from the Keychain; a 2FA code is asked on the running job.
-    private static func withAppleSession(_ progress: @escaping (String) -> Void,
-                                         _ body: (SideBotApple.Account) async -> Result<String, JobFailure>) async -> Result<String, JobFailure> {
+    private static func withAppleSession<T>(_ progress: @escaping (String) -> Void,
+                                            _ body: (SideBotApple.Account) async -> Result<T, JobFailure>) async -> Result<T, JobFailure> {
         var account = SideBotApple.state()
         if !account.signedIn {
             guard let email = SideBotApple.savedEmail, !email.isEmpty,

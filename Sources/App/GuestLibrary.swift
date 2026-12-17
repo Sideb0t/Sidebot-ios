@@ -157,13 +157,13 @@ final class GuestLibrary {
         return installed
     }
 
-    /// A fresh LCAppInfo.plist: no LCPatchRevision, so the runtime patches and signs the new binary.
+    /// A fresh LCAppInfo.plist: no LCPatchRevision, so the runtime patches and signs the new binary, including the
+    /// `TweakLoader.dylib` load command its tweak injection needs. (Older builds wrote `dontInjectTweakLoader` /
+    /// `dontLoadTweakLoader` here because no loader was bundled; `sign(path:force:)` upgrades those guests.)
     private func appInfoPlist(dataUUID: String) throws -> Data {
         let info: [String: Any] = [
             "LCDataUUID": dataUUID,
             "LCContainers": [["folderName": dataUUID, "name": dataUUID]],
-            "dontInjectTweakLoader": true,
-            "dontLoadTweakLoader": true,
             "lcDisableSecItemHooks": true,
         ]
         return try PropertyListSerialization.data(fromPropertyList: info, format: .binary, options: 0)
@@ -173,10 +173,35 @@ final class GuestLibrary {
 
     /// Patches and signs one bundle. Returns the error string, or nil on success.
     func sign(path: String, force: Bool) async -> String? {
-        await withCheckedContinuation { continuation in
+        enableTweakInjectionIfUpgraded(at: path)
+        return await withCheckedContinuation { continuation in
             SideBotLCRuntime.signApp(atPath: path, force: force) { error in
                 continuation.resume(returning: error)
             }
+        }
+    }
+
+    /// Guests installed before `TweakLoader.dylib` shipped carry `dontInjectTweakLoader` / `dontLoadTweakLoader`,
+    /// written by this app's own installer, so the runtime patched their binary without the loader and no .dylib
+    /// ever loaded. With the bundled loader present those two flags are removed and the patch revision reset so
+    /// the next sign injects it. A guest the runtime itself marked `LCTweakLoaderCantInject` is left alone.
+    private func enableTweakInjectionIfUpgraded(at path: String) {
+        let loader = RuntimePaths.tweaks.appendingPathComponent("TweakLoader.dylib")
+        guard fm.fileExists(atPath: loader.path) else { return }
+        let infoURL = URL(fileURLWithPath: path).appendingPathComponent("LCAppInfo.plist")
+        guard let data = try? Data(contentsOf: infoURL),
+              var info = (try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: Any]
+        else { return }
+        let injectedOff = (info["dontInjectTweakLoader"] as? Bool) ?? (info["dontInjectTweakLoader"] as? NSNumber)?.boolValue ?? false
+        let loadOff = (info["dontLoadTweakLoader"] as? Bool) ?? (info["dontLoadTweakLoader"] as? NSNumber)?.boolValue ?? false
+        guard injectedOff || loadOff else { return }
+        let cantInject = (info["LCTweakLoaderCantInject"] as? Bool) ?? (info["LCTweakLoaderCantInject"] as? NSNumber)?.boolValue ?? false
+        guard !cantInject else { return }
+        info.removeValue(forKey: "dontInjectTweakLoader")
+        info.removeValue(forKey: "dontLoadTweakLoader")
+        info["LCPatchRevision"] = 0
+        if let out = try? PropertyListSerialization.data(fromPropertyList: info, format: .binary, options: 0) {
+            try? out.write(to: infoURL, options: .atomic)
         }
     }
 

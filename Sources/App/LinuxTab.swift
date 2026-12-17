@@ -57,6 +57,7 @@ struct KernariumScreen: View {
     @ObservedObject private var kernarium = KernariumRuntime.shared
     @EnvironmentObject private var model: SideBotModel
     @State private var showPackages = false
+    @State private var showSwipterm = false
     @State private var showKernelNote = false
     @ObservedObject private var chrome = TabChrome.shared
     @ObservedObject private var paneStore = LinuxPaneStore.shared
@@ -84,6 +85,9 @@ struct KernariumScreen: View {
         .sheet(isPresented: $showPackages) {
             KernariumPackagesScreen()
                 .presentationDetents([.large])
+        }
+        .sheet(isPresented: $showSwipterm) {
+            SwiptermScreen()
         }
         .alert(L10n.t("Ядро Linux", "Linux kernel"), isPresented: $showKernelNote) {
             Button("OK", role: .cancel) {}
@@ -268,6 +272,31 @@ struct KernariumScreen: View {
                 .buttonStyle(.plain)
                 .disabled(kernarium.guestRunning)
             }
+
+            // SwiptermKit: a real Linux guest (arm64 kernel/VMM, no JIT) with an OCI rootfs and a noVNC desktop.
+            Button {
+                showSwipterm = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "cpu")
+                        .font(.caption)
+                    Text(SwiptermBridge.isLinked
+                         ? (SwiptermBridge.shared.rootInstalled
+                            ? L10n.t("Linux VMM (Swipterm) · root.ext4 і робочий стіл", "Linux VMM (Swipterm) · root.ext4 and desktop")
+                            : L10n.t("Linux VMM (Swipterm) · завантажити OCI-образ", "Linux VMM (Swipterm) · download an OCI image"))
+                         : L10n.t("Linux VMM (Swipterm) · немає в збірці", "Linux VMM (Swipterm) · not in this build"))
+                        .font(.caption.weight(.semibold))
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
+                .padding(.horizontal, 10)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.stroke))
+                .foregroundStyle(.white.opacity(0.8))
+            }
+            .buttonStyle(.plain)
         }
     }
 

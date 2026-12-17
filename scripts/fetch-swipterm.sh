@@ -71,12 +71,16 @@ path = sys.argv[1]
 text = open(path).read()
 if "SwiptermKit:" not in text:
     text = text.replace("packages:\n", "packages:\n  SwiptermKit:\n    path: vendor/SwiptermKit\n", 1)
-if "- package: SwiptermKit" not in text:
+if "product: SwiptermKernel" not in text:
+    # Both products: SwiptermKit (VMM, LinuxRootImage, OCI client) and SwiptermKernel (the bundled no-JIT kernel
+    # that boots an OCI rootfs which carries no kernel of its own).
     text = text.replace("""    dependencies:
       - package: ZIPFoundation""",
 """    dependencies:
       - package: ZIPFoundation
-      - package: SwiptermKit""", 1)
+      - package: SwiptermKit
+      - package: SwiptermKit
+        product: SwiptermKernel""", 1)
 open(path, "w").write(text)
 print("project.yml: SwiptermKit wired")
 PY

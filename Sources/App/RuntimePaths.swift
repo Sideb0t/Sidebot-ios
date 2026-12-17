@@ -17,6 +17,34 @@ enum RuntimePaths {
         for url in [applications, data, tweaks, imports] {
             try? fileManager.createDirectory(at: url, withIntermediateDirectories: true)
         }
+        installTweakLoader()
+    }
+
+    /// The tweak loader travels in `SideBot.app/Frameworks/TweakLoader.dylib`, but the runtime looks for it in
+    /// `Documents/Tweaks/TweakLoader.dylib` (the guest's `@loader_path/../../Tweaks/TweakLoader.dylib` and the
+    /// bootstrap's symlink both end there). Putting the bundled library there at startup is what makes tweaks load
+    /// in containers; without it the folder stays empty and every injected guest fails to open.
+    static func installTweakLoader() {
+        let fm = fileManager
+        let bundled = Bundle.main.bundleURL
+            .appendingPathComponent("Frameworks/TweakLoader.dylib")
+        guard fm.fileExists(atPath: bundled.path) else { return }
+        let destination = tweaks.appendingPathComponent("TweakLoader.dylib")
+        if let target = try? fm.destinationOfSymbolicLink(atPath: destination.path) {
+            // The bootstrap leaves a symlink to the bundle path; refresh it when the app moved (a reinstall
+            // changes the container UUID) instead of trusting a broken pointer.
+            if !fm.fileExists(atPath: destination.path) || target != bundled.path {
+                try? fm.removeItem(at: destination)
+            }
+        }
+        if let existingSize = (try? fm.attributesOfItem(atPath: destination.path))?[.size] as? NSNumber,
+           let sourceSize = (try? fm.attributesOfItem(atPath: bundled.path))?[.size] as? NSNumber,
+           existingSize.int64Value > 0, existingSize == sourceSize,
+           (try? fm.destinationOfSymbolicLink(atPath: destination.path)) == nil {
+            return
+        }
+        try? fm.removeItem(at: destination)
+        try? fm.copyItem(at: bundled, to: destination)
     }
 
     /// Reverse-DNS characters only, no empty/leading-dot/`..` components: the id becomes a path component.

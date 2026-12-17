@@ -80,7 +80,6 @@ enum PhoneInstaller {
     static func installIPA(remoteURL: URL, progress: ((String) -> Void)? = nil) async -> Result<String, Failure> {
         guard SideloaderClient.isReal else { return .failure(noSideloader) }
         guard CertificateStore.shared.isConfigured else { return .failure(noCertificate) }
-        guard SideloaderClient.pairingFile != nil else { return .failure(noPairing) }
         let fm = FileManager.default
         RuntimePaths.prepareDirectories()
         let work = RuntimePaths.imports.appendingPathComponent("phone-\(UUID().uuidString.prefix(8))", isDirectory: true)
@@ -109,7 +108,6 @@ enum PhoneInstaller {
     static func installIPA(fileURL: URL, progress: ((String) -> Void)? = nil) async -> Result<String, Failure> {
         guard SideloaderClient.isReal else { return .failure(noSideloader) }
         guard CertificateStore.shared.isConfigured else { return .failure(noCertificate) }
-        guard SideloaderClient.pairingFile != nil else { return .failure(noPairing) }
         let fm = FileManager.default
         let accessed = fileURL.startAccessingSecurityScopedResource()
         defer { if accessed { fileURL.stopAccessingSecurityScopedResource() } }
@@ -150,6 +148,13 @@ enum PhoneInstaller {
                 }
                 progress?(failure.message)
             }
+        }
+        // No Apple ID (or an Apple session that refused above): the certificate path installs through the
+        // sideloader, which needs the pairing file.
+        guard SideloaderClient.pairingFile != nil else {
+            return .failure(Failure(message: noPairing.message + "\n" + L10n.t(
+                "Без парування .ipa ставиться системним інсталятором через Apple ID — увійдіть в Apple ID і задайте HTTPS-рефлектор у Налаштуваннях («Встановлення без VPN»).",
+                "Without a pairing the .ipa is installed by the system installer through the Apple ID — sign in to the Apple ID and set the HTTPS reflector in Settings (“No-VPN install”).")))
         }
         let fm = FileManager.default
         let unpack = work.appendingPathComponent("unpack", isDirectory: true)

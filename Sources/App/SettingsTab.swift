@@ -17,8 +17,10 @@ struct SettingsTab: View {
     @State private var serverDraft = ""
     @State private var copied: String?
     @State private var provisionInfo: String?
+    @State private var otaReflectorDraft = WebSettings.string("ota_reflector")
 
     @ObservedObject private var scheduler = SideBotScheduler.shared
+    @ObservedObject private var ota = OTAStore.shared
     @ObservedObject private var roms = RomStore.shared
     @ObservedObject private var kernarium = KernariumRuntime.shared
     @ObservedObject private var mcp = MCPServer.shared
@@ -33,6 +35,8 @@ struct SettingsTab: View {
                 localServerSection
                 webUpdateSection
                 signingSection
+                AppleIDSettingsView()
+                otaSection
                 reminderSection
                 keepAliveSection
                 deviceApps
@@ -65,6 +69,8 @@ struct SettingsTab: View {
             .onAppear {
                 serverDraft = model.serverURL
                 scheduler.restore()
+                otaReflectorDraft = WebSettings.string("ota_reflector")
+                ota.reload()
             }
             .onChange(of: model.pendingP12URL) { _, url in
                 guard let url else { return }
@@ -290,6 +296,82 @@ struct SettingsTab: View {
         } footer: {
             Text(L10n.t("Гостьові .ipa підписуються цим .p12 і запускаються в LiveProcess. Візьміть той самий сертифікат, яким підписано SideBot (розділ «Мої додатки»).",
                         "Guest .ipa files are signed with this .p12 and run in LiveProcess. Use the same certificate SideBot itself is signed with (розділ «Мої додатки»)."))
+        }
+    }
+
+    // MARK: No-VPN install (itms-services)
+
+    /// The HTTPS reflector and the prepared `.ipa` files: iOS only accepts an OTA manifest over HTTPS, so the
+    /// reflector serves the plist while the `.ipa` stays on loopback HTTP.
+    private var otaSection: some View {
+        Section {
+            TextField("https://…/manifest", text: $otaReflectorDraft)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .font(.footnote.monospaced())
+            Button(L10n.t("Зберегти рефлектор", "Save the reflector")) {
+                let value = otaReflectorDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                WebSettings.set("ota_reflector", value.isEmpty ? nil : value)
+                otaReflectorDraft = value
+                model.statusLine = value.isEmpty
+                    ? L10n.t("HTTPS-рефлектор прибрано", "HTTPS reflector cleared")
+                    : L10n.t("HTTPS-рефлектор збережено", "HTTPS reflector saved")
+            }
+            HStack(spacing: 8) {
+                Image(systemName: ota.hasReflector ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                    .foregroundStyle(ota.hasReflector ? Theme.accent : .orange)
+                Text(ota.hasReflector
+                     ? L10n.t("HTTPS-рефлектор задано — системний інсталятор iOS доступний", "HTTPS reflector is set — iOS's system installer is available")
+                     : L10n.t("Без HTTPS-рефлектора iOS не прийме manifest (лише http на 127.0.0.1)", "Without an HTTPS reflector iOS refuses the manifest (only http on 127.0.0.1)"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if ota.items.isEmpty {
+                Text(L10n.t("Підготовлених .ipa ще немає: вони з'являються після підпису через Apple ID (встановлення на iPhone або ota_install).",
+                            "No .ipa is prepared yet: files appear after signing with the Apple ID (install on the iPhone or ota_install)."))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(ota.items) { item in
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title).font(.subheadline.weight(.medium))
+                            Text("\(item.bundleID) · \(item.version) (\(item.build))")
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button {
+                            Task {
+                                if let url = ota.itmsURL(for: item) {
+                                    _ = await ota.open(url)
+                                } else {
+                                    model.errorMessage = L10n.t("Спочатку задайте HTTPS-рефлектор.", "Set the HTTPS reflector first.")
+                                }
+                            }
+                        } label: {
+                            Label(L10n.t("Встановити", "Install"), systemImage: "icloud.and.arrow.down")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        Button(role: .destructive) {
+                            ota.remove(item)
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        } header: {
+            Text(L10n.t("Встановлення без VPN (itms-services)", "No-VPN install (itms-services)",
+                        ru: "Установка без VPN (itms-services)", de: "Installation ohne VPN (itms-services)"))
+        } footer: {
+            Text(L10n.t("iOS ставить .ipa своїм системним інсталятором через itms-services://. Manifest мусить бути з HTTPS-домену: розгорніть scripts/ota-reflector-worker.js (Cloudflare Worker) і вставте його адресу сюди — рефлектор лише повертає plist із посиланням на http://127.0.0.1:8080/ota/<id>.ipa, сам .ipa з телефона не виходить.",
+                        "iOS installs the .ipa with its own system installer through itms-services://. The manifest must come from an HTTPS domain: deploy scripts/ota-reflector-worker.js (a Cloudflare Worker) and paste its URL here — the reflector only returns the plist pointing at http://127.0.0.1:8080/ota/<id>.ipa, the .ipa itself never leaves the phone.",
+                        ru: "iOS ставит .ipa своим системным установщиком через itms-services://. Manifest должен быть с HTTPS-домена: разверните scripts/ota-reflector-worker.js (Cloudflare Worker) и вставьте его адрес сюда — рефлектор лишь возвращает plist со ссылкой на http://127.0.0.1:8080/ota/<id>.ipa, сам .ipa с телефона не уходит.",
+                        de: "iOS installiert die .ipa mit dem eigenen Systeminstallationsprogramm über itms-services://. Das Manifest muss von einer HTTPS-Domain kommen: scripts/ota-reflector-worker.js (ein Cloudflare Worker) bereitstellen und die Adresse hier eintragen – der Reflektor liefert nur die Plist mit dem Verweis auf http://127.0.0.1:8080/ota/<id>.ipa, die .ipa selbst verlässt das Telefon nie."))
         }
     }
 

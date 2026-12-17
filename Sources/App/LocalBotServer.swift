@@ -111,6 +111,13 @@ final class LocalBotServer {
             return
         }
 
+        // The local files for the system installer: /ota lists prepared .ipa files, /ota/<id>.ipa streams one (with
+        // Range), /ota/<id>/manifest.plist is the OTA plist and /ota/<id>.png its icon.
+        if request.path == "/ota" || request.path.hasPrefix("/ota/") {
+            otaRespond(request, on: connection)
+            return
+        }
+
         // Static files from the bundle: the real sidebot.html, agent.html, appstore.html and their icons.
         let file = staticFile(for: request.path)
         guard let file, let data = try? Data(contentsOf: file) else {
@@ -175,6 +182,173 @@ final class LocalBotServer {
         case "woff2": return "font/woff2"
         default: return "application/octet-stream"
         }
+    }
+
+    // MARK: OTA (itms-services)
+
+    /// Serves the files iOS's system installer reads: the signed `.ipa` on loopback (Range supported, streamed in
+    /// chunks and never held in memory) and the manifest plist that points at it. iOS fetches the manifest over
+    /// HTTPS, so the app hands `itms-services://` an HTTPS reflector URL when one is configured; the plist shape
+    /// served here is identical to what the reflector returns.
+    private func otaRespond(_ request: HTTPRequest, on connection: NWConnection) {
+        guard request.method == "GET" || request.method == "HEAD" else {
+            send(status: 405, type: "text/plain; charset=utf-8", body: Data("method not allowed\n".utf8), on: connection)
+            return
+        }
+        let headOnly = request.method == "HEAD"
+        let path = request.path
+        if path == "/ota" || path == "/ota/" {
+            Task { @MainActor in
+                OTAStore.shared.reload()
+                let rows = OTAStore.shared.items.map { OTAStore.shared.row(for: $0) }
+                let payload: [String: Any] = ["ok": true, "items": rows,
+                                              "reflector": OTAStore.shared.hasReflector ? OTAStore.shared.reflector : ""]
+                let data = Self.jsonData(payload)
+                if headOnly {
+                    self.sendEmpty(status: 200, type: "application/json; charset=utf-8", length: data.count, on: connection)
+                } else {
+                    self.send(status: 200, type: "application/json; charset=utf-8", body: data, on: connection)
+                }
+            }
+            return
+        }
+        let rest = String(path.dropFirst("/ota/".count))
+        if rest.hasSuffix("/manifest.plist") {
+            let id = String(rest.dropLast("/manifest.plist".count))
+            Task { @MainActor in
+                let host = request.headers["host"] ?? "127.0.0.1:\(LocalBotServer.defaultPort)"
+                guard let item = OTAStore.shared.item(id: id),
+                      let xml = OTAStore.shared.manifestXML(for: item, host: host) else {
+                    self.send(status: 404, type: "application/json; charset=utf-8",
+                              body: Self.jsonData(["ok": false, "error": "no such item"]), on: connection)
+                    return
+                }
+                if headOnly {
+                    self.sendEmpty(status: 200, type: "application/xml", length: xml.count, on: connection)
+                } else {
+                    self.send(status: 200, type: "application/xml", body: xml, on: connection)
+                }
+            }
+            return
+        }
+        let last = (rest as NSString).lastPathComponent
+        let kind: String
+        let id: String
+        if last.hasSuffix(".ipa") {
+            kind = "ipa"
+            id = String(last.dropLast(4))
+        } else if last.hasSuffix(".png") {
+            kind = "png"
+            id = String(last.dropLast(4))
+        } else {
+            send(status: 404, type: "text/plain; charset=utf-8", body: Data("not found\n".utf8), on: connection)
+            return
+        }
+        guard !id.isEmpty, id.allSatisfy({ $0.isLetter || $0.isNumber }) else {
+            send(status: 404, type: "text/plain; charset=utf-8", body: Data("not found\n".utf8), on: connection)
+            return
+        }
+        Task { @MainActor in
+            guard let item = OTAStore.shared.item(id: id) else {
+                self.send(status: 404, type: "application/json; charset=utf-8",
+                          body: Self.jsonData(["ok": false, "error": "no such item"]), on: connection)
+                return
+            }
+            let file = kind == "ipa" ? OTAStore.shared.ipaURL(for: item) : OTAStore.shared.iconURL(for: item)
+            let type = kind == "ipa" ? "application/octet-stream" : "image/png"
+            self.serveFile(request, file: file, contentType: type, headOnly: headOnly, on: connection)
+        }
+    }
+
+    /// A file on loopback with `Range` support and a streamed body (an .ipa can be hundreds of megabytes).
+    private func serveFile(_ request: HTTPRequest, file: URL, contentType: String, headOnly: Bool, on connection: NWConnection) {
+        guard let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize else {
+            send(status: 404, type: "text/plain; charset=utf-8", body: Data("not found\n".utf8), on: connection)
+            return
+        }
+        var start = 0
+        var end = max(0, size - 1)
+        var status = 200
+        var contentRange: String?
+        if let range = request.headers["range"]?.trimmingCharacters(in: .whitespaces), range.lowercased().hasPrefix("bytes=") {
+            let spec = range.dropFirst(6).split(separator: ",", maxSplits: 1).first.map(String.init) ?? ""
+            let sides = spec.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false).map { String($0).trimmingCharacters(in: .whitespaces) }
+            var valid = false
+            if sides.count == 2 {
+                if sides[0].isEmpty, let suffix = Int(sides[1]), suffix > 0, size > 0 {
+                    start = max(0, size - suffix)
+                    end = size - 1
+                    valid = true
+                } else if let from = Int(sides[0]), from >= 0, from < size {
+                    start = from
+                    if sides[1].isEmpty {
+                        end = size - 1
+                        valid = true
+                    } else if let to = Int(sides[1]), to >= from {
+                        end = min(to, size - 1)
+                        valid = true
+                    }
+                }
+            }
+            if valid {
+                status = 206
+                contentRange = "bytes \(start)-\(end)/\(size)"
+            } else {
+                var header = "HTTP/1.1 416 \(HTTPStatus.reason(416))\r\n"
+                header += "Content-Range: bytes */\(size)\r\n"
+                header += "Content-Length: 0\r\nConnection: close\r\nAccept-Ranges: bytes\r\n\r\n"
+                connection.send(content: Data(header.utf8), completion: .contentProcessed { _ in connection.cancel() })
+                return
+            }
+        }
+        let length = size > 0 ? end - start + 1 : 0
+        var headers: [String: String] = [
+            "Content-Type": contentType,
+            "Content-Length": "\(length)",
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "no-store",
+            "Content-Disposition": "inline; filename=\"\(file.lastPathComponent)\"",
+        ]
+        if let contentRange { headers["Content-Range"] = contentRange }
+        if headOnly || length == 0 {
+            var header = "HTTP/1.1 \(status) \(HTTPStatus.reason(status))\r\n"
+            for key in headers.keys.sorted() { header += "\(key): \(headers[key] ?? "")\r\n" }
+            header += "Connection: close\r\n\r\n"
+            connection.send(content: Data(header.utf8), completion: .contentProcessed { _ in connection.cancel() })
+            return
+        }
+        guard let handle = try? FileHandle(forReadingFrom: file) else {
+            send(status: 500, type: "text/plain; charset=utf-8", body: Data("cannot read file\n".utf8), on: connection)
+            return
+        }
+        try? handle.seek(toOffset: UInt64(start))
+        var header = "HTTP/1.1 \(status) \(HTTPStatus.reason(status))\r\n"
+        for key in headers.keys.sorted() { header += "\(key): \(headers[key] ?? "")\r\n" }
+        header += "Connection: close\r\n\r\n"
+        connection.send(content: Data(header.utf8), completion: .contentProcessed { [weak self] error in
+            guard error == nil else { try? handle.close(); connection.cancel(); return }
+            self?.streamChunks(handle: handle, remaining: UInt64(length), on: connection)
+        })
+    }
+
+    private func streamChunks(handle: FileHandle, remaining: UInt64, on connection: NWConnection) {
+        guard remaining > 0 else { try? handle.close(); connection.cancel(); return }
+        let want = Int(min(remaining, 512 * 1024))
+        let chunk = (try? handle.read(upToCount: want)) ?? Data()
+        guard !chunk.isEmpty else { try? handle.close(); connection.cancel(); return }
+        connection.send(content: chunk, completion: .contentProcessed { [weak self] error in
+            guard error == nil else { try? handle.close(); connection.cancel(); return }
+            self?.streamChunks(handle: handle, remaining: remaining - UInt64(chunk.count), on: connection)
+        })
+    }
+
+    /// A body-less response that still carries Content-Length (for HEAD).
+    private func sendEmpty(status: Int, type: String, length: Int, on connection: NWConnection) {
+        var header = "HTTP/1.1 \(status) \(HTTPStatus.reason(status))\r\n"
+        header += "Content-Type: \(type)\r\n"
+        header += "Content-Length: \(length)\r\n"
+        header += "Connection: close\r\n\r\n"
+        connection.send(content: Data(header.utf8), completion: .contentProcessed { _ in connection.cancel() })
     }
 
     // MARK: API
@@ -1165,8 +1339,10 @@ final class LocalBotServer {
                                                     "An http(s) link to an .ipa or .apk is needed.")]
             }
             if flag(body, "ota") {
-                return ["ok": false, "text": L10n.t("OTA-встановлення потребує зовнішнього сервера; тут .ipa підписується ZSign і ставиться напряму.",
-                                                    "OTA install needs an external server; here the .ipa is signed with ZSign and installed directly.")]
+                if url.pathExtension.lowercased() == "apk" {
+                    return await startAPKDownload(url: url)
+                }
+                return await startOTAInstall(url: url)
             }
             if url.pathExtension.lowercased() == "apk" {
                 return await startAPKDownload(url: url)
@@ -1183,8 +1359,33 @@ final class LocalBotServer {
             return startInstall(url: url, name: entry.name, dest: dest, kind: "install_program")
 
         case "ota_install":
-            return ["ok": false, "text": L10n.t("OTA-встановлення не підтримується локальним бекендом.",
-                                                "OTA install is not supported by the local backend.")]
+            return await startOTAInstall(url: nil, body: body)
+
+        case "ota_config":
+            let raw = string(body, "reflector").trimmingCharacters(in: .whitespacesAndNewlines)
+            WebSettings.set("ota_reflector", raw.isEmpty ? nil : raw)
+            return stateReply(raw.isEmpty
+                              ? L10n.t("HTTPS-рефлектор прибрано: системне встановлення без VPN вимкнено.",
+                                       "HTTPS reflector cleared: no-VPN system installation is off.")
+                              : L10n.t("HTTPS-рефлектор: \(raw)", "HTTPS reflector: \(raw)"),
+                              extra: ["ota_reflector": raw, "reflector_ok": OTAStore.shared.hasReflector])
+
+        case "ota_list":
+            OTAStore.shared.reload()
+            let rows = OTAStore.shared.items.map { OTAStore.shared.row(for: $0) }
+            return ["ok": true, "items": rows,
+                    "reflector": OTAStore.shared.reflector, "reflector_ok": OTAStore.shared.hasReflector,
+                    "text": rows.isEmpty
+                        ? L10n.t("Немає підготовлених .ipa для OTA.", "No .ipa is prepared for OTA.")
+                        : L10n.t("Готових .ipa: \(rows.count)", "Prepared .ipa files: \(rows.count)")]
+
+        case "ota_delete":
+            let id = string(body, "id")
+            if let item = OTAStore.shared.item(id: id) {
+                OTAStore.shared.remove(item)
+                return stateReply(L10n.t("OTA-файл видалено: \(item.title)", "OTA file removed: \(item.title)"))
+            }
+            return ["ok": false, "text": L10n.t("Немає такого OTA-файлу.", "No such OTA file.")]
 
         case "delete_app":
             let bundle = string(body, "bundle")
@@ -1732,6 +1933,93 @@ final class LocalBotServer {
                 "text": L10n.t("Завантажую \(label)…", "Downloading \(label)…")]
     }
 
+    /// `ota_install` / `install_url {ota: true}`: signs with the Apple ID and hands the package to iOS's system
+    /// installer through `itms-services://` (no pairing, no VPN). An already prepared item's `id` only reopens
+    /// the installer.
+    @MainActor
+    private static func startOTAInstall(url: URL?, body: [String: Any] = [:]) async -> [String: Any] {
+        let id = string(body, "id")
+        if !id.isEmpty, let item = OTAStore.shared.item(id: id) {
+            let (ok, text) = await launchOTAInstaller(item)
+            return ["ok": ok, "text": text, "item": OTAStore.shared.row(for: item)]
+        }
+        let bundle = string(body, "bundle")
+        var sourcePath: String?
+        var downloadURL: URL? = url
+        if downloadURL == nil {
+            let raw = string(body, "url")
+            if !raw.isEmpty { downloadURL = URL(string: raw) }
+        }
+        if let candidate = downloadURL, candidate.isFileURL, candidate.pathExtension.lowercased() == "app" {
+            sourcePath = candidate.path
+            downloadURL = nil
+        }
+        if sourcePath == nil, !bundle.isEmpty,
+           let guest = SideBotModel.shared.installed.first(where: { $0.bundleID == bundle || $0.displayName == bundle }) {
+            sourcePath = guest.appURL.path
+        }
+        if sourcePath == nil, downloadURL == nil, !bundle.isEmpty {
+            if let entry = await catalogEntry(for: bundle), let link = URL(string: entry.downloadURL) {
+                downloadURL = link
+            } else {
+                return ["ok": false, "text": L10n.t("Немає посилання на .ipa для «\(bundle)».",
+                                                    "No .ipa link is known for “\(bundle)”.")]
+            }
+        }
+        guard sourcePath != nil || downloadURL != nil else {
+            return ["ok": false, "text": L10n.t("Вкажіть посилання на .ipa, додаток контейнера (bundle) або id готового OTA-файлу.",
+                                                "Give an .ipa link, a container app (bundle) or the id of a prepared OTA file.")]
+        }
+        let job = MiniappJobs.shared.start(kind: "ota", label: L10n.t("Готую встановлення без VPN…", "Preparing the no-VPN install…")) { report in
+            var appPath = sourcePath
+            if appPath == nil, let downloadURL {
+                do {
+                    report(L10n.t("Завантажую \(downloadURL.lastPathComponent)…", "Downloading \(downloadURL.lastPathComponent)…"), 10)
+                    let (temp, response) = try await URLSession.shared.download(from: downloadURL)
+                    if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                        return (false, "HTTP \(http.statusCode)")
+                    }
+                    let local = RuntimePaths.imports.appendingPathComponent("ota-\(UUID().uuidString.prefix(8))-\(downloadURL.lastPathComponent)")
+                    try? FileManager.default.removeItem(at: local)
+                    try FileManager.default.moveItem(at: temp, to: local)
+                    appPath = local.path
+                } catch {
+                    return (false, error.localizedDescription)
+                }
+            }
+            guard let appPath else {
+                return (false, L10n.t("Немає файлу для підпису.", "Nothing to sign."))
+            }
+            let memory = (WebSettings.dictionary("sign_opts")["increased_memory"] as? Bool) ?? false
+            switch await AppleIDJobs.signForOTA(appPath: appPath, memory: memory, report: { line in report(line, nil) }) {
+            case .failure(let failure):
+                return (false, failure.message)
+            case .success(let item):
+                return await launchOTAInstaller(item)
+            }
+        }
+        return ["ok": true, "job": job, "status": "started", "kind": "ota",
+                "text": L10n.t("Готую встановлення без VPN…", "Preparing the no-VPN install…")]
+    }
+
+    /// Opens `itms-services://` for a prepared item; without an HTTPS reflector it says what is missing instead
+    /// of handing iOS a URL it refuses.
+    @MainActor
+    private static func launchOTAInstaller(_ item: OTAItem) async -> (Bool, String) {
+        guard let url = OTAStore.shared.itmsURL(for: item) else {
+            let local = OTAStore.shared.localManifestURLString(for: item)
+            return (false, L10n.t("iOS приймає встановлення лише з HTTPS-manifest. Локальний manifest готовий: \(local) — додайте HTTPS-рефлектор у Налаштуваннях → «Встановлення без VPN» (скрипт scripts/ota-reflector-worker.js).",
+                                   "iOS accepts an install only from an HTTPS manifest. The local manifest is ready: \(local) — add an HTTPS reflector in Settings → “No-VPN install” (the script is scripts/ota-reflector-worker.js)."))
+        }
+        let opened = await OTAStore.shared.open(url)
+        if opened {
+            return (true, L10n.t("Системний інсталятор iOS відкрито для \(item.title) — підтвердьте встановлення на екрані.",
+                                 "iOS's system installer is open for \(item.title) — confirm the install on screen."))
+        }
+        return (false, L10n.t("iOS не прийняв itms-services-посилання (перевірте, що рефлектор відкривається в Safari).",
+                               "iOS did not accept the itms-services link (check that the reflector opens in Safari)."))
+    }
+
     @MainActor
     private static func startAPKDownload(url: URL) async -> [String: Any] {
         let label = url.lastPathComponent
@@ -1932,9 +2220,11 @@ enum HTTPStatus {
         switch code {
         case 200: return "OK"
         case 204: return "No Content"
+        case 206: return "Partial Content"
         case 400: return "Bad Request"
         case 404: return "Not Found"
         case 405: return "Method Not Allowed"
+        case 416: return "Range Not Satisfiable"
         case 500: return "Internal Server Error"
         default: return "OK"
         }

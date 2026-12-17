@@ -95,6 +95,13 @@ targets:
         embed: true
         copy:
           destination: frameworks
+      # The tweak loader the runtime's guests link against (`@loader_path/../../Tweaks/TweakLoader.dylib`):
+      # copied into Frameworks/ and, at startup, into Documents/Tweaks where the bootstrap looks for it.
+      - target: TweakLoader
+        link: false
+        embed: true
+        copy:
+          destination: frameworks
       - target: LiveProcess
       - target: SideBotActivity
       - framework: vendor/LiveContainer/Dependencies/OpenSSL.xcframework
@@ -194,6 +201,24 @@ targets:
         EXECUTABLE_PREFIX: ""
         CLANG_CXX_LANGUAGE_STANDARD: gnu++20
         SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
+
+  # ---- TweakLoader: loads .dylib/.deb tweaks into a guest (upstream LiveContainer target, vendored sources) ----
+  TweakLoader:
+    type: library.dynamic
+    platform: iOS
+    sources:
+      - path: vendor/LiveContainer/TweakLoader
+    settings:
+      base:
+        PRODUCT_NAME: TweakLoader
+        PRODUCT_BUNDLE_IDENTIFIER: com.sidebot.ios.tweakloader
+        EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+        EXECUTABLE_PREFIX: ""
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: NO
+        HEADER_SEARCH_PATHS: $(inherited) $(LC_HEADER_SEARCH_PATHS)
+        OTHER_LDFLAGS: ["-Wl,-U,_OBJC_CLASS_$_FBSSceneParameters", "-Wl,-U,_OBJC_CLASS_$_LSApplicationWorkspace", "-Wl,-U,_OBJC_CLASS_$_DOCConfiguration"]
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
 
   # ---- Husk translation layer: APK scan + in-process arm64 attempt (GPL-2.0-or-later, see TranslationLayer/) ----
