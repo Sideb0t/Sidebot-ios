@@ -2,15 +2,17 @@ import Foundation
 
 /// Updates the interface pages without reinstalling the .ipa.
 ///
-/// The bundled `sidebot.html`, `agent.html` and `appstore.html` are the fallback; a downloaded copy in
-/// `Documents/SideBotWebUI` is served instead, so a new page reaches the iPhone as soon as it is published in the
-/// project's repository. Files are checked against the size and hash the repository reports, and a page that fails
-/// the check is not written.
+/// The bundled `sidebot.html`, `agent.html`, `appstore.html` and `sidebyside.html` are the fallback; a downloaded copy
+/// in `Documents/SideBotWebUI` is served instead, so a new page reaches the iPhone as soon as it is published —
+/// without rebuilding the .ipa. The pages come from the project's own Cloudflare Worker
+/// (`sidebot-dl.sidebot.workers.dev/webui/`, backed by Workers KV), not from GitHub: `Sideb0t/Sidebot-ios` is
+/// private, so a raw URL there answers 404 for everyone. A page is written only when the server answered 200 and the
+/// whole file arrived; `webui/manifest.json` lists the size and sha256 of each published page.
 @MainActor
 final class WebResourceUpdater: ObservableObject {
     static let shared = WebResourceUpdater()
 
-    static let defaultBase = "https://raw.githubusercontent.com/Sideb0t/Sidebot-ios/main/Resources/WebUI/"
+    static let defaultBase = "https://sidebot-dl.sidebot.workers.dev/webui/"
     private static let files = ["sidebot.html", "agent.html", "appstore.html", "sidebyside.html"]
 
     @Published private(set) var running = false
@@ -35,8 +37,14 @@ final class WebResourceUpdater: ObservableObject {
     }
 
     var base: String {
-        let stored = UserDefaults.standard.string(forKey: "sidebot.webUpdateBase") ?? ""
-        return stored.isEmpty ? Self.defaultBase : stored
+        let stored = (UserDefaults.standard.string(forKey: "sidebot.webUpdateBase") ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        // A base saved while the pages lived on raw.githubusercontent answers 404 now that the repository is private;
+        // it falls back to the Worker instead of leaving the updater broken.
+        if stored.isEmpty || stored.contains("raw.githubusercontent.com") || stored.contains("github.com/Sideb0t") {
+            return Self.defaultBase
+        }
+        return stored
     }
 
     func refreshInstalled() {

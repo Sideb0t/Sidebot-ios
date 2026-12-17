@@ -3,7 +3,7 @@
 # inside-out (frameworks/dylibs, then PlugIns/*.appex with its own entitlements, then the app), zip, report.
 # SideStore/AltStore re-signs everything with the user's certificate on install.
 #
-# usage: scripts/package-ipa.sh <xcarchive> <out.ipa>
+# usage: scripts/package-ipa.sh <xcarchive> <out.ipa>          (SIDEBOT_LITE=1 for SideBot-Lite.ipa)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 ARCHIVE=${1:?xcarchive}
@@ -24,18 +24,26 @@ APP="$STAGE/Payload/$APP_NAME"
 # framework when the Android screen starts, which is why the app's own deployment target stays at iOS 17: on an
 # older iOS the load fails with a diagnostic instead of the whole app refusing to launch. Copied before the
 # inside-out signing below, so codesign sees every framework. See kernarium-prep/INTEGRATION_PLAN.md.
+# SIDEBOT_LITE=1 builds the same app without the Kernarium Android runtime: that is SideBot-Lite.ipa, about
+# 40 MB instead of ~215 MB, with every other engine in place (sideloader, TweakLoader, llama, iSH + Alpine,
+# Swipterm, OTA, MCP, GameBrowser, the Live Activity). The Android tab then says the runtime ships only in the
+# Full SideBot.ipa — iOS does not let a .framework be added to an installed app.
 KERNARIUM_RUNTIME="${KERNARIUM_RUNTIME:-$ROOT/build/kernarium-runtime/Frameworks}"
-if [ ! -d "$KERNARIUM_RUNTIME" ] && [ "${KERNARIUM_ALLOW_MISSING:-0}" != "1" ]; then
-  # Nobody has to remember the fetch step: the bundle is pinned inside ci-kernarium-fetch.sh, and a build that
-  # cannot get exactly that bundle stops here instead of shipping an IPA whose Android tab cannot start.
-  "$ROOT/scripts/ci-kernarium-fetch.sh"
-fi
-if [ -d "$KERNARIUM_RUNTIME" ]; then
-  python3 "$ROOT/scripts/kernarium-embed.py" --app "$APP" --frameworks "$KERNARIUM_RUNTIME"
+if [ "${SIDEBOT_LITE:-0}" = "1" ]; then
+  echo "package-ipa.sh: lite build — no Kernarium Android runtime in this IPA" >&2
 else
-  echo "package-ipa.sh: $KERNARIUM_RUNTIME is missing; this IPA carries no Android runtime" >&2
-  echo "run scripts/ci-kernarium-fetch.sh first (KERNARIUM_ALLOW_MISSING=1 to ship without it)" >&2
-  [ "${KERNARIUM_ALLOW_MISSING:-0}" = "1" ] || exit 1
+  if [ ! -d "$KERNARIUM_RUNTIME" ] && [ "${KERNARIUM_ALLOW_MISSING:-0}" != "1" ]; then
+    # Nobody has to remember the fetch step: the bundle is pinned inside ci-kernarium-fetch.sh, and a build that
+    # cannot get exactly that bundle stops here instead of shipping an IPA whose Android tab cannot start.
+    "$ROOT/scripts/ci-kernarium-fetch.sh"
+  fi
+  if [ -d "$KERNARIUM_RUNTIME" ]; then
+    python3 "$ROOT/scripts/kernarium-embed.py" --app "$APP" --frameworks "$KERNARIUM_RUNTIME"
+  else
+    echo "package-ipa.sh: $KERNARIUM_RUNTIME is missing; this IPA carries no Android runtime" >&2
+    echo "run scripts/ci-kernarium-fetch.sh first (KERNARIUM_ALLOW_MISSING=1 to ship without it)" >&2
+    [ "${KERNARIUM_ALLOW_MISSING:-0}" = "1" ] || exit 1
+  fi
 fi
 
 # Inside-out: nested bundles/dylibs before the app itself.

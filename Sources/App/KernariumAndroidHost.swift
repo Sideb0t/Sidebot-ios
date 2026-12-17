@@ -85,10 +85,31 @@ final class KernariumAndroidHost: ObservableObject {
 
     // MARK: - Availability
 
+    /// Whether this build carries the Kernarium Android runtime. `SideBot-Lite.ipa` does not: the five frameworks
+    /// are ~175 MB, so the lite build leaves them out and this screen says why instead of failing at `dlopen`.
+    static var bundledRuntimePath: String? {
+        let frameworks = Bundle.main.privateFrameworksPath
+            ?? (Bundle.main.bundlePath as NSString).appendingPathComponent("Frameworks")
+        let path = (frameworks as NSString).appendingPathComponent("KRuntime_Android_6_18_4K.framework")
+        return FileManager.default.fileExists(atPath: path) ? path : nil
+    }
+
+    /// True for the Full build; false for `SideBot-Lite.ipa`.
+    static var hasBundledRuntime: Bool { bundledRuntimePath != nil }
+
     /// Whether this device can start a guest, and why not when it cannot. Cheap: no runtime is loaded here.
     func refreshAvailability() {
         if case .booting = phase { return }
         if case .running = phase { return }
+        guard Self.hasBundledRuntime else {
+            // iOS cannot add a .framework to an installed app, so the lite build cannot fetch it later either:
+            // the honest answer is which .ipa carries Android.
+            phase = .unsupported(L10n.t("Android-рушій входить лише у Full SideBot.ipa — ця збірка Lite, без нього (п'ять фреймворків важать ~175 МБ, а iOS не дає докачати .framework у встановлений застосунок). Поставте Full SideBot.ipa, щоб увімкнути Android; усі інші рушії в Lite на місці.",
+                                        "The Android runtime ships only in the Full SideBot.ipa — this is the Lite build, without it (the five frameworks are ~175 MB, and iOS does not let a .framework be added to an installed app). Install the Full SideBot.ipa to use Android; every other engine is in Lite.",
+                                        ru: "Рушій Android входит только в Full SideBot.ipa — это сборка Lite, без него (пять фреймворков весят ~175 МБ, а iOS не позволяет докачать .framework в установленное приложение). Поставьте Full SideBot.ipa, чтобы включить Android; остальные движки в Lite на месте.",
+                                        de: "Die Android-Laufzeit ist nur im Full SideBot.ipa enthalten — dies ist der Lite-Build ohne sie (die fünf Frameworks wiegen ~175 MB, und iOS kann kein .framework zu einer installierten App hinzufügen). Für Android das Full SideBot.ipa installieren; alle anderen Engines sind in Lite enthalten."))
+            return
+        }
         guard #available(iOS 26.0, *) else {
             phase = .unsupported(L10n.t("Android потребує iOS 26 або новішої версії: рушій зібраний під iOS 26.0.",
                                         "Android needs iOS 26 or newer: the runtime is built for iOS 26.0.",
@@ -144,6 +165,13 @@ final class KernariumAndroidHost: ObservableObject {
     @discardableResult
     func loadRuntime() -> Bool {
         if runtimeLoaded { return true }
+        guard Self.hasBundledRuntime else {
+            append(L10n.t("Android-рушій є лише у Full SideBot.ipa — у цій збірці Lite його немає.",
+                          "The Android runtime is only in the Full SideBot.ipa — this Lite build has none.",
+                          ru: "Движок Android есть только в Full SideBot.ipa — в этой сборке Lite его нет.",
+                          de: "Die Android-Laufzeit gibt es nur im Full SideBot.ipa — dieser Lite-Build hat keine."), .err)
+            return false
+        }
         guard #available(iOS 26.0, *) else { return false }
         let status = kernarium_runtime_loader_select(KernariumRuntimeAPI.androidFlavor)
         guard status == 0 else {
