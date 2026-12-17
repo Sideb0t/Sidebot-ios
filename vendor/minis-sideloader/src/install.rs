@@ -18,6 +18,9 @@ use crate::tunnel::Connection;
 use crate::ui;
 
 const STAGING: &str = "/PublicStaging";
+/// How much of a file is read from disk at a time before it goes up in AFC packets. Large enough that the
+/// tunnel never waits for the disk, small enough that a 200 MB binary is never held whole in memory.
+const UPLOAD_BLOCK: usize = 8 * 1024 * 1024;
 
 /// One file or folder of the bundle, relative to its root.
 #[derive(Debug, PartialEq)]
@@ -76,8 +79,6 @@ pub async fn install(connection: &mut Connection, app_dir: &Path) -> Result<Stri
                 .map_err(|e| Fail::new(format!("Couldn't create {remote}."), chain(&e)))?;
             continue;
         }
-        let bytes = std::fs::read(app_dir.join(&entry.relative))
-            .map_err(|e| Fail::new(format!("Couldn't read {}.", entry.relative), e.to_string()))?;
         let mut file = afc
             .open(remote.clone(), AfcFopenMode::WrOnly)
             .await
@@ -87,12 +88,48 @@ pub async fn install(connection: &mut Connection, app_dir: &Path) -> Result<Stri
                     chain(&e),
                 )
             })?;
-        file.write_entire(&bytes).await.map_err(|e| {
-            Fail::new(
-                format!("The upload of {} broke off.", entry.relative),
-                chain(&e),
-            )
-        })?;
+        // Streamed in blocks instead of `fs::read` of the whole file: a 200 MB binary read whole is a 200 MB
+        // allocation on a phone, and the upload waits for all of it before the first packet leaves. The AFC
+        // traffic is byte for byte the same (1 MB packets inside `write_entire`); only the memory and the moment
+        // the first packet leaves change.
+        {
+            use std::io::Read as _;
+            let mut source = std::fs::File::open(app_dir.join(&entry.relative)).map_err(|e| {
+                Fail::new(
+                    format!("Couldn't read {}.", entry.relative),
+                    e.to_string(),
+                )
+            })?;
+            let mut block = vec![0u8; UPLOAD_BLOCK];
+            loop {
+                let mut filled = 0usize;
+                while filled < block.len() {
+                    match source.read(&mut block[filled..]) {
+                        Ok(0) => break,
+                        Ok(n) => filled += n,
+                        Err(e) => {
+                            return Err(Fail::new(
+                                format!("Couldn't read {}.", entry.relative),
+                                e.to_string(),
+                            ))
+                        }
+                    }
+                }
+                if filled == 0 {
+                    break;
+                }
+                let end = filled < block.len();
+                file.write_entire(&block[..filled]).await.map_err(|e| {
+                    Fail::new(
+                        format!("The upload of {} broke off.", entry.relative),
+                        chain(&e),
+                    )
+                })?;
+                if end {
+                    break;
+                }
+            }
+        }
         file.close().await.map_err(|e| {
             Fail::new(
                 format!("The upload of {} broke off.", entry.relative),

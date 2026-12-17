@@ -6468,6 +6468,10 @@ function renderSettings(){
     + '<div class="row" style="flex-direction:column;align-items:stretch;gap:8px;cursor:default"><span>🔔 ntfy.sh Push (Clawsy)<br><span class="meta">'+({uk:'Підпишись на цей топік у додатку ntfy на iPhone — сповіщення прийдуть туди, якщо немає apple-notification',ru:'Подпишись на этот топик в приложении ntfy на iPhone — уведомления придут туда, если нет apple-notification',de:'Abonniere dieses Topic in der ntfy-App auf dem iPhone für Push ohne apple-notification',en:'Subscribe to this topic in the ntfy iOS app for pushes when apple-notification is absent'}[LANG]||'')+'</span></span><div style="display:flex;gap:6px"><input id="ntfyIn" class="inp" style="flex:1;margin:0;padding:8px 10px;font-size:13px" placeholder="sidebot-mytopic" value="'+esc(S.ntfy_topic||'')+'"><button class="btn" id="ntfySaveBtn" style="padding:8px 12px;font-size:12px">OK</button><button class="btn ghost" id="ntfyTestBtn" style="padding:8px 10px;font-size:12px">Test</button></div></div>'
     + '<div class="row" style="gap:8px;cursor:default"><button class="btn" id="btnPairWifi" style="flex:1;padding:10px;font-size:13px">Pairing</button>'
     + '<button class="btn ghost" id="btnPairImport" style="flex:1;padding:10px;font-size:13px">Import .plist</button></div>'
+    /* With a record already in the folder, Pairing checks it (pair-verify over every address) — which is the only
+       honest answer to "does this phone still trust it". Pairing the phone with itself is then a second, explicit
+       tap: Settings › Developer Mode › "Pair with SideBot", code here and as a banner. */
+    + (S.has_pairing ? '<div class="row" style="gap:8px;cursor:default"><button class="btn ghost" id="btnPairSelf" style="flex:1;padding:10px;font-size:13px">'+esc(_l4('Спарувати знову','Спарить заново','Erneut koppeln','Pair again'))+'</button></div>' : '')
     + (S.has_pairing ? '<div class="row" style="gap:8px;cursor:default"><button class="btn ghost" id="btnPairExport" style="flex:1;padding:10px;font-size:13px">Export .plist</button><button class="btn ghost" id="btnPairDel" style="flex:1;padding:10px;font-size:13px;color:#ff453a">Delete</button></div>' : '');
   el('cellNote').textContent = S.cell ? T('cellNoteOn') : T('cellNoteOff');
   el('cellCard').querySelectorAll('.sb-thm').forEach(function(tb){
@@ -6539,6 +6543,11 @@ function renderSettings(){
   if(el('btnPairWifi')){
     el('btnPairWifi').addEventListener('click', function(){
       send({action:'pair_wifi'});
+    });
+  }
+  if(el('btnPairSelf')){
+    el('btnPairSelf').addEventListener('click', function(){
+      send({action:'pair_self'});
     });
   }
   if(el('btnPairImport')){

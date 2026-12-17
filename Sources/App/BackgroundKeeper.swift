@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreLocation
 import Foundation
+import UIKit
 
 /// Keeps SideBot alive in the background the two ways iOS allows without a debugger:
 /// a silent looping audio track (`.playback`, zero volume) and continuous location updates.
@@ -21,6 +22,7 @@ final class BackgroundKeeper: NSObject, ObservableObject {
     private override init() {
         super.init()
         mode = KeepAliveMode(rawValue: UserDefaults.standard.string(forKey: Self.defaultsKey) ?? "") ?? .off
+        observeAudioSession()
     }
 
     var isEnabled: Bool { mode != .off }
@@ -74,6 +76,57 @@ final class BackgroundKeeper: NSObject, ObservableObject {
         }
     }
 
+    // MARK: Surviving what iOS does to a silent session
+
+    /// A call, Siri, a CarPlay handover or a media-services reset stops the loop, and a stopped loop is the same as
+    /// no keep-alive: the process is suspended and the bot goes quiet. Both notifications are watched for as long as
+    /// the app runs, and the loop is rebuilt whenever the mode asks for audio.
+    private func observeAudioSession() {
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(audioInterrupted(_:)),
+                           name: AVAudioSession.interruptionNotification, object: nil)
+        center.addObserver(self, selector: #selector(audioServicesReset(_:)),
+                           name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+    }
+
+    @objc private func audioInterrupted(_ note: Notification) {
+        let raw = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? NSNumber)?.uintValue ?? 0
+        guard AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
+        // An interruption that ended without `.shouldResume` was the system telling us to stay quiet — a call
+        // still running, for instance. Only take the session back when iOS allows it.
+        let options = (note.userInfo?[AVAudioSessionInterruptionOptionKey] as? NSNumber)?.uintValue ?? 0
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.mode.wantsAudio else { return }
+            if options & AVAudioSession.InterruptionOptions.shouldResume.rawValue == 0 {
+                self.lastMessage = L10n.t("Тихе аудіо зупинило переривання — фон не тримається.",
+                                         "An interruption stopped the silent audio — the background is not held.")
+                return
+            }
+            self.restartAudio()
+        }
+    }
+
+    @objc private func audioServicesReset(_ note: Notification) {
+        // Every audio object is gone: the player, the session, the old loop. Whatever the interruption said, the
+        // mode is what matters, so a wanted loop is rebuilt from scratch.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.mode.wantsAudio else { return }
+            self.restartAudio()
+        }
+    }
+
+    /// Drops the old player and starts the loop again, without touching the saved mode.
+    private func restartAudio() {
+        player?.stop()
+        player = nil
+        audioRunning = false
+        setAudio(true)
+        if audioRunning {
+            lastMessage = L10n.t("Аудіо-луп відновлено після переривання.",
+                                "The audio loop was restored after an interruption.")
+        }
+    }
+
     // MARK: Location
 
     private func setLocation(_ on: Bool) {
@@ -115,5 +168,70 @@ extension BackgroundKeeper: CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         lastMessage = error.localizedDescription
+    }
+}
+
+/// A run that has to outlive the screen: signing and installing a big `.ipa` takes minutes, and iOS suspends an app
+/// that left the foreground unless it is holding a background task.
+///
+/// The nesting is the point. The same install is entered three times over — the download, the unpacking, the
+/// signature, the upload — and each of those may hand over to the next; one iOS task is shared by all of them and
+/// ended by the last one out, so no step can end the allowance the next one still needs. The release closure is
+/// idempotent: a caller that falls out of two `defer`s releases once.
+enum BackgroundRun {
+    private static let lock = NSLock()
+    private static var depth = 0
+    private static var identifier: UIBackgroundTaskIdentifier = .invalid
+
+    /// Takes (or shares) the background allowance. Call the answer when the work is over — a `defer` is the place.
+    static func hold(_ name: String = "sidebot.install") -> () -> Void {
+        lock.lock()
+        depth += 1
+        let first = depth == 1
+        lock.unlock()
+        if first { onMain { begin(name) } }
+        var released = false
+        return {
+            lock.lock()
+            if released {
+                lock.unlock()
+                return
+            }
+            released = true
+            depth = max(0, depth - 1)
+            let last = depth == 0
+            lock.unlock()
+            if last { onMain { end() } }
+        }
+    }
+
+    /// Whether a task is held right now — what the interface shows, and what a test can read.
+    static var isHolding: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return identifier != .invalid
+    }
+
+    private static func begin(_ name: String) {
+        guard identifier == .invalid else { return }
+        identifier = UIApplication.shared.beginBackgroundTask(withName: name) {
+            // Out of time. Ending it here is what keeps the app alive: the alternative is being killed with the
+            // allowance still held, and the install state never written.
+            onMain { end() }
+        }
+    }
+
+    private static func end() {
+        guard identifier != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(identifier)
+        identifier = .invalid
+    }
+
+    private static func onMain(_ body: @escaping () -> Void) {
+        if Thread.isMainThread {
+            body()
+        } else {
+            DispatchQueue.main.async(execute: body)
+        }
     }
 }

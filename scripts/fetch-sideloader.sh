@@ -58,7 +58,8 @@ verify_real() {
     echo "the stub text is inside $archive" >&2
     return 1
   fi
-  for marker in sideloader_check_connection sideloader_list_apps sideloader_install_app /PublicStaging createListener sidebot_apple_sign_in sidebot_apple_sign; do
+  for marker in sideloader_check_connection sideloader_list_apps sideloader_install_app sideloader_pair_host \
+                _remotepairing-pairable-host /PublicStaging createListener sidebot_apple_sign_in sidebot_apple_sign; do
     if ! grep -a -q -F "$marker" "$archive"; then
       echo "$marker is not in $archive ($size bytes)" >&2
       return 1

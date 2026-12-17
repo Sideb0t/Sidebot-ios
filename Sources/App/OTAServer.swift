@@ -210,8 +210,11 @@ final class OTAStore: ObservableObject {
                 DispatchQueue.global(qos: .userInitiated).async {
                     do {
                         // The archive root has to be `Payload/<name>.app`; zip the Payload folder keeping its name.
+                        // Stored, not deflated: iOS's installer downloads this from 127.0.0.1 over loopback, where
+                        // the bytes arrive far faster than the phone can compress 200 MB — the deflate pass was
+                        // the whole wait, and it bought nothing on a link that never leaves the device.
                         try FileManager.default.zipItem(at: payloadURL, to: stagedIPAURL, shouldKeepParent: true,
-                                                        compressionMethod: .deflate)
+                                                        compressionMethod: .none)
                         continuation.resume()
                     } catch {
                         continuation.resume(throwing: error)

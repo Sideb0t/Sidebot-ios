@@ -50,6 +50,10 @@ enum PhoneInstaller {
         guard SideloaderClient.isReal else { return .failure(noSideloader) }
         guard CertificateStore.shared.isConfigured else { return .failure(noCertificate) }
         guard SideloaderClient.pairingFile != nil else { return .failure(noPairing) }
+        // The signature and the upload are minutes on a big bundle, and the person leaves the app for the progress
+        // bar in the app switcher. Without this allowance iOS suspends the process mid-upload.
+        let releaseBackground = BackgroundRun.hold()
+        defer { releaseBackground() }
         progress?(L10n.t("Підписую ZSign…", "Signing with ZSign…"))
         switch await sign(appDir: appDir) {
         case .failure(let failure):
@@ -80,6 +84,9 @@ enum PhoneInstaller {
     static func installIPA(remoteURL: URL, progress: ((String) -> Void)? = nil) async -> Result<String, Failure> {
         guard SideloaderClient.isReal else { return .failure(noSideloader) }
         guard CertificateStore.shared.isConfigured else { return .failure(noCertificate) }
+        // The download alone is hundreds of megabytes on a big app; the allowance is shared with the steps inside.
+        let releaseBackground = BackgroundRun.hold()
+        defer { releaseBackground() }
         let fm = FileManager.default
         RuntimePaths.prepareDirectories()
         let work = RuntimePaths.imports.appendingPathComponent("phone-\(UUID().uuidString.prefix(8))", isDirectory: true)
@@ -108,6 +115,8 @@ enum PhoneInstaller {
     static func installIPA(fileURL: URL, progress: ((String) -> Void)? = nil) async -> Result<String, Failure> {
         guard SideloaderClient.isReal else { return .failure(noSideloader) }
         guard CertificateStore.shared.isConfigured else { return .failure(noCertificate) }
+        let releaseBackground = BackgroundRun.hold()
+        defer { releaseBackground() }
         let fm = FileManager.default
         let accessed = fileURL.startAccessingSecurityScopedResource()
         defer { if accessed { fileURL.stopAccessingSecurityScopedResource() } }

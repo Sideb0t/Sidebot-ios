@@ -32,3 +32,18 @@ int sideloader_install_app(const char *endpoint, const char *pairing_file, const
     (void) endpoint; (void) pairing_file; (void) app_dir;
     return stub(out, out_len, "install_app");
 }
+
+// Pairing this iPhone with itself. The stub says so instead of publishing an entry nothing answers behind.
+int sideloader_pair_host(const char *name, const char *model, const char *directory,
+                         char *out, int out_len) {
+    (void) name; (void) model; (void) directory;
+    return stub(out, out_len, "pair_host");
+}
+
+int sideloader_pair_status(char *out, int out_len) {
+    return stub(out, out_len, "pair_status");
+}
+
+int sideloader_pair_stop(char *out, int out_len) {
+    return stub(out, out_len, "pair_stop");
+}

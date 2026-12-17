@@ -164,6 +164,71 @@ enum SideloaderClient {
         return .failure(last)
     }
 
+    // MARK: Pairing this iPhone with itself
+
+    /// What the in-app pairable host (`sideloader_pair_host`) reports while Settings pairs with it.
+    struct PairState: Decodable {
+        struct Peer: Decodable {
+            var name: String
+            var model: String
+        }
+
+        /// `listening`, `connected`, `code`, `paired`, `failed` or `stopped`.
+        var state: String
+        var pin: String?
+        var port: Int?
+        var identifier: String?
+        var txt: [String: String]?
+        var error: String?
+        var file: String?
+        var running: Bool?
+        var attempts: Int?
+        var peer: Peer?
+
+        var isRunning: Bool { running ?? (state == "listening" || state == "connected" || state == "code") }
+    }
+
+    /// Opens the listener Settings connects to and answers with its port, identity and TXT records. The pair-setup
+    /// runs behind it; `pairStatus()` follows it, `pairStop()` ends it. Blocking: call it off the main thread.
+    static func pairHost(name: String, model: String, directory: String) -> Result<PairState, SideloaderFailure> {
+        guard isReal else { return .failure(SideloaderFailure(message: notLinked)) }
+        var buffer = [CChar](repeating: 0, count: 16 * 1024)
+        let code = buffer.withUnsafeMutableBufferPointer { pointer in
+            sideloader_pair_host(name, model, directory, pointer.baseAddress!, Int32(pointer.count))
+        }
+        let text = String(cString: buffer)
+        guard code == 0 else {
+            return .failure(SideloaderFailure(message: text.isEmpty ? "pair_host failed (\(code))" : text))
+        }
+        guard let data = text.data(using: .utf8), let state = try? JSONDecoder().decode(PairState.self, from: data) else {
+            return .failure(SideloaderFailure(message: text))
+        }
+        return .success(state)
+    }
+
+    /// The run's last state, or `nil` when the library is not in this build.
+    static func pairStatus() -> PairState? {
+        guard isReal else { return nil }
+        var buffer = [CChar](repeating: 0, count: 16 * 1024)
+        let code = buffer.withUnsafeMutableBufferPointer { pointer in
+            sideloader_pair_status(pointer.baseAddress!, Int32(pointer.count))
+        }
+        guard code == 0, let data = String(cString: buffer).data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(PairState.self, from: data)
+    }
+
+    /// Stops the listener and the run behind it.
+    @discardableResult
+    static func pairStop() -> PairState? {
+        guard isReal else { return nil }
+        var buffer = [CChar](repeating: 0, count: 16 * 1024)
+        let code = buffer.withUnsafeMutableBufferPointer { pointer in
+            sideloader_pair_stop(pointer.baseAddress!, Int32(pointer.count))
+        }
+        guard code == 0, let data = String(cString: buffer).data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(PairState.self, from: data)
+    }
+
     private static var notLinked: String {
         L10n.t("У цій збірці немає sideloader: лише заглушка.",
                "This build carries the sideloader stub, not the client.",

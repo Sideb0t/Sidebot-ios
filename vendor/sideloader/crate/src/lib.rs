@@ -27,6 +27,8 @@ mod error_text;
 // Apple ID sign-in, App IDs, certificates, profiles and signing: the vendored isideload crate over the same
 // account the shell tool signs in with.
 mod apple;
+// Pairing this iPhone with itself: the pairable host Settings connects to, kept in the app's own process.
+mod pair_host;
 
 /// The console of the shell tool, replaced by stderr: inside an app there is no terminal to draw on, and the C
 /// functions are called from Swift where stdout goes nowhere. The lines land in the device log.
@@ -357,6 +359,41 @@ pub extern "C" fn sidebot_apple_sign(
         }
         runtime().block_on(apple::sign(apple_id, Path::new(storage), app_path, udid, device_name, memory != 0))
     })
+}
+
+// MARK: - Pairing this iPhone with itself
+
+/// Opens the `_remotepairing-pairable-host._tcp` listener Settings connects to: binds a free port on every
+/// interface, and answers with `{"state":"listening","port":N,"identifier":"…","txt":{…}}` so Swift can publish
+/// the advertisement that carries it. The pair-setup then runs in the background; `sideloader_pair_status` follows
+/// it, and the finished record is written to `directory`.
+#[no_mangle]
+pub extern "C" fn sideloader_pair_host(
+    name: *const c_char,
+    model: *const c_char,
+    directory: *const c_char,
+    out: *mut c_char,
+    out_len: c_int,
+) -> c_int {
+    run(out, out_len, || {
+        let name = unsafe { text(name) }.unwrap_or("");
+        let model = unsafe { text(model) }.unwrap_or("");
+        let directory = unsafe { text(directory) }.unwrap_or("");
+        pair_host::start(name, model, directory)
+    })
+}
+
+/// The run's state: `{"state":"listening|connected|code|paired|failed|stopped","pin":"123 456",
+/// "error":"…","file":"…","peer":{"name":…,"model":…},"running":true}`.
+#[no_mangle]
+pub extern "C" fn sideloader_pair_status(out: *mut c_char, out_len: c_int) -> c_int {
+    run(out, out_len, || Ok(pair_host::poll()))
+}
+
+/// Stops the listener and the run behind it.
+#[no_mangle]
+pub extern "C" fn sideloader_pair_stop(out: *mut c_char, out_len: c_int) -> c_int {
+    run(out, out_len, || Ok(pair_host::stop()))
 }
 
 /// Revokes a development certificate by serial, on the app's explicit answer.

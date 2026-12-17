@@ -778,6 +778,23 @@ final class LocalBotServer {
         return reply
     }
 
+    /// What to do when the phone did not answer a pair-verify: the tunnel address first, and the honest note that
+    /// a record from another iPhone (or from another identity) is what to re-pair over.
+    @MainActor
+    private static func pairCheckHint() -> String {
+        var lines: [String] = []
+        if OTAStore.shared.hasReflector {
+            lines.append(L10n.t("Встановлення без VPN уже доступне через системний інсталятор (HTTPS-рефлектор у Налаштуваннях) — парування потрібне лише власному sideloader.",
+                                "The no-VPN install through the system installer already works (the HTTPS reflector in Settings) — the pairing is only for the in-app sideloader."))
+        } else {
+            lines.append(L10n.t("Увімкніть LocalDevVPN (10.7.0.1) — тоді адреса тунелю зʼявиться в списку вище.",
+                                "Turn on LocalDevVPN (10.7.0.1) — the tunnel address then appears in the list above."))
+        }
+        lines.append(L10n.t("Якщо файл парування лишився від іншого iPhone — натисніть «Спарувати знову»: цей iPhone спарує сам із собою.",
+                             "If the pairing file came from another iPhone, tap “Pair again”: this iPhone then pairs with itself."))
+        return "\n" + lines.joined(separator: "\n")
+    }
+
     @MainActor
     private static func certItems() -> [[String: Any]] {
         let store = CertificateStore.shared
@@ -1900,13 +1917,40 @@ final class LocalBotServer {
                 return ["ok": false, "text": failure.message]
             }
 
-        case "pair_wifi", "push_pairing":
-            let files = model.pairingFiles
-            let text = files.isEmpty
-                ? L10n.t("Файлу парування немає. Імпортуйте його в Налаштуваннях.", "There is no pairing file. Import one in Settings.")
-                : L10n.t("Файл парування: Documents/Pairing/\(files.first ?? ""). Встановлення йде через sideloader без VPN.",
-                         "Pairing file: Documents/Pairing/\(files.first ?? ""). Installation uses the sideloader without a VPN.")
-            return ["ok": !files.isEmpty, "text": text]
+        case "pair_wifi", "push_pairing", "pair_self":
+            // Two questions hide behind this button, and they get two honest answers.
+            //
+            // With no record there is nothing to check: this iPhone pairs with itself, over its own link, through
+            // the in-app PairableHost and a NetService advertisement (`PairingHost`). With a record there is nothing
+            // to pair: the answer is whether this phone still accepts it, which only pair-verify can give.
+            if action == "pair_self" || model.pairingFiles.isEmpty {
+                let job = MiniappJobs.shared.start(kind: "pair_self",
+                                                   label: L10n.t("Готую парування з самим собою…",
+                                                                 "Preparing to pair with itself…")) { report in
+                    await PairingHost.shared.run(report: report)
+                }
+                return ["ok": true, "job": job, "status": "started", "kind": "pair_self",
+                        "text": L10n.t("Готую парування з самим собою…", "Preparing to pair with itself…")]
+            }
+            let job = MiniappJobs.shared.start(kind: "pair_check",
+                                               label: L10n.t("Перевіряю звʼязок з iPhone…",
+                                                             "Checking the connection to the iPhone…")) { report in
+                report(L10n.t("Пробую адреси пристрою…", "Trying the device's addresses…"), 10)
+                // The addresses are only worth dialling once they are fresh: the RPPairing port changes between
+                // runs, and 10.7.0.1 is only first on the list when the probe says the tunnel answers.
+                if SideloaderEndpoints.needsRefresh { _ = await SideloaderEndpoints.refresh() }
+                let result = await AppleIDJobs.blocking { SideloaderClient.checkFirst() }
+                switch result {
+                case .success(let answer):
+                    let identity = answer.identity
+                    WebSettings.set("udid", identity.udid)
+                    return (true, "\(identity.name) · \(identity.model) · iOS \(identity.ios) · \(identity.udid) · \(answer.endpoint)")
+                case .failure(let failure):
+                    return (false, failure.message + Self.pairCheckHint())
+                }
+            }
+            return ["ok": true, "job": job, "status": "started", "kind": "pair_check",
+                    "text": L10n.t("Перевіряю звʼязок з iPhone…", "Checking the connection to the iPhone…")]
 
         case "provision_start":
             // The Apple ID form: a real GrandSlam sign-in through the chosen Anisette server, with the 2FA code

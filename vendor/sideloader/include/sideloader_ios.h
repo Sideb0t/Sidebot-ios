@@ -85,6 +85,27 @@ int sidebot_apple_sign(const char *apple_id, const char *storage, const char *ap
 /// Revokes a development certificate by serial.
 int sidebot_apple_revoke(const char *apple_id, const char *storage, const char *serial, char *out, int out_len);
 
+// ---- Pairing this iPhone with itself (the pairable host) ----
+//
+// iOS lists a host in Settings › Privacy & Security › Developer Mode › "Pair with …" when an
+// `_remotepairing-pairable-host._tcp` service advertises it. An app cannot send that multicast itself, so the
+// advertisement is Swift's `NetService`; the listener and the SRP pair-setup are here, in the same `PairableHost`
+// the shell sideloader's `pair` command uses.
+
+/// Binds a listener for Settings on every interface (0.0.0.0, a free port) and starts the pair-setup in the
+/// background. Writes JSON — `{"ok":true,"state":"listening","port":N,"identifier":"…","txt":{…}}` — so Swift
+/// can publish the advertisement that carries the port and the TXT records, and follow the run with
+/// `sideloader_pair_status`. The finished record is written to `directory` as
+/// `ALTPairingFile.mobiledevicepairing`.
+int sideloader_pair_host(const char *name, const char *model, const char *directory,
+                         char *out, int out_len);
+
+/// The run's state: `{"state":"listening|connected|code|paired|failed|stopped","pin":"123 456","error":"…",\n/// "file":"…","peer":{"name":…,"model":…},"running":true}`. The six digits are the code Settings asks for.
+int sideloader_pair_status(char *out, int out_len);
+
+/// Stops the listener and the run behind it.
+int sideloader_pair_stop(char *out, int out_len);
+
 #ifdef __cplusplus
 }
 #endif
