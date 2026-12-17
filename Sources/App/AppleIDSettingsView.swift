@@ -18,6 +18,7 @@ struct AppleIDSettingsView: View {
     @State private var status = ""
     @State private var text = ""
     @State private var need = ""
+    @State private var jobPct = 0
     @State private var options: [[String: String]] = []
     @State private var code = ""
     @State private var answerHint = ""
