@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The Apple ID half of Settings: sign in with the account that signs the installs, answer Apple's 2FA code or
 /// trusted-device choice, and see the session state — without hunting for the onboarding step in sidebot.html.
