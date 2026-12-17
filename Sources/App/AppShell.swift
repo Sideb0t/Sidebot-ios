@@ -569,6 +569,7 @@ struct SideBotTabBar: View {
             .shadow(color: .black.opacity(0.4), radius: 18, y: 8)
     }
 }
+
 /// The compact handle that replaces the global bar while a section is open.
 struct CompactTabHandle: View {
     let selected: SideBotTab
