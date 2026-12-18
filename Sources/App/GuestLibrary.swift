@@ -293,9 +293,11 @@ final class GuestLibrary {
     /// Decides whether this guest gets TweakLoader and makes `LCAppInfo.plist` say so. Changing either flag resets
     /// `LCPatchRevision` so the next `signApp` re-patches the executable accordingly.
     private func configureTweakInjection(at path: String) -> TweakInjectionPlan {
-        guard let (infoURL, var info) = readAppInfo(at: path) else {
+        guard let stored = readAppInfo(at: path) else {
             return TweakInjectionPlan(inject: false, paths: [])
         }
+        let infoURL = stored.url
+        var info = stored.info
         let loader = RuntimePaths.tweaks.appendingPathComponent("TweakLoader.dylib")
         let hasLoader = fm.fileExists(atPath: loader.path)
         let cantInject = boolValue(info["LCTweakLoaderCantInject"])
@@ -337,11 +339,12 @@ final class GuestLibrary {
     /// Falls back to a guest without tweak injection when the loader or a tweak could not be signed with the
     /// certificate: launching plain is better than AMFI killing the process on a foreign Team ID.
     private func disableTweakInjection(at path: String) {
-        guard let (infoURL, var info) = readAppInfo(at: path) else { return }
+        guard let stored = readAppInfo(at: path) else { return }
+        var info = stored.info
         info["dontInjectTweakLoader"] = NSNumber(value: true)
         info["dontLoadTweakLoader"] = NSNumber(value: true)
         info["LCPatchRevision"] = 0
-        writeAppInfo(info, to: infoURL)
+        writeAppInfo(info, to: stored.url)
     }
 
     private func signTweakLibraries(paths: [String]) async -> String? {
