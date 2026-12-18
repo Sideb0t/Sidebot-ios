@@ -349,7 +349,7 @@ final class GuestLibrary {
 
     private func signTweakLibraries(paths: [String]) async -> String? {
         guard !paths.isEmpty else { return nil }
-        return await withCheckedContinuation { continuation in
+        return await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
             SideBotLCRuntime.signFiles(atPaths: paths) { success, message in
                 continuation.resume(returning: success ? nil : (message ?? "ZSign failed"))
             }

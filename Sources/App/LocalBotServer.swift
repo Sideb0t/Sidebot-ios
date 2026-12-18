@@ -2718,7 +2718,7 @@ final class LocalBotServer {
         }
         let otaLabel = L10n.t("Готую встановлення без VPN…", "Preparing the no-VPN install…",
                               ru: "Готовлю установку без VPN…", de: "Bereite die Installation ohne VPN vor…")
-        let otaJobTitle = URL(string: string(body: "url"))?.lastPathComponent ?? "OTA"
+        let otaJobTitle = URL(string: string(body, "url"))?.lastPathComponent ?? "OTA"
         let job = MiniappJobs.shared.start(kind: "ota", label: otaLabel, display: otaJobTitle) { id, report in
             var appPath = sourcePath
             if appPath == nil, let downloadURL {
@@ -2986,7 +2986,7 @@ final class LocalBotServer {
         var out: [String: String] = [:]
         for pair in text.split(separator: "&") {
             let pieces = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-            let key = decode(pieces.first ?? "")
+            let key = pieces.isEmpty ? "" : decode(pieces[0])
             let value = pieces.count > 1 ? decode(pieces[1]) : ""
             if !key.isEmpty { out[key] = value }
         }
