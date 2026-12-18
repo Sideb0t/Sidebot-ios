@@ -539,6 +539,26 @@ html[data-storeview] #browseChrome{display:none!important}
   .sbStepIco{ display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; flex:0 0 18px; color:#93c5fd; }
   .sbStepIco svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   .sbStepIco.hidden{ display:none; }
+  /* #88: real bluish Liquid Glass for the progress card and job bar, with the log as darker inner glass */
+  #jobbar, #appsInstallCard{
+    background: linear-gradient(155deg, rgba(16, 26, 52, 0.58), rgba(10, 15, 32, 0.68));
+    -webkit-backdrop-filter: blur(28px) saturate(185%);
+    backdrop-filter: blur(28px) saturate(185%);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 18px 42px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+  #aiLogsWrap, #jobLogsWrap{
+    background: rgba(6, 10, 22, 0.52);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 16px;
+    padding: 8px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  #aiLogsWrap .sbLogTerm, #jobLogsWrap .sbLogTerm{
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
 </style>
 </head>
 <body>
@@ -650,11 +670,10 @@ html[data-storeview] #browseChrome{display:none!important}
         </div>
       </div>
       <div id="aiLogsWrap" class="hidden" style="margin-top:8px">
-        <pre id="aiLogs" class="sbLogTerm" style="margin:0;padding:10px 12px;max-height:150px;overflow-y:auto;background:rgba(8,12,24,.72);border:1px solid rgba(255,255,255,.1);border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05);line-height:1.45;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,255,255,.88);white-space:pre-wrap;word-break:break-word;cursor:pointer"></pre>
+        <pre id="aiLogs" class="sbLogTerm" style="margin:0;padding:2px 4px;max-height:150px;overflow-y:auto;background:transparent;border:none;border-radius:12px;box-shadow:none;line-height:1.45;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,255,255,.88);white-space:pre-wrap;word-break:break-word;cursor:pointer"></pre>
         <div class="sbLogBtns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
           <button type="button" id="aiCopyBtn" class="sbLogPill" data-i18n="copyLogBtn" style="border-radius:999px;font-weight:600;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);color:#fff;padding:7px 13px;font-size:12px;margin:0;cursor:pointer">Копіювати лог</button>
-          <button type="button" class="sbLogPill" onclick="if(window.copyBotLog)window.copyBotLog(this)" style="border-radius:999px;font-weight:600;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#fff;padding:7px 13px;font-size:12px;margin:0;cursor:pointer">bot.log</button>
-          <button type="button" id="aiDismissBtn" class="sbLogPill sbLogPillClose" style="border-radius:999px;font-weight:600;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.22);color:#fff;padding:7px 13px;font-size:12px;margin:0;cursor:pointer">✕ <span data-i18n="close">Закрити</span></button>
+          <button type="button" id="aiDismissBtn" class="sbLogPill sbLogPillClose" style="border-radius:999px;font-weight:600;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.22);color:#fff;padding:7px 13px;font-size:12px;margin:0;cursor:pointer"><span data-i18n="close">Закрити</span></button>
         </div>
       </div>
     </div>
@@ -1212,11 +1231,10 @@ html[data-storeview] #browseChrome{display:none!important}
   <div id="jobPct" class="hidden" style="margin-top:6px;font-weight:600;font-size:12px;font-variant-numeric:tabular-nums;opacity:.9;line-height:1.35;overflow-wrap:anywhere"></div>
   <a id="jobOpenLink" class="btn" href="#" style="display:none;margin-top:8px;align-items:center;justify-content:center;text-decoration:none">Відкрити встановлення</a>
   <div id="jobLogsWrap" class="hidden" style="margin-top:6px">
-    <pre id="jobLogs" class="sbLogTerm" title="Натисни, щоб скопіювати лог" style="margin:0;padding:10px 12px;max-height:150px;overflow-y:auto;background:rgba(8,12,24,.72);border:1px solid rgba(255,255,255,.1);border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05);line-height:1.45;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,255,255,.88);white-space:pre-wrap;word-break:break-word;cursor:pointer"></pre>
+    <pre id="jobLogs" class="sbLogTerm" title="Натисни, щоб скопіювати лог" style="margin:0;padding:2px 4px;max-height:150px;overflow-y:auto;background:transparent;border:none;border-radius:12px;box-shadow:none;line-height:1.45;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,255,255,.88);white-space:pre-wrap;word-break:break-word;cursor:pointer"></pre>
     <div class="sbLogBtns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
       <button type="button" id="jobCopyBtn" class="sbLogPill" data-i18n="copyLogBtn" style="border-radius:999px;font-weight:600;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);color:#fff;padding:7px 13px;font-size:12px;margin:0;cursor:pointer">Копіювати лог</button>
-      <button type="button" class="sbLogPill" onclick="if(window.copyBotLog)window.copyBotLog(this)" style="border-radius:999px;font-weight:600;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#fff;padding:7px 13px;font-size:12px;margin:0;cursor:pointer">bot.log</button>
-      <button type="button" id="jobDismissBtn" class="sbLogPill sbLogPillClose" style="border-radius:999px;font-weight:600;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.22);color:#fff;padding:7px 13px;font-size:12px;margin:0;cursor:pointer">✕ <span data-i18n="close">Закрити</span></button>
+      <button type="button" id="jobDismissBtn" class="sbLogPill sbLogPillClose" style="border-radius:999px;font-weight:600;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.22);color:#fff;padding:7px 13px;font-size:12px;margin:0;cursor:pointer"><span data-i18n="close">Закрити</span></button>
     </div>
   </div>
   <div id="job2fa" class="hidden">
@@ -3458,25 +3476,49 @@ function sbStepIcon(iconEl, phase, text, doneState, failed){
 window.sbStepIcon = sbStepIcon;
 function copyJobLogs(){
   var txt = (el('aiLogs') && el('aiLogs').textContent) || (el('jobLogs') && el('jobLogs').textContent) || '';
-  if(!txt) return;
-  var copied = false;
-  try{
-    var ta = document.createElement('textarea');
-    ta.value = txt;
-    ta.setAttribute('readonly', '');
-    ta.style.cssText = 'position:fixed;top:0;left:0;width:2px;height:2px;font-size:16px;opacity:0.01';
-    document.body.appendChild(ta);
-    ta.focus();
-    ta.select();
-    ta.setSelectionRange(0, txt.length);
-    copied = document.execCommand('copy');
-    document.body.removeChild(ta);
-  }catch(e){}
-  if(copied){
-    toast(T('logCopied'));
-  } else if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(txt).then(function(){ toast(T('logCopied')); }).catch(function(){ toast(T('copyFailed'), true); });
+  function fallbackCopy(t){
+    try{
+      var ta = document.createElement('textarea');
+      ta.value = t;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:0;width:2px;height:2px;font-size:16px;opacity:0.01';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, t.length);
+      var ok = false;
+      try{ ok = document.execCommand('copy'); }catch(_e){}
+      document.body.removeChild(ta);
+      return ok;
+    }catch(e){ return false; }
   }
+  function writeClipboard(t){
+    if(!t) return;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t).then(function(){ toast(T('logCopied')); }).catch(function(){
+        if(fallbackCopy(t)) toast(T('logCopied')); else toast(T('copyFailed'), true);
+      });
+    } else if(fallbackCopy(t)){
+      toast(T('logCopied'));
+    } else {
+      toast(T('copyFailed'), true);
+    }
+  }
+  /* #88: one button copies the card's log AND bot.log together */
+  fetch('/miniapp-botlog', {cache:'no-store'}).then(function(r){
+    return r.ok ? r.text() : '';
+  }).then(function(bt){
+    var part = (bt || '').replace(/\s+$/, '');
+    var out = '';
+    if(txt && part) out = txt + '\n\n--- bot.log ---\n' + part.slice(-3000);
+    else if(part) out = part.slice(-3500);
+    else out = txt;
+    if(!out){ toast(T('copyFailed'), true); return; }
+    writeClipboard(out);
+  }).catch(function(){
+    if(txt) writeClipboard(txt);
+    else toast(T('copyFailed'), true);
+  });
 }
 if(el('jobLogs')) el('jobLogs').addEventListener('click', copyJobLogs);
 if(el('jobCopyBtn')) el('jobCopyBtn').addEventListener('click', copyJobLogs);
