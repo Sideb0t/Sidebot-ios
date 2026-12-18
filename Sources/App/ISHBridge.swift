@@ -159,6 +159,17 @@ final class ISHBridge {
         return boot()
     }
 
+    /// Makes sure the guest tools this build expects exist in an already-unpacked rootfs too: a fresh rootfs has
+    /// `/usr/local/bin/minis-bonjour` from the bundled zip, but a phone that unzipped an older build keeps its old
+    /// `Documents/alpine-rootfs`. Written as root inside the guest from the bundled script (base64, one line).
+    func installGuestToolsIfNeeded() async {
+        guard booted else { return }
+        guard let url = Bundle.main.url(forResource: "minis-bonjour", withExtension: "sh"),
+              let script = try? String(contentsOf: url, encoding: .utf8), !script.isEmpty else { return }
+        let encoded = Data(script.utf8).base64EncodedString()
+        _ = await run("mkdir -p /usr/local/bin && echo '\(encoded)' | base64 -d > /usr/local/bin/minis-bonjour && chmod 755 /usr/local/bin/minis-bonjour")
+    }
+
     func setTerminalSize(columns: Int32 = 120, rows: Int32 = 40) {
         guard let kernel else { return }
         let selector = NSSelectorFromString("setTerminalSize:rows:")

@@ -19,6 +19,10 @@ struct CatalogEntry: Identifiable {
     let description: String
     let sourceName: String
     let sourceURL: String
+    let date: String
+    let category: String
+    let shots: [String]
+    let whatsNew: String
 
     var payload: [String: Any] {
         [
@@ -34,6 +38,36 @@ struct CatalogEntry: Identifiable {
             "sourceName": sourceName,
             "sourceURL": sourceURL,
         ]
+    }
+
+    /// The card shape the SideBot page reads (the same keys Minis' `_miniapp_app_card` gives): `bundle`, `name`,
+    /// `version`, `icon` (the local proxy path when the icon is remote — COEP blocks a plain cross-origin image),
+    /// `date`, `size` as a formatted string, `source`, `desc`, `shots`, `cat`.
+    var card: [String: Any] {
+        let format = ByteCountFormatter()
+        format.countStyle = .file
+        var row: [String: Any] = [
+            "id": id,
+            "name": name,
+            "dev": developer,
+            "bundle": bundleID,
+            "version": version,
+            "icon": icon,
+            "url": downloadURL,
+            "desc": description,
+            "source": sourceName,
+            "sourceName": sourceName,
+            "sourceURL": sourceURL,
+            "date": date,
+            "cat": category,
+            "shots": shots,
+            "whats_new": whatsNew,
+            "size": size > 0 ? format.string(fromByteCount: size) : "",
+            "bytes": size,
+            "first": String(name.prefix(1)).uppercased(),
+        ]
+        if WebAppIDs.isRAM(bundleID) { row["ram"] = true }
+        return row
     }
 }
 
@@ -72,12 +106,25 @@ final class CatalogStore {
     private(set) var cachedEntries: [CatalogEntry] = []
     /// News entries from the last loaded feeds, shown on the page's News screen.
     private(set) var cachedNews: [CatalogNews] = []
+    private(set) var hasLoaded = false
+    /// The default sources, in the same order as Open Minis: the SideBot source first, then the popular repo
+    /// catalogs (POPULAR_DEFAULT_SOURCES in builds/testrepo62/src/telegram_iloader_bot.py).
     private let builtins: [CatalogSource] = [
         // #84: our own source first — SideBot Lite and SideBot (Full) straight from sidebot-dl.
         CatalogSource(url: "https://sidebot-dl.sidebot.workers.dev/repo.json", name: "SideBot"),
-        CatalogSource(url: "https://apps.sidestore.io/", name: "Official catalog"),
-        CatalogSource(url: "https://cdn.altstore.io/file/altstore/apps.json", name: "Second catalog"),
+        CatalogSource(url: "https://itslevii.dev/repo.json", name: "itslevii.dev"),
         CatalogSource(url: "https://apps.blackpaw.studio/source.json", name: "Blackpaw Studio"),
+        CatalogSource(url: "https://ipa.cypwn.xyz/cypwn.json", name: "CyPwn IPA Library"),
+        CatalogSource(url: "https://community-apps.sidestore.io/sidecommunity.json", name: "SideStore Community"),
+        CatalogSource(url: "https://apps.altstore.io", name: "Official AltStore"),
+        CatalogSource(url: "https://wuxu1.github.io/wuxu-complete-plus.json", name: "WuXu's Library++"),
+        CatalogSource(url: "https://quarksources.github.io/quantumsource++.json", name: "Quantum Source++"),
+        CatalogSource(url: "https://raw.githubusercontent.com/Sami-Wali/ryP0-repository/main/repo.json", name: "ryP0 Repository"),
+        CatalogSource(url: "https://raw.githubusercontent.com/kolbicz/WQFiles/main/source.json", name: "WQ Files"),
+        CatalogSource(url: "https://alt.getutm.app", name: "UTM Repository"),
+        CatalogSource(url: "https://provenance-emu.com/apps.json", name: "Provenance EMU"),
+        CatalogSource(url: "https://altstore.oatmealdome.me", name: "OatmealDome (DolphiniOS)"),
+        CatalogSource(url: "https://randomblock1.com/altstore/apps.json", name: "RandomBlock"),
     ]
 
     static func normalize(_ raw: String) -> String? {
@@ -178,6 +225,30 @@ final class CatalogStore {
         URL(string: url)?.host ?? url
     }
 
+    /// The first load at launch: a no-op once the feeds have been read.
+    func loadIfNeeded() async {
+        if hasLoaded { return }
+        _ = await load()
+    }
+
+    /// The latest dated entries, newest first — the «Свіжі оновлення» hero and list on the News tab.
+    func recentUpdates(limit: Int = 15) -> [[String: Any]] {
+        var dated: [(String, CatalogEntry)] = []
+        for entry in cachedEntries where !entry.date.isEmpty { dated.append((entry.date, entry)) }
+        dated.sort { $0.0 > $1.0 }
+        var seen = Set<String>()
+        var rows: [[String: Any]] = []
+        for (_, entry) in dated {
+            let key = entry.bundleID.isEmpty ? entry.name.lowercased() : entry.bundleID
+            guard seen.insert(key).inserted else { continue }
+            var card = entry.card
+            card["desc"] = entry.description
+            rows.append(card)
+            if rows.count >= limit { break }
+        }
+        return rows
+    }
+
     /// Fetches every source concurrently and returns one deduplicated, name-sorted list.
     func load() async -> CatalogLoadResult {
         let sources = self.sources
@@ -214,6 +285,7 @@ final class CatalogStore {
         result.news = collectedNews
         cachedEntries = result.apps
         cachedNews = collectedNews
+        hasLoaded = true
         return result
     }
 
@@ -237,8 +309,10 @@ final class CatalogStore {
             let news = (object["news"] as? [[String: Any]] ?? []).compactMap { item -> CatalogNews? in
                 let title = (item["title"] as? String) ?? (item["name"] as? String) ?? ""
                 guard !title.isEmpty else { return nil }
-                let caption = (item["caption"] as? String) ?? (item["content"] as? String) ?? ""
-                let date = (item["date"] as? String) ?? (item["published"] as? String) ?? ""
+                let caption = (item["caption"] as? String) ?? (item["content"] as? String)
+                    ?? (item["body"] as? String) ?? (item["description"] as? String) ?? ""
+                let date = (item["date"] as? String) ?? (item["published"] as? String)
+                    ?? (item["date"] as? String) ?? ""
                 return CatalogNews(title: title, caption: caption, date: date)
             }
             return (source, apps, news, nil)
@@ -270,10 +344,20 @@ final class CatalogStore {
 
         let bundle = (app["bundleIdentifier"] as? String) ?? ""
         let version = (latest["version"] as? String) ?? (app["version"] as? String) ?? ""
-        let size = (latest["size"] as? NSNumber)?.int64Value ?? 0
+        let size = (latest["size"] as? NSNumber)?.int64Value ?? (app["size"] as? NSNumber)?.int64Value ?? 0
         var icon = ""
         if let raw = app["iconURL"] as? String, let resolved = resolve(raw, against: source.url) {
-            icon = resolved
+            icon = iconProxy(resolved)
+        }
+        let date = (latest["date"] as? String) ?? (app["versionDate"] as? String) ?? ""
+        let category = (app["category"] as? String) ?? ""
+        let whatsNew = (latest["localizedDescription"] as? String) ?? (latest["notes"] as? String) ?? ""
+        var shots: [String] = []
+        let rawShots: [Any] = (app["screenshotURLs"] as? [Any]) ?? (app["screenshots"] as? [Any]) ?? []
+        for item in rawShots {
+            let raw = (item as? String) ?? ((item as? [String: Any])?["imageURL"] as? String) ?? ""
+            if !raw.isEmpty, let resolved = resolve(raw, against: source.url) { shots.append(resolved) }
+            if shots.count >= 6 { break }
         }
         let description = (app["subtitle"] as? String)
             ?? (latest["localizedDescription"] as? String)
@@ -290,7 +374,24 @@ final class CatalogStore {
                             downloadURL: downloadURL,
                             description: description,
                             sourceName: feedName,
-                            sourceURL: source.url)
+                            sourceURL: source.url,
+                            date: date,
+                            category: category,
+                            shots: shots,
+                            whatsNew: whatsNew)
+    }
+
+    /// A remote icon goes through the local server's `/miniapp-icon` proxy: the page's responses carry
+    /// `Cross-Origin-Embedder-Policy: require-corp` (for WebAssembly guests), which blocks a plain cross-origin
+    /// image in WKWebView. Same-origin proxy requests load every catalog icon (in Browse, News and Search).
+    private static func iconProxy(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return "" }
+        if trimmed.hasPrefix("/") { return trimmed }
+        guard trimmed.lowercased().hasPrefix("http://") || trimmed.lowercased().hasPrefix("https://") else { return "" }
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
+        let encoded = trimmed.addingPercentEncoding(withAllowedCharacters: allowed) ?? trimmed
+        return "/miniapp-icon?u=\(encoded)"
     }
 
     private static func resolve(_ raw: String, against base: String) -> String? {

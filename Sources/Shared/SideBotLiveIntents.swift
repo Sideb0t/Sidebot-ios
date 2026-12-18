@@ -2,6 +2,12 @@ import ActivityKit
 import AppIntents
 import Foundation
 
+/// The app-side action the Live Activity's «Оновити всі» button runs. The intent lives in Shared (the widget
+/// extension compiles it too), while `SideBotModel` lives only in the app, so the app installs this hook at launch.
+enum SideBotActivityActions {
+    static var onRefreshAll: (@MainActor () async -> String?)?
+}
+
 /// «Оновити» on the Live Activity: re-reads the signature profile inside the bundle, refreshes the days-left and the
 /// countdown to lift-off, and redraws every SideBot activity. LiveActivityIntent runs in the app's process.
 @available(iOS 17.0, *)
@@ -36,53 +42,48 @@ struct RefreshSignatureIntent: LiveActivityIntent {
     }
 }
 
-/// The four directions of the snake game, as an AppEnum for the intent parameter.
-enum SnakeDirection: String, AppEnum {
-    case up
-    case right
-    case down
-    case left
-
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Напрямок"
-    static var caseDisplayRepresentations: [SnakeDirection: DisplayRepresentation] = [
-        .up: DisplayRepresentation(title: "Вгору"),
-        .right: DisplayRepresentation(title: "Праворуч"),
-        .down: DisplayRepresentation(title: "Вниз"),
-        .left: DisplayRepresentation(title: "Ліворуч"),
-    ]
-
-    var code: Int {
-        switch self {
-        case .up: return 0
-        case .right: return 1
-        case .down: return 2
-        case .left: return 3
-        }
-    }
-}
-
-/// One step of the snake in the Live Activity: the head moves one cell and eats the bitten apple.
+/// «Оновити всі» on the Live Activity / Dynamic Island when nothing is installing: runs `refresh_all` (the same
+/// work as the `sidebot://refresh-all` deep link and the Shortcuts action) and redraws the activity with the new
+/// certificate days.
 @available(iOS 17.0, *)
-struct SnakeMoveIntent: LiveActivityIntent {
-    static var title: LocalizedStringResource = "Крок змійки"
-    static var description = IntentDescription("Рухає змійку в Live Activity до надкушеного яблука.")
+struct RefreshAllFromActivityIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Оновити всі"
+    static var description = IntentDescription("Перепідписує встановлені додатки й оновлює дні сертифіката.")
     static var openAppWhenRun: Bool = false
-
-    @Parameter(title: "Напрямок")
-    var direction: SnakeDirection
 
     init() {}
 
-    init(direction: SnakeDirection) {
-        self.direction = direction
-    }
-
-    func perform() async throws -> some IntentResult {
-        for activity in Activity<SideBotActivityAttributes>.activities {
-            let state = activity.content.state
-            let moved = SideBotSnake.step(state, direction: direction.code)
-            await activity.update(ActivityContent(state: moved, staleDate: Date().addingTimeInterval(900)))
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        var text: String?
+        if let action = SideBotActivityActions.onRefreshAll {
+            text = await action()
         }
-        return .result()
+        // If the app had not installed the hook yet (a freshly started process), give it one short moment.
+        if text == nil {
+            for _ in 0..<10 {
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                if let action = SideBotActivityActions.onRefreshAll {
+                    text = await action()
+                    break
+                }
+            }
+        }
+        let info = ProfileExpiry.current()
+        let days = info?.days ?? SideBotSharedState.read().certificateDays
+        let expiry = info?.expiresAt ?? SideBotSharedState.read().expiresAt
+        for activity in Activity<SideBotActivityAttributes>.activities {
+            var state = activity.content.state
+            state.certificateDays = days
+            state.expiresAt = expiry
+            state.installName = nil
+            state.installPct = nil
+            state.installEta = nil
+            state.updatedAt = Date()
+            await activity.update(ActivityContent(state: state, staleDate: Date().addingTimeInterval(900)))
+        }
+        let reply = text ?? (days >= 0
+            ? L10n.t("Залишилось \(days) дн.", "\(days) d left")
+            : L10n.t("Відкрийте SideBot, щоб оновити всі додатки.", "Open SideBot to refresh every app."))
+        return .result(dialog: IntentDialog(stringLiteral: reply))
     }
 }

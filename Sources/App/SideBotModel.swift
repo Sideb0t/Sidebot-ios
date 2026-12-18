@@ -125,6 +125,12 @@ final class SideBotModel: ObservableObject {
             self?.objectWillChange.send()
         }
         updateLiveActivity()
+        // The Live Activity's «Оновити всі» button runs in this process: hand it the real refresh_all action.
+        SideBotActivityActions.onRefreshAll = { [weak self] in
+            guard let self else { return nil }
+            await self.refreshAll()
+            return self.statusLine
+        }
 
         // The deferred half: each of these is a disk walk, a keychain read or a wait on the sideloader's socket, and
         // each answer comes back to the main actor on its own. `refreshInstalled` and `DeviceAppsStore.reload` do
@@ -381,21 +387,30 @@ final class SideBotModel: ObservableObject {
         }
     }
 
-    /// Downloads an .ipa (deep link / Shortcut) and installs it.
-    func install(remoteURL: URL, bundleHint: String? = nil, nameHint: String? = nil) async -> String? {
+    /// Downloads an .ipa (deep link / Shortcut / the page's Overview install) and installs it into the container.
+    /// `update` carries the streaming download's text, percent, ETA seconds and MB/s while it runs.
+    func install(remoteURL: URL, bundleHint: String? = nil, nameHint: String? = nil,
+                 update: ((String, Int?, Double?, Double?) -> Void)? = nil) async -> String? {
         busy = true
-        defer { busy = false }
+        defer {
+            busy = false
+            LiveActivityManager.shared.clearInstall()
+        }
         do {
             statusLine = L10n.t("Завантажую \(remoteURL.absoluteString)…", "Downloading \(remoteURL.absoluteString)…", ru: "Загружаю \(remoteURL.absoluteString)…", de: "\(remoteURL.absoluteString) wird geladen…")
-            let (temp, response) = try await URLSession.shared.download(from: remoteURL)
-            if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-                return L10n.t("Сервер повернув код \(http.statusCode).", "The server returned \(http.statusCode).", ru: "Сервер вернул код \(http.statusCode).", de: "Der Server hat den Code \(http.statusCode) zurückgegeben.")
-            }
+            let display = (nameHint?.isEmpty == false ? nameHint! : remoteURL.lastPathComponent)
+            LiveActivityManager.shared.updateInstall(name: display, pct: 0, eta: nil)
             let name = nameHint?.isEmpty == false ? nameHint! : (bundleHint ?? "download")
             let local = RuntimePaths.imports.appendingPathComponent("\(name)-\(UUID().uuidString.prefix(8)).ipa")
             try? FileManager.default.removeItem(at: local)
-            try FileManager.default.moveItem(at: temp, to: local)
-            return await install(fileURL: local)
+            let downloader = RemoteDownloader(label: display, destination: local) { line, pct, eta, speed in
+                self.statusLine = line
+                update?(line, pct, eta, speed)
+            }
+            try await downloader.start(from: remoteURL)
+            let result = await install(fileURL: local)
+            try? FileManager.default.removeItem(at: local)
+            return result
         } catch {
             return error.localizedDescription
         }
@@ -493,12 +508,16 @@ final class SideBotModel: ObservableObject {
             return
         }
         statusLine = L10n.t("Перепідписую всі додатки…", "Re-signing every app…")
+        LiveActivityManager.shared.updateInstall(name: L10n.t("Оновлення додатків", "Updating apps"), pct: 0, eta: nil)
         let result = await library.signAll { done, total in
             Task { @MainActor in
                 self.statusLine = L10n.t("Підписано \(done) з \(total)…", "Signed \(done) of \(total)…", ru: "Подписан \(done) с \(total)…", de: "Unterzeichnet \(done) mit \(total)...")
+                let pct = total > 0 ? Int(Double(done) * 100.0 / Double(total)) : 0
+                LiveActivityManager.shared.updateInstall(name: L10n.t("Оновлення додатків", "Updating apps"), pct: pct, eta: nil)
             }
         }
         refreshInstalled()
+        LiveActivityManager.shared.clearInstall()
         if result.failures.isEmpty {
             statusLine = L10n.t("Оновлено \(result.signed) додатків.", "Refreshed \(result.signed) app(s).", ru: "Обновлены \(result.signed) приложений.", de: "\(result.signed) der Anhänge aktualisiert.")
         } else {
@@ -515,8 +534,6 @@ final class SideBotModel: ObservableObject {
                                   body: L10n.t("Режим утримання: \(mode.title)", "Keep-alive mode: \(mode.title)", ru: "Режим содержания: \(mode.title)", de: "Wartungsmodus: \(mode.title)"))
         statusLine = L10n.t("Утримання фону: \(mode.title)", "Background keep-alive: \(mode.title)", ru: "Содержание фона: \(mode.title)", de: "Beibehaltung des Hintergrunds: \(mode.title)")
         updateLiveActivity()
-        // «Фон ON» is what lets the one-step-a-second snake keep running while the app is away.
-        LiveActivityManager.shared.syncAutoStep()
     }
 
     // MARK: Deep links

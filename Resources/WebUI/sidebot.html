@@ -7248,130 +7248,130 @@ if(!S.loaded){ refreshState(); }
 (function(){
   var OB_TXT = {
     uk: {
-      reopen: '🧭 Початкове налаштування (Setup)',
+      reopen: 'Початкове налаштування (Setup)',
       wTitle: 'Вітаємо в SideBot',
       wDesc: 'Налаштуємо все за 4 короткі кроки: файл пари, VPN та Apple ID — як у SideBot.',
       start: 'Почати',
       pTitle: 'Файл спарювання (Pairing File)',
       pDesc: 'Потрібен для встановлення та оновлення додатків на твоєму iPhone без компʼютера.',
-      pOk: '✅ Файл пари (rp_pairing_file.plist) уже збережено.',
+      pOk: 'Файл пари (rp_pairing_file.plist) уже збережено.',
       pMissing: 'Файл пари ще не додано. Завантаж .mobiledevicepairing або .plist з Файлів.',
-      pUpload: '📁 Імпортувати файл пари',
-      pWifi: 'Pairing',
-      pCell: '📶 Cellular Pairing (5G)',
-      pWait: '⏳ Очікую підтвердження на iPhone...',
-      pUploading: '⏳ Завантаження...',
-      pBad: '❌ Невалідний файл пари.',
+      pUpload: 'Імпортувати файл пари',
+      pWifi: 'Wi-Fi Pairing',
+      pCell: 'Cellular Pairing (5G)',
+      pWait: 'Очікую підтвердження на iPhone...',
+      pUploading: 'Завантаження...',
+      pBad: 'Невалідний файл пари.',
       vTitle: 'VPN (10.7.0.1)',
       vDesc: 'Для підключення до iPhone через петлю 10.7.0.1 увімкни VPN або VPN.',
-      vCheck: '🔍 Перевірити 10.7.0.1:49152',
-      vChecking: '⏳ Перевіряю...',
-      vOk: '✅ 10.7.0.1:49152 відповідає — VPN активний!',
-      vFail: '⚠️ Не відповідає. Увімкни VPN і перевір ще раз (можна налаштувати пізніше).',
+      vCheck: 'Перевірити 10.7.0.1:49152',
+      vChecking: 'Перевіряю...',
+      vOk: '10.7.0.1:49152 відповідає — VPN активний!',
+      vFail: 'Не відповідає. Увімкни VPN і перевір ще раз (можна налаштувати пізніше).',
       aTitle: 'Apple ID',
       aDesc: 'Додай Apple ID, яким підписуватимуться додатки. Пароль зберігається лише локально.',
-      aOk: '✅ Профіль підключено: ',
+      aOk: 'Профіль підключено: ',
       aMissing: 'Профіль Apple ID ще не додано.',
-      aAdd: '🔑 Додати Apple ID',
+      aAdd: 'Додати Apple ID',
       cTitle: 'Усе готово!',
       cDesc: 'Тепер можна качати, підписувати та ставити додатки прямо з телефону.',
-      finish: '🚀 Відкрити SideBot',
+      finish: 'Відкрити SideBot',
       next: 'Далі',
       skip: 'Налаштувати пізніше'
     },
     ru: {
-      reopen: '🧭 Начальная настройка (Setup)',
+      reopen: 'Начальная настройка (Setup)',
       wTitle: 'Добро пожаловать в SideBot',
       wDesc: 'Настроим всё за 4 коротких шага: файл спаривания, VPN и Apple ID — как в SideBot.',
       start: 'Начать',
       pTitle: 'Файл спаривания (Pairing File)',
       pDesc: 'Нужен для установки и обновления приложений на iPhone без компьютера.',
-      pOk: '✅ Файл спаривания (rp_pairing_file.plist) уже сохранён.',
+      pOk: 'Файл спаривания (rp_pairing_file.plist) уже сохранён.',
       pMissing: 'Файл спаривания ещё не добавлен. Загрузи .mobiledevicepairing или .plist.',
-      pUpload: '📁 Импортировать файл',
-      pWifi: '📡 Wi-Fi Pairing',
-      pCell: '📶 Cellular Pairing (5G)',
-      pWait: '⏳ Ожидаю подтверждения на iPhone...',
-      pUploading: '⏳ Загрузка...',
-      pBad: '❌ Неверный файл спаривания.',
+      pUpload: 'Импортировать файл',
+      pWifi: 'Wi-Fi Pairing',
+      pCell: 'Cellular Pairing (5G)',
+      pWait: 'Ожидаю подтверждения на iPhone...',
+      pUploading: 'Загрузка...',
+      pBad: 'Неверный файл спаривания.',
       vTitle: 'VPN (10.7.0.1)',
       vDesc: 'Для связи с iPhone через 10.7.0.1 включи VPN или VPN.',
-      vCheck: '🔍 Проверить 10.7.0.1:49152',
-      vChecking: '⏳ Проверяю...',
-      vOk: '✅ 10.7.0.1:49152 отвечает — VPN активен!',
-      vFail: '⚠️ Не отвечает. Включи VPN и проверь снова (можно позже).',
+      vCheck: 'Проверить 10.7.0.1:49152',
+      vChecking: 'Проверяю...',
+      vOk: '10.7.0.1:49152 отвечает — VPN активен!',
+      vFail: 'Не отвечает. Включи VPN и проверь снова (можно позже).',
       aTitle: 'Apple ID',
       aDesc: 'Добавь Apple ID для подписи приложений. Пароль хранится только локально.',
-      aOk: '✅ Профиль подключён: ',
+      aOk: 'Профиль подключён: ',
       aMissing: 'Профиль Apple ID ещё не добавлен.',
-      aAdd: '🔑 Добавить Apple ID',
+      aAdd: 'Добавить Apple ID',
       cTitle: 'Всё готово!',
       cDesc: 'Теперь можно скачивать, подписывать и ставить приложения прямо с телефона.',
-      finish: '🚀 Открыть SideBot',
+      finish: 'Открыть SideBot',
       next: 'Далее',
       skip: 'Настроить позже'
     },
     en: {
-      reopen: '🧭 Setup Wizard',
+      reopen: 'Setup Wizard',
       wTitle: 'Welcome to SideBot',
       wDesc: 'Let’s set up your pairing file, VPN, and Apple ID in 4 quick steps — just like SideBot.',
       start: 'Get Started',
       pTitle: 'Pairing File',
       pDesc: 'Required to install and refresh apps directly on your iPhone without a PC.',
-      pOk: '✅ Pairing file (rp_pairing_file.plist) is already saved.',
+      pOk: 'Pairing file (rp_pairing_file.plist) is already saved.',
       pMissing: 'No pairing file found yet. Import your .mobiledevicepairing or .plist file.',
-      pUpload: '📁 Import Pairing File',
-      pWifi: '📡 Wi-Fi Pairing',
-      pCell: '📶 Cellular Pairing (5G)',
-      pWait: '⏳ Waiting for iPhone pairing...',
-      pUploading: '⏳ Uploading...',
-      pBad: '❌ Invalid pairing file.',
+      pUpload: 'Import Pairing File',
+      pWifi: 'Wi-Fi Pairing',
+      pCell: 'Cellular Pairing (5G)',
+      pWait: 'Waiting for iPhone pairing...',
+      pUploading: 'Uploading...',
+      pBad: 'Invalid pairing file.',
       vTitle: 'VPN (10.7.0.1)',
       vDesc: 'Turn on VPN or VPN on your iPhone so SideBot can reach 10.7.0.1:49152.',
-      vCheck: '🔍 Check 10.7.0.1:49152',
-      vChecking: '⏳ Checking...',
-      vOk: '✅ 10.7.0.1:49152 is reachable — VPN is active!',
-      vFail: '⚠️ Not reachable yet. Turn on VPN and try again (or skip for now).',
+      vCheck: 'Check 10.7.0.1:49152',
+      vChecking: 'Checking...',
+      vOk: '10.7.0.1:49152 is reachable — VPN is active!',
+      vFail: 'Not reachable yet. Turn on VPN and try again (or skip for now).',
       aTitle: 'Apple ID',
       aDesc: 'Sign in with an Apple ID to sign your apps. Credentials stay local.',
-      aOk: '✅ Profile connected: ',
+      aOk: 'Profile connected: ',
       aMissing: 'No Apple ID profile added yet.',
-      aAdd: '🔑 Sign In with Apple ID',
+      aAdd: 'Sign In with Apple ID',
       cTitle: 'You’re All Set!',
       cDesc: 'You can now browse, sign, and sideload apps straight from your iPhone.',
-      finish: '🚀 Open SideBot',
+      finish: 'Open SideBot',
       next: 'Continue',
       skip: 'Set Up Later'
     },
     de: {
-      reopen: '🧭 Einrichtungsassistent',
+      reopen: 'Einrichtungsassistent',
       wTitle: 'Willkommen bei SideBot',
       wDesc: 'Richten wir Pairing-Datei, VPN und Apple ID in 4 kurzen Schritten ein — wie bei SideBot.',
       start: 'Los geht’s',
       pTitle: 'Pairing-Datei',
       pDesc: 'Wird benötigt, um Apps direkt auf dem iPhone ohne PC zu installieren.',
-      pOk: '✅ Pairing-Datei (rp_pairing_file.plist) ist vorhanden.',
+      pOk: 'Pairing-Datei (rp_pairing_file.plist) ist vorhanden.',
       pMissing: 'Noch keine Pairing-Datei. Importiere deine .mobiledevicepairing oder .plist.',
-      pUpload: '📁 Pairing-Datei importieren',
-      pWifi: '📡 Wi-Fi Pairing',
-      pCell: '📶 Cellular Pairing (5G)',
-      pWait: '⏳ Warte auf iPhone-Bestätigung...',
-      pUploading: '⏳ Wird hochgeladen...',
-      pBad: '❌ Ungültige Pairing-Datei.',
+      pUpload: 'Pairing-Datei importieren',
+      pWifi: 'Wi-Fi Pairing',
+      pCell: 'Cellular Pairing (5G)',
+      pWait: 'Warte auf iPhone-Bestätigung...',
+      pUploading: 'Wird hochgeladen...',
+      pBad: 'Ungültige Pairing-Datei.',
       vTitle: 'VPN (10.7.0.1)',
       vDesc: 'Aktiviere VPN oder VPN auf deinem iPhone für 10.7.0.1:49152.',
-      vCheck: '🔍 10.7.0.1:49152 prüfen',
-      vChecking: '⏳ Prüfe...',
-      vOk: '✅ 10.7.0.1:49152 erreichbar — VPN ist aktiv!',
-      vFail: '⚠️ Nicht erreichbar. Aktiviere VPN und prüfe erneut.',
+      vCheck: '10.7.0.1:49152 prüfen',
+      vChecking: 'Prüfe...',
+      vOk: '10.7.0.1:49152 erreichbar — VPN ist aktiv!',
+      vFail: 'Nicht erreichbar. Aktiviere VPN und prüfe erneut.',
       aTitle: 'Apple ID',
       aDesc: 'Melde dich mit einer Apple ID zum Signieren an. Alles bleibt lokal.',
-      aOk: '✅ Profil verbunden: ',
+      aOk: 'Profil verbunden: ',
       aMissing: 'Noch kein Apple-ID-Profil hinzugefügt.',
-      aAdd: '🔑 Mit Apple ID anmelden',
+      aAdd: 'Mit Apple ID anmelden',
       cTitle: 'Alles bereit!',
       cDesc: 'Du kannst Apps jetzt direkt auf deinem iPhone laden und installieren.',
-      finish: '🚀 SideBot öffnen',
+      finish: 'SideBot öffnen',
       next: 'Weiter',
       skip: 'Später einrichten'
     }
@@ -7417,14 +7417,42 @@ if(!S.loaded){ refreshState(); }
     var team = c ? (c.team || '') : ((fromPage && fromPage.a) || '');
     return { configured: configured, days: days, team: team };
   }
+  if(!document.getElementById('obSvgCss')){
+    var _obStyle = document.createElement('style');
+    _obStyle.id = 'obSvgCss';
+    _obStyle.textContent = '.ob-svg{vertical-align:-3px;flex:none}.ob-btn .ob-svg,.ob-lang .ob-svg,.ob-card .ob-svg,.ob-link .ob-svg{margin-right:6px;vertical-align:-3px}.ob-badge .ob-svg{margin-right:0}';
+    document.head.appendChild(_obStyle);
+  }
+  function obSvg(name, size){
+    var I = {
+      link: '<path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 5"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19"/>',
+      checkCircle: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9"/>',
+      alert: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+      wifi: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><path d="M12 20h.01"/>',
+      folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+      refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
+      download: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/>',
+      trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
+      shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>',
+      search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+      key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L19 4"/><path d="M15 8l3 3"/><path d="M18 5l2 2"/>',
+      phone: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
+      save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M7 3v6h8V3"/><path d="M7 21v-7h10v7"/>',
+      bag: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+      doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+      play: '<path d="M7 4l13 8-13 8z"/>'
+    };
+    var s = size || 16;
+    return '<svg class="ob-svg" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(I[name]||I.doc)+'</svg>';
+  }
   function renderObSigning(){
     var cert = obCert();
     var status = cert.configured
-      ? '✅ ' + _l4('Сертифікат імпортовано','Сертификат импортирован','Zertifikat importiert','Certificate imported')
+      ? obSvg('checkCircle') + ' ' + _l4('Сертифікат імпортовано','Сертификат импортирован','Zertifikat importiert','Certificate imported')
         + (cert.team ? ' · Team ' + esc(cert.team) : '')
         + (cert.days >= 0 ? ' · ' + cert.days + _l4(' дн.',' дн.',' T.',' d') : '')
-      : '⚠️ ' + _l4('Сертифікат ще не імпортовано.','Сертификат ещё не импортирован.','Zertifikat noch nicht importiert.','No certificate imported yet.');
-    body.innerHTML = '<div class="ob-badge">📄</div>'
+      : obSvg('alert') + ' ' + _l4('Сертифікат ще не імпортовано.','Сертификат ещё не импортирован.','Zertifikat noch nicht importiert.','No certificate imported yet.');
+    body.innerHTML = '<div class="ob-badge">' + obSvg('doc', 28) + '</div>'
       + '<h2 class="ob-title">' + _l4('Підпис у SideBot.ipa','Подпись в SideBot.ipa','Signieren in SideBot.ipa','Signing in SideBot.ipa') + '</h2>'
       + '<p class="ob-desc">' + _l4('Тут Apple ID не потрібен. SideBot підписує додатки вашим .p12, а .mobileprovision показує, скільки живе підпис; до серверів Apple застосунок не звертається.',
                                       'Здесь Apple ID не нужен. SideBot подписывает приложения вашим .p12, а .mobileprovision показывает, сколько живёт подпись; к серверам Apple приложение не обращается.',
@@ -7433,8 +7461,8 @@ if(!S.loaded){ refreshState(); }
       + '<div class="ob-card">' + status + '</div>'
       + '<div class="ob-card" style="display:flex;flex-direction:column;gap:10px">'
       + '<input id="obP12Pw" type="password" autocomplete="off" placeholder="' + _l4('Пароль .p12 (якщо є)','Пароль .p12 (если есть)','Passwort der .p12 (falls vorhanden)','.p12 password (if any)') + '" style="width:100%;padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.35);color:#fff;font-size:14px;box-sizing:border-box">'
-      + '<button class="ob-btn" id="obPickP12" type="button" style="padding:12px;font-size:14px">📄 ' + _l4('Імпорт .p12','Импорт .p12','.p12 importieren','Import .p12') + '</button>'
-      + '<button class="ob-btn sec" id="obPickProv" type="button" style="padding:12px;font-size:14px">📎 ' + _l4('Імпорт .mobileprovision','Импорт .mobileprovision','.mobileprovision importieren','Import .mobileprovision') + '</button>'
+      + '<button class="ob-btn" id="obPickP12" type="button" style="padding:12px;font-size:14px"> ' + _l4('Імпорт .p12','Импорт .p12','.p12 importieren','Import .p12') + '</button>'
+      + '<button class="ob-btn sec" id="obPickProv" type="button" style="padding:12px;font-size:14px"> ' + _l4('Імпорт .mobileprovision','Импорт .mobileprovision','.mobileprovision importieren','Import .mobileprovision') + '</button>'
       + '<div id="obSignMsg" style="font-size:12px;opacity:.8;line-height:1.35"></div>'
       + '</div>';
     foot.innerHTML = '<button class="ob-btn" id="obNext">' + t('next') + '</button>'
@@ -7484,7 +7512,7 @@ if(!S.loaded){ refreshState(); }
       }
       window.open(url, '_blank');
     }).catch(function(e){
-      if(typeof toast === 'function') toast('❌ ' + ((e && e.message) || 'Export error'), true);
+      if(typeof toast === 'function') toast(' ' + ((e && e.message) || 'Export error'), true);
     });
   };
   window.exportPairingFile = function(){
@@ -7532,7 +7560,7 @@ if(!S.loaded){ refreshState(); }
   };
   window.copyBotLog = function(btn){
     var orig = btn ? btn.textContent : '';
-    if(btn) btn.textContent = '⏳...';
+    if(btn) btn.textContent = '...';
     fetch('/miniapp-botlog', {cache:'no-store'}).then(function(r){
       if(!r.ok) throw new Error('HTTP ' + r.status);
       return r.text();
@@ -7570,7 +7598,7 @@ if(!S.loaded){ refreshState(); }
         showModal(txt); if(btn) btn.textContent = orig;
       }
     }).catch(function(){
-      if(btn){ btn.textContent = '❌ Помилка'; setTimeout(function(){ btn.textContent = orig; }, 2000); }
+      if(btn){ btn.textContent = ' Помилка'; setTimeout(function(){ btn.textContent = orig; }, 2000); }
     });
   };
   var cblBtn = document.getElementById('copyBotLogBtn');
@@ -7587,7 +7615,7 @@ if(!S.loaded){ refreshState(); }
         suBtn.disabled = false;
         if(r && r.ok){
           if(typeof S !== 'undefined') S.device_udid = v;
-          toast(r.text || '✅ UDID збережено');
+          toast(r.text || ' UDID збережено');
         } else {
           toast((r && r.text) || 'Помилка формату UDID', true);
         }
@@ -7604,7 +7632,7 @@ if(!S.loaded){ refreshState(); }
       var f = updInput.files && updInput.files[0];
       if(!f) return;
       var orig = updBtn.textContent;
-      updBtn.textContent = '⏳ Оновлюю...';
+      updBtn.textContent = ' Оновлюю...';
       updBtn.disabled = true;
       var fd = new FormData();
       fd.append('token', (typeof LAUNCH_TOKEN !== 'undefined' ? LAUNCH_TOKEN : ''));
@@ -7616,15 +7644,15 @@ if(!S.loaded){ refreshState(); }
           updBtn.disabled = false;
           updBtn.textContent = orig;
           if(r && r.ok && r.botupdate){
-            toast('✅ Оновлено! Перезапуск...', false);
+            toast(' Оновлено! Перезапуск...', false);
             setTimeout(function(){ try{ location.reload(); }catch(e){} }, 3500);
           }else{
-            toast('❌ ' + ((r && (r.error || r.text)) || 'Помилка оновлення'), true);
+            toast(' ' + ((r && (r.error || r.text)) || 'Помилка оновлення'), true);
           }
         }).catch(function(){
           updBtn.disabled = false;
           updBtn.textContent = orig;
-          toast(_l4('❌ Помилка мережі','❌ Ошибка сети','❌ Netzwerkfehler','❌ Network error'), true);
+          toast(_l4(' Помилка мережі',' Ошибка сети',' Netzwerkfehler',' Network error'), true);
         });
       return;
     });
@@ -7635,8 +7663,8 @@ if(!S.loaded){ refreshState(); }
              || document.getElementById('sbToolOut');
     var imgEl = (action === 'tool_tapd' && document.getElementById('tapdImg')) || document.getElementById('sbToolImg');
     var oldTxt = btn ? btn.textContent : '';
-    if(btn){ btn.disabled = true; btn.textContent = '⏳'; }
-    if(outEl){ outEl.classList.remove('hidden'); outEl.textContent = '⏳ ...'; }
+    if(btn){ btn.disabled = true; btn.textContent = ''; }
+    if(outEl){ outEl.classList.remove('hidden'); outEl.textContent = ' ...'; }
     if(imgEl && (action === 'tool_screenshot' || action === 'tool_tapd')) imgEl.classList.add('hidden');
     var payload = {action: action, token: apiToken()};
     if(extra){ for(var k in extra) payload[k] = extra[k]; }
@@ -7644,13 +7672,13 @@ if(!S.loaded){ refreshState(); }
     if(action === 'tool_tapd'){ toMs = (payload.sub === 'shot') ? 100000 : 70000; }
     apiPost('/miniapp-api', payload, toMs).then(function(r){
       if(btn){ btn.disabled = false; btn.textContent = oldTxt; }
-      var msg = (r && r.text) || (r && r.ok ? '✅ OK' : '❌ Error');
+      var msg = (r && r.text) || (r && r.ok ? ' OK' : ' Error');
       if(outEl){ outEl.classList.remove('hidden'); outEl.textContent = msg; if(outEl.id==='tapdOut'){ var _tcb=document.getElementById('tapdCopyLogBtn'); if(_tcb) _tcb.classList.remove('hidden'); } }
       if(imgEl && r && r.image){ imgEl.src = r.image; imgEl.classList.remove('hidden'); if(imgEl.id==='tapdImg'){ var _sw=document.getElementById('tapdShotWrap'); if(_sw) _sw.classList.remove('hidden'); } }
       toast(msg.split('\n')[0], !(r && r.ok));
     }).catch(function(e){
       if(btn){ btn.disabled = false; btn.textContent = oldTxt; }
-      var em = '❌ ' + (e && e.message || 'error');
+      var em = ' ' + (e && e.message || 'error');
       if(outEl){ outEl.classList.remove('hidden'); outEl.textContent = em; }
       toast(em, true);
     });
@@ -7722,17 +7750,17 @@ if(!S.loaded){ refreshState(); }
       var g=(document.getElementById('tapdAiGoal')||{}).value||'';
       var k=(document.getElementById('tapdAiKey')||{}).value||'';
       var m=(document.getElementById('tapdAiModel')||{}).value||'gemini-3.5-flash-lite';
-      showAiOut('⏳ AI аналізує скріншот…');
+      showAiOut(' AI аналізує скріншот…');
       apiPost('/miniapp-api', {action:'tool_tapd_ai', sub:'step', goal:g, api_key:k, model:m, token:apiToken()}, 90000).then(function(r){
         showAiOut((r&&r.text)||'OK');
-      }).catch(function(err){ showAiOut('❌ '+(err&&err.message||'error')); });
+      }).catch(function(err){ showAiOut(' '+(err&&err.message||'error')); });
     });
     b('tapdAiRunBtn', function(e){
       var g=(document.getElementById('tapdAiGoal')||{}).value||'';
       var k=(document.getElementById('tapdAiKey')||{}).value||'';
       var m=(document.getElementById('tapdAiModel')||{}).value||'gemini-3.5-flash-lite';
       var _sv=(document.getElementById('tapdAiSteps')||{}).value; var st=(_sv===''||_sv===undefined)?15:parseInt(_sv,10); if(isNaN(st)||st<0)st=15;
-      showAiOut('🤖 Запуск…');
+      showAiOut(' Запуск…');
       apiPost('/miniapp-api', {action:'tool_tapd_ai', sub:'run', goal:g, api_key:k, model:m, steps:st, token:apiToken()}, 20000).then(function(r){
         showAiOut((r&&r.text)||'OK');
         if(_aiPoll) clearInterval(_aiPoll);
@@ -7747,19 +7775,19 @@ if(!S.loaded){ refreshState(); }
     b('tapdAiStopBtn', function(){
     b('tapdOcrTapBtn', function(){
       var g=(document.getElementById('tapdAiGoal')||{}).value||'';
-      showAiOut('🔍 OCR шукає текст на екрані (перший раз може ставити tesseract)…');
+      showAiOut(' OCR шукає текст на екрані (перший раз може ставити tesseract)…');
       apiPost('/miniapp-api', {action:'tool_tapd_ai', sub:'ocr_tap', goal:g, token:apiToken()}, 120000).then(function(r){
         showAiOut((r&&r.text)||'OK');
-      }).catch(function(err){ showAiOut('❌ '+(err&&err.message||'error')); });
+      }).catch(function(err){ showAiOut(' '+(err&&err.message||'error')); });
     });
     b('tapdOcrListBtn', function(){
-      showAiOut('🔍 Зчитую текст з екрана…');
+      showAiOut(' Зчитую текст з екрана…');
       apiPost('/miniapp-api', {action:'tool_tapd_ai', sub:'ocr_list', token:apiToken()}, 120000).then(function(r){
         showAiOut((r&&r.text)||'OK');
-      }).catch(function(err){ showAiOut('❌ '+(err&&err.message||'error')); });
+      }).catch(function(err){ showAiOut(' '+(err&&err.message||'error')); });
     });
       if(_aiPoll){ clearInterval(_aiPoll); _aiPoll=null; }
-      apiPost('/miniapp-api', {action:'tool_tapd_ai', sub:'stop', token:apiToken()}, 10000).then(function(r){ showAiOut((r&&r.text)||'⏹'); });
+      apiPost('/miniapp-api', {action:'tool_tapd_ai', sub:'stop', token:apiToken()}, 10000).then(function(r){ showAiOut((r&&r.text)||''); });
     });
     b('tapdPickPhotoBtn', function(){ var _pi=document.getElementById('tapdPickPhotoIn'); if(_pi) _pi.click(); });
     var _tpi = document.getElementById('tapdPickPhotoIn');
@@ -7891,18 +7919,18 @@ if(!S.loaded){ refreshState(); }
     setTimeout(tick, 1200);
   }
   function runApplyGhUpdate(btn, u){
-    if(btn){ btn.disabled = true; btn.textContent = _l4('⏳ Оновлюю...','⏳ Обновляю...','⏳ Aktualisiere...','⏳ Updating...'); }
+    if(btn){ btn.disabled = true; btn.textContent = _l4(' Оновлюю...',' Обновляю...',' Aktualisiere...',' Updating...'); }
     apiCmd({action:'apply_update', url:(u && u.url)||'', version:(u && u.remote_version)||''}, 40000).then(function(r){
       if(r && r.ok){
-        toast(_l4('✅ Оновлено до ' + (r.version || 'нової версії') + '! Перезавантажую...', '✅ Обновлено до ' + (r.version || 'новой версии') + '! Перезагружаю...', '✅ Auf ' + (r.version || 'neue Version') + ' aktualisiert! Lade neu...', '✅ Updated to ' + (r.version || 'new version') + '! Reloading...'), false);
+        toast(_l4(' Оновлено до ' + (r.version || 'нової версії') + '! Перезавантажую...', ' Обновлено до ' + (r.version || 'новой версии') + '! Перезагружаю...', ' Auf ' + (r.version || 'neue Version') + ' aktualisiert! Lade neu...', ' Updated to ' + (r.version || 'new version') + '! Reloading...'), false);
         _waitReloadAfterUpdate(r.version || (u && u.remote_version) || '');
       }else{
-        if(btn){ btn.disabled = false; btn.textContent = _l4('⬆️ Оновити зараз','⬆️ Обновить сейчас','⬆️ Jetzt aktualisieren','⬆️ Update now'); }
-        toast('❌ ' + ((r && r.text) || _l4('Помилка оновлення','Ошибка обновления','Update-Fehler','Update error')), true);
+        if(btn){ btn.disabled = false; btn.textContent = _l4(' Оновити зараз',' Обновить сейчас',' Jetzt aktualisieren',' Update now'); }
+        toast(' ' + ((r && r.text) || _l4('Помилка оновлення','Ошибка обновления','Update-Fehler','Update error')), true);
       }
     }).catch(function(){
-      if(btn){ btn.disabled = false; btn.textContent = _l4('⬆️ Оновити зараз','⬆️ Обновить сейчас','⬆️ Jetzt aktualisieren','⬆️ Update now'); }
-      toast(_l4('❌ Помилка мережі','❌ Ошибка сети','❌ Netzwerkfehler','❌ Network error'), true);
+      if(btn){ btn.disabled = false; btn.textContent = _l4(' Оновити зараз',' Обновить сейчас',' Jetzt aktualisieren',' Update now'); }
+      toast(_l4(' Помилка мережі',' Ошибка сети',' Netzwerkfehler',' Network error'), true);
     });
   }
   function showGhBanner(u){
@@ -7933,17 +7961,17 @@ if(!S.loaded){ refreshState(); }
         if(r && r.ok && r.has_update){
           _ghAvail = r;
           showGhBanner(r);
-          toast(_l4('🆕 Доступне оновлення ','🆕 Доступно обновление ','🆕 Update verfügbar ','🆕 Update available ') + (r.remote_version || ''), false);
+          toast(_l4(' Доступне оновлення ',' Доступно обновление ',' Update verfügbar ',' Update available ') + (r.remote_version || ''), false);
         } else if(r && r.ok){
-          updPillEl.textContent = _l4('✅ Остання версія (','✅ Последняя версия (','✅ Aktuelle Version (','✅ Latest version (') + (r.local_version || '') + ')';
+          updPillEl.textContent = _l4(' Остання версія (',' Последняя версия (',' Aktuelle Version (',' Latest version (') + (r.local_version || '') + ')';
           setTimeout(function(){ if(typeof renderApps === 'function') renderApps(); }, 2500);
         } else {
           if(typeof renderApps === 'function') renderApps();
-          toast('❌ ' + ((r && r.text) || _l4('Помилка перевірки','Ошибка проверки','Prüffehler','Check error')), true);
+          toast(' ' + ((r && r.text) || _l4('Помилка перевірки','Ошибка проверки','Prüffehler','Check error')), true);
         }
       }).catch(function(){
         if(typeof renderApps === 'function') renderApps();
-        toast(_l4('❌ Помилка мережі','❌ Ошибка сети','❌ Netzwerkfehler','❌ Network error'), true);
+        toast(_l4(' Помилка мережі',' Ошибка сети',' Netzwerkfehler',' Network error'), true);
       });
     });
   }
@@ -7952,7 +7980,7 @@ if(!S.loaded){ refreshState(); }
       apiCmd({action:'check_update'}, 8000).then(function(r){
         if(r && r.ok && r.has_update){
           _ghAvail = r;
-          if(ghBtn) ghBtn.textContent = _l4('⬆️ Оновити до ','⬆️ Обновить до ','⬆️ Aktualisieren auf ','⬆️ Update to ') + (r.remote_version || _l4('нової','новой','neu','new'));
+          if(ghBtn) ghBtn.textContent = _l4(' Оновити до ',' Обновить до ',' Aktualisieren auf ',' Update to ') + (r.remote_version || _l4('нової','новой','neu','new'));
           showGhBanner(r);
         }
       }).catch(function(){});
@@ -7968,25 +7996,25 @@ if(!S.loaded){ refreshState(); }
         return;
       }
       ghBtn.disabled = true;
-      ghBtn.textContent = _l4('⏳ Перевіряю...','⏳ Проверяю...','⏳ Prüfe...','⏳ Checking...');
+      ghBtn.textContent = _l4(' Перевіряю...',' Проверяю...',' Prüfe...',' Checking...');
       apiCmd({action:'check_update'}, 10000).then(function(r){
         ghBtn.disabled = false;
         if(r && r.ok && r.has_update){
           _ghAvail = r;
-          ghBtn.textContent = _l4('⬆️ Оновити до ','⬆️ Обновить до ','⬆️ Aktualisieren auf ','⬆️ Update to ') + (r.remote_version || _l4('нової','новой','neu','new'));
+          ghBtn.textContent = _l4(' Оновити до ',' Обновить до ',' Aktualisieren auf ',' Update to ') + (r.remote_version || _l4('нової','новой','neu','new'));
           showGhBanner(r);
-          toast(_l4('🆕 Доступне оновлення ','🆕 Доступно обновление ','🆕 Update verfügbar ','🆕 Update available ') + (r.remote_version || ''), false);
+          toast(_l4(' Доступне оновлення ',' Доступно обновление ',' Update verfügbar ',' Update available ') + (r.remote_version || ''), false);
         }else if(r && r.ok){
-          ghBtn.textContent = _l4('✅ Остання версія (','✅ Последняя версия (','✅ Aktuelle Version (','✅ Latest version (') + (r.local_version || '') + ')';
-          setTimeout(function(){ ghBtn.textContent = _l4('🔄 Перевірити оновлення (GitHub)','🔄 Проверить обновления (GitHub)','🔄 Nach Updates suchen (GitHub)','🔄 Check for updates (GitHub)'); }, 3000);
+          ghBtn.textContent = _l4(' Остання версія (',' Последняя версия (',' Aktuelle Version (',' Latest version (') + (r.local_version || '') + ')';
+          setTimeout(function(){ ghBtn.textContent = _l4(' Перевірити оновлення (GitHub)',' Проверить обновления (GitHub)',' Nach Updates suchen (GitHub)',' Check for updates (GitHub)'); }, 3000);
         }else{
-          ghBtn.textContent = _l4('🔄 Перевірити оновлення (GitHub)','🔄 Проверить обновления (GitHub)','🔄 Nach Updates suchen (GitHub)','🔄 Check for updates (GitHub)');
-          toast('❌ ' + ((r && r.text) || _l4('Помилка перевірки','Ошибка проверки','Prüffehler','Check error')), true);
+          ghBtn.textContent = _l4(' Перевірити оновлення (GitHub)',' Проверить обновления (GitHub)',' Nach Updates suchen (GitHub)',' Check for updates (GitHub)');
+          toast(' ' + ((r && r.text) || _l4('Помилка перевірки','Ошибка проверки','Prüffehler','Check error')), true);
         }
       }).catch(function(){
         ghBtn.disabled = false;
-        ghBtn.textContent = _l4('🔄 Перевірити оновлення (GitHub)','🔄 Проверить обновления (GitHub)','🔄 Nach Updates suchen (GitHub)','🔄 Check for updates (GitHub)');
-        toast(_l4('❌ Помилка мережі','❌ Ошибка сети','❌ Netzwerkfehler','❌ Network error'), true);
+        ghBtn.textContent = _l4(' Перевірити оновлення (GitHub)',' Проверить обновления (GitHub)',' Nach Updates suchen (GitHub)',' Check for updates (GitHub)');
+        toast(_l4(' Помилка мережі',' Ошибка сети',' Netzwerkfehler',' Network error'), true);
       });
     });
   }
@@ -7999,9 +8027,9 @@ if(!S.loaded){ refreshState(); }
   function _switchUpdChan(ch){
     var bf=document.getElementById('chFullBtn'), bl=document.getElementById('chLiteBtn');
     if(bf) bf.disabled=true; if(bl) bl.disabled=true;
-    toast(_l4('⏳ Перемикаю на ','⏳ Переключаю на ','⏳ Wechsle zu ','⏳ Switching to ') + ch.toUpperCase() + '...', false);
+    toast(_l4(' Перемикаю на ',' Переключаю на ',' Wechsle zu ',' Switching to ') + ch.toUpperCase() + '...', false);
     apiCmd({action:'set_update_channel', channel:ch}, 5000).then(function(r){
-      if(!r||!r.ok){ if(bf)bf.disabled=false; if(bl)bl.disabled=false; toast('❌ Error', true); return; }
+      if(!r||!r.ok){ if(bf)bf.disabled=false; if(bl)bl.disabled=false; toast(' Error', true); return; }
       _paintUpdChan(r.channel);
       _ghAvail = null;
       window._ghAvail = null;
@@ -8010,9 +8038,9 @@ if(!S.loaded){ refreshState(); }
         if(u && u.ok && u.url){
           runApplyGhUpdate(ghBtn || (ch==='lite'?bl:bf), u);
         }else{
-          toast('❌ ' + ((u&&u.text)||'Update check failed'), true);
+          toast(' ' + ((u&&u.text)||'Update check failed'), true);
         }
-      }).catch(function(){ if(bf)bf.disabled=false; if(bl)bl.disabled=false; toast('❌ Network error', true); });
+      }).catch(function(){ if(bf)bf.disabled=false; if(bl)bl.disabled=false; toast(' Network error', true); });
     }).catch(function(){ if(bf)bf.disabled=false; if(bl)bl.disabled=false; });
   }
   (function(){
@@ -8055,7 +8083,7 @@ if(!S.loaded){ refreshState(); }
         + '<h2 class="ob-title">' + t('wTitle') + '</h2>'
         + '<p class="ob-desc">' + t('wDesc') + '</p>'
         + '<div class="ob-langs">'
-        + [['uk','🇺🇦 Українська'],['ru','🇷🇺 Русский'],['en','🇬🇧 English'],['de','🇩🇪 Deutsch']].map(function(x){
+        + [['uk','Українська'],['ru','Русский'],['en','English'],['de','Deutsch']].map(function(x){
           return '<button class="ob-lang' + (curLang()===x[0]?' on':'') + '" data-l="'+x[0]+'">'+x[1]+'</button>';
         }).join('') + '</div>';
       body.querySelectorAll('.ob-lang').forEach(function(b){
@@ -8078,18 +8106,19 @@ if(!S.loaded){ refreshState(); }
       var pPath = (typeof S !== 'undefined' && S.pairing_path) ? S.pairing_path : '';
       var statusTxt = pairMsg || (hasP ? t('pOk') : t('pMissing'));
       if(pPath) statusTxt += '<div style="margin-top:6px;font-size:12px;opacity:.7;word-break:break-all">' + pPath + '</div>';
-      body.innerHTML = '<div class="ob-badge">🔗</div>'
+      var pairIcon = pairMsg ? 'refresh' : (hasP ? 'checkCircle' : 'alert');
+      body.innerHTML = '<div class="ob-badge">' + obSvg('link', 28) + '</div>'
         + '<h2 class="ob-title">' + t('pTitle') + '</h2>'
         + '<p class="ob-desc">' + t('pDesc') + '</p>'
-        + '<div class="ob-card" id="obPairCard">' + statusTxt + '</div>';
+        + '<div class="ob-card" id="obPairCard">' + obSvg(pairIcon) + ' ' + statusTxt + '</div>';
       foot.innerHTML = '<div style="display:flex;gap:8px;width:100%">'
-        + '<button class="ob-btn sec" id="obPairWifi" style="flex:1;font-size:14px;padding:12px 8px">' + t('pWifi') + '</button>'
-        + '<button class="ob-btn sec" id="obPickPair" style="flex:1;font-size:14px;padding:12px 8px">' + t('pUpload') + '</button>'
+        + '<button class="ob-btn sec" id="obPairWifi" style="flex:1;font-size:14px;padding:12px 8px">' + obSvg('wifi') + t('pWifi') + '</button>'
+        + '<button class="ob-btn sec" id="obPickPair" style="flex:1;font-size:14px;padding:12px 8px">' + obSvg('folder') + t('pUpload') + '</button>'
         + '</div>'
-        /* With a record saved, Pairing checks it (pair-verify) — and Wi-Fi self-pairing stays one tap away, because
-           a record from another host (or one the phone no longer trusts) is replaced only by a fresh pairing. */
-        + (hasP ? '<div style="display:flex;gap:8px;width:100%"><button class="ob-btn sec" id="obPairSelf" style="flex:1;font-size:14px;padding:12px 8px">' + _l4('Спарувати знову (Wi-Fi)','Спарить заново (Wi-Fi)','Erneut koppeln (Wi-Fi)','Pair again (Wi-Fi)') + '</button></div>' : '')
-        + (hasP ? '<div style="display:flex;gap:8px;width:100%"><button class="ob-btn sec" id="obExpPair" style="flex:1;font-size:13px;padding:10px">⬇️ Export .plist</button><button class="ob-btn sec" id="obDelPair" style="flex:1;font-size:13px;padding:10px;color:#ff453a">🗑️ Delete</button></div>' : '')
+        /* Wi-Fi self-pairing stays one tap away on the pairing step: a record from another host (or one the phone
+           no longer trusts) is replaced only by a fresh pairing. */
+        + '<div style="display:flex;gap:8px;width:100%"><button class="ob-btn sec" id="obPairSelf" style="flex:1;font-size:14px;padding:12px 8px">' + obSvg('refresh') + _l4('Спарувати знову (Wi-Fi)','Спарить заново (Wi-Fi)','Erneut koppeln (Wi-Fi)','Pair again (Wi-Fi)') + '</button></div>'
+        + (hasP ? '<div style="display:flex;gap:8px;width:100%"><button class="ob-btn sec" id="obExpPair" style="flex:1;font-size:13px;padding:10px">' + obSvg('download') + 'Export .plist</button><button class="ob-btn sec" id="obDelPair" style="flex:1;font-size:13px;padding:10px;color:#ff453a">' + obSvg('trash') + 'Delete</button></div>' : '')
         + '<button class="ob-btn" id="obNext">' + (hasP ? t('next') : t('skip')) + '</button>';
       function runPairAction(act){
         pairMsg = t('pWait');
@@ -8158,16 +8187,17 @@ if(!S.loaded){ refreshState(); }
       }
       foot.querySelector('#obNext').addEventListener('click', function(){ step = 2; renderOb(); });
     } else if(step === 2){
-      body.innerHTML = '<div class="ob-badge">🛡️</div>'
+      var vpnIcon = (vpnMsg && vpnMsg.indexOf(t('vOk')) === 0) ? 'checkCircle' : 'alert';
+      body.innerHTML = '<div class="ob-badge">' + obSvg('shield', 28) + '</div>'
         + '<h2 class="ob-title">' + t('vTitle') + '</h2>'
         + '<p class="ob-desc">' + t('vDesc') + '</p>'
-        + (vpnMsg ? '<div class="ob-card">' + vpnMsg + '</div>' : '');
-      foot.innerHTML = '<button class="ob-btn sec" id="obChkVpn">' + t('vCheck') + '</button>'
+        + (vpnMsg ? '<div class="ob-card">' + obSvg(vpnIcon) + ' ' + vpnMsg + '</div>' : '');
+      foot.innerHTML = '<button class="ob-btn sec" id="obChkVpn">' + obSvg('search') + t('vCheck') + '</button>'
         + '<button class="ob-btn" id="obNext">' + t('next') + '</button>';
       foot.querySelector('#obChkVpn').addEventListener('click', function(){
         var btn = foot.querySelector('#obChkVpn');
         btn.disabled = true;
-        btn.textContent = t('vChecking');
+        btn.innerHTML = obSvg('refresh') + t('vChecking');
         var call = (typeof apiCmd === 'function')
           ? apiCmd({action:'vpn_check'}, 5000)
           : fetch('/miniapp-api/action', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'vpn_check'})}).then(function(r){return r.json();});
@@ -8212,23 +8242,23 @@ if(!S.loaded){ refreshState(); }
       ];
       var curAni = (typeof S !== 'undefined' && S.anisette_url && S.anisette_url !== 'https://ani.sidestore.io') ? S.anisette_url : 'https://mac-ani.jkcoxson.com';
       var pText = profs.length ? (t('aOk') + (profs[0].apple_id || profs[0].label || 'OK')) : '';
-      body.innerHTML = '<div class="ob-badge"></div>'
+      body.innerHTML = '<div class="ob-badge">' + obSvg('key', 28) + '</div>'
         + '<h2 class="ob-title">' + t('aTitle') + '</h2>'
         + '<p class="ob-desc">' + t('aDesc') + '</p>'
-        + (pText ? '<div class="ob-card">' + pText + '</div>' : '')
+        + (pText ? '<div class="ob-card">' + obSvg('checkCircle') + ' ' + pText + '</div>' : '')
         + '<div class="ob-card" style="display:flex;flex-direction:column;gap:10px">'
         + '<input id="obAppleId" type="email" autocomplete="username" placeholder="Apple ID (name@example.com)" style="width:100%;padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.35);color:#fff;font-size:14px;box-sizing:border-box">'
         + '<input id="obApplePw" type="password" autocomplete="current-password" placeholder="Password" style="width:100%;padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.35);color:#fff;font-size:14px;box-sizing:border-box">'
         + '<label style="font-size:12px;opacity:.7;margin-top:2px">Anisette Server</label>'
         + '<select id="obAnisette" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:#1c1c1e;color:#fff;font-size:13px">'
         + ANIS.map(function(x){ return '<option value="'+x[1]+'"'+(curAni===x[1]?' selected':'')+'>'+x[0]+' ('+x[1].replace(/^https?:\/\//,'')+')</option>'; }).join('')
-        + '<option value="__custom__">✏️ Custom Anisette URL...</option>'
+        + '<option value="__custom__">Custom Anisette URL...</option>'
         + '</select>'
         + '<input id="obAnisetteCustom" type="url" placeholder="https://ani.example.com" class="hidden" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.35);color:#fff;font-size:13px;box-sizing:border-box">'
         + '<label style="font-size:12px;opacity:.7;margin-top:4px">' + _l4('UDID пристрою (для підпису під цей iPhone)','UDID устройства (для подписи под этот iPhone)','Geräte-UDID (zum Signieren für dieses iPhone)','Device UDID (for signing on this iPhone)') + '</label>'
         + '<div style="display:flex;gap:6px"><input id="obDeviceUdid" type="text" value="' + ((typeof S !== 'undefined' && S.device_udid) ? S.device_udid : '') + '" placeholder="00008140-..." style="flex:1;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.35);color:#fff;font-size:12px;box-sizing:border-box">'
-        + '<button id="obSaveUdidBtn" type="button" class="ob-btn sec" style="width:auto;padding:10px;font-size:13px">💾</button>'
-        + '<button id="obDetectUdidBtn" type="button" class="ob-btn sec" style="width:auto;padding:10px 12px;font-size:12px;white-space:nowrap">' + _l4('📱 Отримати','📱 Получить','📱 Erkennen','📱 Detect') + '</button></div>'
+        + '<button id="obSaveUdidBtn" type="button" class="ob-btn sec" title="Зберегти UDID" aria-label="Save UDID" style="width:auto;padding:10px;font-size:13px">' + obSvg('save') + '</button>'
+        + '<button id="obDetectUdidBtn" type="button" class="ob-btn sec" style="width:auto;padding:10px 12px;font-size:12px;white-space:nowrap">' + obSvg('phone') + _l4('Отримати','Получить','Erkennen','Detect') + '</button></div>'
         + '<div id="obAppleErr" class="hidden" style="color:#ff453a;font-size:13px"></div>'
         + '</div>';
       var aniSel = body.querySelector('#obAnisette');
@@ -8252,7 +8282,7 @@ if(!S.loaded){ refreshState(); }
             saveUdidBtn.disabled = false;
             if(r && r.ok){
               if(typeof S !== 'undefined') S.device_udid = v;
-              if(errEl){ errEl.style.color = '#30d158'; errEl.textContent = r.text || _l4('✅ UDID збережено','✅ UDID сохранён','✅ UDID gespeichert','✅ UDID saved'); errEl.classList.remove('hidden'); }
+              if(errEl){ errEl.style.color = '#30d158'; errEl.textContent = r.text || _l4(' UDID збережено',' UDID сохранён',' UDID gespeichert',' UDID saved'); errEl.classList.remove('hidden'); }
             } else if(errEl){
               errEl.style.color = '#ff453a'; errEl.textContent = (r && r.text) || _l4('Помилка формату UDID','Ошибка формата UDID','UDID-Formatfehler','Invalid UDID format'); errEl.classList.remove('hidden');
             }
@@ -8263,34 +8293,40 @@ if(!S.loaded){ refreshState(); }
       if(detUdidBtn){
         detUdidBtn.addEventListener('click', function(){
           var errEl = document.getElementById('obAppleErr');
-          detUdidBtn.disabled = true; detUdidBtn.textContent = '⏳...';
-          if(errEl){ errEl.style.color = '#8e8e93'; errEl.textContent = _l4('⏳ Шукаю UDID (pymobiledevice3 / профіль)...','⏳ Ищу UDID (pymobiledevice3 / профиль)...','⏳ Suche UDID...','⏳ Detecting UDID...'); errEl.classList.remove('hidden'); }
+          detUdidBtn.disabled = true; detUdidBtn.innerHTML = obSvg('refresh') + '...';
+          if(errEl){ errEl.style.color = '#8e8e93'; errEl.textContent = _l4('Шукаю UDID (pymobiledevice3 / профіль)...','Ищу UDID (pymobiledevice3 / профиль)...','Suche UDID...','Detecting UDID...'); errEl.classList.remove('hidden'); }
           apiCmd({action:'detect_udid', force:true}, 15000).then(function(r){
-            detUdidBtn.disabled = false; detUdidBtn.textContent = _l4('📱 Отримати','📱 Получить','📱 Erkennen','📱 Detect');
+            detUdidBtn.disabled = false; detUdidBtn.innerHTML = obSvg('phone') + _l4('Отримати','Получить','Erkennen','Detect');
             if(r && r.ok && r.udid){
               var inp = document.getElementById('obDeviceUdid');
               if(inp) inp.value = r.udid;
-              if(typeof S !== 'undefined') S.device_udid = r.udid;
-              if(errEl){ errEl.style.color = '#30d158'; errEl.textContent = r.text || ('✅ ' + r.udid); errEl.classList.remove('hidden'); }
+              if(typeof S !== 'undefined'){ S.device_udid = r.udid; S.udid = r.udid; }
+              if(errEl){ errEl.style.color = '#30d158'; errEl.textContent = r.text || r.udid; errEl.classList.remove('hidden'); }
             } else {
               if(errEl){
                 errEl.style.color = '#ff9f0a';
                 errEl.innerHTML = (r && r.text ? r.text : _l4('Не знайдено автоматично.','Не найдено автоматически.','Nicht automatisch gefunden.','Not detected automatically.'))
-                  + '<div style="margin-top:6px"><a href="https://udid.tech" target="_blank" style="color:#0a84ff;font-weight:700;text-decoration:underline">' + _l4('📱 Дізнатися UDID на udid.tech','📱 Узнать UDID на udid.tech','📱 UDID auf udid.tech abrufen','📱 Get UDID on udid.tech') + '</a></div>';
+                  + '<div style="margin-top:6px"><a class="ob-link" href="https://udid.tech" target="_blank" style="color:#0a84ff;font-weight:700;text-decoration:underline">' + obSvg('phone') + _l4('Дізнатися UDID на udid.tech','Узнать UDID на udid.tech','UDID auf udid.tech abrufen','Get UDID on udid.tech') + '</a></div>';
                 errEl.classList.remove('hidden');
               }
             }
           }).catch(function(e){
-            detUdidBtn.disabled = false; detUdidBtn.textContent = _l4('📱 Отримати','📱 Получить','📱 Erkennen','📱 Detect');
+            detUdidBtn.disabled = false; detUdidBtn.innerHTML = obSvg('phone') + _l4('Отримати','Получить','Erkennen','Detect');
             if(errEl){
               errEl.style.color = '#ff9f0a';
-              errEl.innerHTML = _l4('Таймаут пошуку. ','Таймаут поиска. ','Zeitüberschreitung. ','Detection timeout. ') + '<a href="https://udid.tech" target="_blank" style="color:#0a84ff;font-weight:700;text-decoration:underline">' + _l4('📱 Дізнатися UDID на udid.tech','📱 Узнать UDID на udid.tech','📱 UDID auf udid.tech abrufen','📱 Get UDID on udid.tech') + '</a>';
+              errEl.innerHTML = _l4('Таймаут пошуку. ','Таймаут поиска. ','Zeitüberschreitung. ','Detection timeout. ') + '<a class="ob-link" href="https://udid.tech" target="_blank" style="color:#0a84ff;font-weight:700;text-decoration:underline">' + obSvg('phone') + _l4('Дізнатися UDID на udid.tech','Узнать UDID на udid.tech','UDID auf udid.tech abrufen','Get UDID on udid.tech') + '</a>';
               errEl.classList.remove('hidden');
             }
           });
         });
+        // Auto-detect the UDID as soon as the Apple ID step opens: with a pairing saved there is no reason to tap
+        // «Отримати» first; detect_udid stores the result and it appears in the field.
+        if(typeof S !== 'undefined' && S.has_pairing && !(S.device_udid && String(S.device_udid).trim()) && !window.__obUdidAuto){
+          window.__obUdidAuto = true;
+          setTimeout(function(){ try{ detUdidBtn.click(); }catch(e){} }, 250);
+        }
       }
-      foot.innerHTML = '<button class="ob-btn' + (profs.length ? ' sec' : '') + '" id="obLoginBtn">' + t('aAdd') + '</button>'
+      foot.innerHTML = '<button class="ob-btn' + (profs.length ? ' sec' : '') + '" id="obLoginBtn">' + obSvg('key') + t('aAdd') + '</button>'
         + '<button class="ob-btn' + (profs.length ? '' : ' sec') + '" id="obNext">' + t('next') + '</button>';
       foot.querySelector('#obLoginBtn').addEventListener('click', function(){
         var aid = (document.getElementById('obAppleId').value || '').trim();
@@ -8303,10 +8339,10 @@ if(!S.loaded){ refreshState(); }
         }
         errEl.classList.add('hidden');
         var btn = foot.querySelector('#obLoginBtn');
-        btn.disabled = true; btn.textContent = '⏳ ...';
+        btn.disabled = true; btn.innerHTML = obSvg('refresh') + '...';
         var lbl = aid.split('@')[0].slice(0, 20) || 'Main';
         function showErr(m){
-          btn.disabled = false; btn.textContent = t('aAdd');
+          btn.disabled = false; btn.innerHTML = obSvg('key') + t('aAdd');
           errEl.style.color = '#ff453a'; errEl.textContent = m; errEl.classList.remove('hidden');
         }
         var devUdid = (document.getElementById('obDeviceUdid') && document.getElementById('obDeviceUdid').value || '').trim();
@@ -8317,7 +8353,7 @@ if(!S.loaded){ refreshState(); }
           if(r && r.ok && r.job){
             var jid = r.job;
             var lastPrompt = '';
-            errEl.style.color = '#8e8e93'; errEl.textContent = _l4('⏳ Підключення до Apple...','⏳ Подключение к Apple...','⏳ Verbindung zu Apple...','⏳ Connecting to Apple...'); errEl.classList.remove('hidden');
+            errEl.style.color = '#8e8e93'; errEl.textContent = _l4('Підключення до Apple...','Подключение к Apple...','Verbindung zu Apple...','Connecting to Apple...'); errEl.classList.remove('hidden');
             var iv = null;
             function pollLogin(){
               apiPost('miniapp-api/status', {token: apiToken(), job: jid}, 15000).then(function(st){
@@ -8335,7 +8371,7 @@ if(!S.loaded){ refreshState(); }
                     cb.onclick = function(){
                       var v = cb.getAttribute('data-v');
                       lastPrompt = '';
-                      errEl.style.color = '#8e8e93'; errEl.textContent = _l4('⏳ Надсилаю вибір 2FA...','⏳ Отправляю выбор 2FA...','⏳ Sende 2FA-Auswahl...','⏳ Sending 2FA choice...');
+                      errEl.style.color = '#8e8e93'; errEl.textContent = _l4('Надсилаю вибір 2FA...','Отправляю выбор 2FA...','Sende 2FA-Auswahl...','Sending 2FA choice...');
                       apiPost('miniapp-api/2fa-choice', {token: apiToken(), job: jid, choice: v}, 15000);
                     };
                   });
@@ -8345,18 +8381,18 @@ if(!S.loaded){ refreshState(); }
                   if(lastPrompt === 'need_revoke') return;
                   lastPrompt = 'need_revoke';
                   errEl.style.color = '#fff';
-                  errEl.innerHTML = '<div style="margin-bottom:8px;white-space:pre-wrap;font-size:13px">'+(st.text || _l4('⚠️ На цьому Apple ID вже є активний сертифікат. Відкликати його, щоб створити новий?','⚠️ На этом Apple ID уже есть активный сертификат. Отозвать его, чтобы создать новый?','⚠️ Auf dieser Apple-ID gibt es bereits ein aktives Zertifikat. Widerrufen, um ein neues zu erstellen?','⚠️ This Apple ID already has an active certificate. Revoke it to create a new one?'))+'</div>'
+                  errEl.innerHTML = '<div style="margin-bottom:8px;white-space:pre-wrap;font-size:13px">'+(st.text || _l4(' На цьому Apple ID вже є активний сертифікат. Відкликати його, щоб створити новий?',' На этом Apple ID уже есть активный сертификат. Отозвать его, чтобы создать новый?',' Auf dieser Apple-ID gibt es bereits ein aktives Zertifikat. Widerrufen, um ein neues zu erstellen?',' This Apple ID already has an active certificate. Revoke it to create a new one?'))+'</div>'
                     + '<div style="display:flex;gap:8px">'
-                    + '<button id="obRevokeSend" class="ob-btn" style="flex:1;padding:10px;font-size:13px">' + _l4('🔄 Відкликати (Revoke)','🔄 Отозвать (Revoke)','🔄 Widerrufen (Revoke)','🔄 Revoke') + '</button>'
+                    + '<button id="obRevokeSend" class="ob-btn" style="flex:1;padding:10px;font-size:13px">' + obSvg('refresh') + _l4('Відкликати (Revoke)','Отозвать (Revoke)','Widerrufen (Revoke)','Revoke') + '</button>'
                     + '<button id="obRevokeCancel" class="ob-btn sec" style="padding:10px;font-size:13px">' + _l4('Скасувати','Отмена','Abbrechen','Cancel') + '</button></div>';
                   errEl.querySelector('#obRevokeSend').onclick = function(){
                     lastPrompt = '';
-                    errEl.style.color = '#8e8e93'; errEl.textContent = _l4('⏳ Відкликаю сертифікат...','⏳ Отзываю сертификат...','⏳ Widerrufe Zertifikat...','⏳ Revoking certificate...');
+                    errEl.style.color = '#8e8e93'; errEl.textContent = _l4('Відкликаю сертифікат...','Отзываю сертификат...','Widerrufe Zertifikat...','Revoking certificate...');
                     apiPost('miniapp-api/revoke', {token: apiToken(), job: jid, choice: '1'}, 15000);
                   };
                   errEl.querySelector('#obRevokeCancel').onclick = function(){
                     lastPrompt = '';
-                    errEl.style.color = '#8e8e93'; errEl.textContent = _l4('⏳ Скасовую...','⏳ Отменяю...','⏳ Breche ab...','⏳ Canceling...');
+                    errEl.style.color = '#8e8e93'; errEl.textContent = _l4('Скасовую...','Отменяю...','Breche ab...','Canceling...');
                     apiPost('miniapp-api/revoke', {token: apiToken(), job: jid, choice: '0'}, 15000);
                   };
                   return;
@@ -8372,7 +8408,7 @@ if(!S.loaded){ refreshState(); }
                     var c = (errEl.querySelector('#ob2faCode').value || '').trim();
                     if(!c) return;
                     lastPrompt = '';
-                    errEl.style.color = '#8e8e93'; errEl.textContent = _l4('⏳ Перевіряю код...','⏳ Проверяю код...','⏳ Prüfe Code...','⏳ Verifying code...');
+                    errEl.style.color = '#8e8e93'; errEl.textContent = _l4('Перевіряю код...','Проверяю код...','Prüfe Code...','Verifying code...');
                     apiPost('miniapp-api/2fa', {token: apiToken(), job: jid, code: c}, 15000).then(function(r2){
                       if(r2 && !r2.ok) showErr(r2.text || '2FA error');
                     }).catch(function(){});
@@ -8410,14 +8446,14 @@ if(!S.loaded){ refreshState(); }
       });
       foot.querySelector('#obNext').addEventListener('click', function(){ step = 4; renderOb(); });
     } else {
-      body.innerHTML = '<div class="ob-badge">✅</div>'
+      body.innerHTML = '<div class="ob-badge">' + obSvg('checkCircle', 28) + '</div>'
         + '<h2 class="ob-title">' + t('cTitle') + '</h2>'
         + '<p class="ob-desc">' + t('cDesc') + '</p>';
       foot.innerHTML = '<div style="display:flex;gap:8px;width:100%">'
-        + '<a class="ob-btn sec" href="/sidebot.mobileconfig" target="_top" style="flex:1;text-decoration:none;text-align:center;font-size:13px;padding:12px 6px">📲 SideBot (.mobileconfig)</a>'
-        + '<a class="ob-btn sec" href="/appstore.mobileconfig" target="_top" style="flex:1;text-decoration:none;text-align:center;font-size:13px;padding:12px 6px">🛍️ App Store (.mobileconfig)</a>'
+        + '<a class="ob-btn sec" href="/sidebot.mobileconfig" target="_top" style="flex:1;text-decoration:none;text-align:center;font-size:13px;padding:12px 6px">' + obSvg('phone') + 'SideBot (.mobileconfig)</a>'
+        + '<a class="ob-btn sec" href="/appstore.mobileconfig" target="_top" style="flex:1;text-decoration:none;text-align:center;font-size:13px;padding:12px 6px">' + obSvg('bag') + 'App Store (.mobileconfig)</a>'
         + '</div>'
-        + '<button class="ob-btn" id="obDone">' + t('finish') + '</button>';
+        + '<button class="ob-btn" id="obDone">' + obSvg('play') + t('finish') + '</button>';
       foot.querySelector('#obDone').addEventListener('click', function(){ closeOb(true); });
     }
   }
@@ -8436,7 +8472,7 @@ if(!S.loaded){ refreshState(); }
             if(typeof S !== 'undefined'){ S.has_pairing = true; if(d.pairing_path) S.pairing_path = d.pairing_path; }
             pairMsg = t('pOk');
           } else {
-            pairMsg = (d && d.text) ? ('❌ ' + d.text) : t('pBad');
+            pairMsg = (d && d.text) ? (' ' + d.text) : t('pBad');
           }
           renderOb();
           if(ov && ov.classList.contains('hidden')){

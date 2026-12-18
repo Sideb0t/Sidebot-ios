@@ -262,8 +262,8 @@ enum InstallationProxy {
 
     static var status: String {
         if SideloaderClient.isReal {
-            return L10n.t("sideloader у застосунку (без VPN)", "in-app sideloader (no VPN)",
-                          ru: "sideloader в приложении (без VPN)", de: "sideloader in der App (ohne VPN)")
+            return L10n.t("sideloader у застосунку (через LocalDevVPN)", "in-app sideloader (via LocalDevVPN)",
+                          ru: "sideloader в приложении (через LocalDevVPN)", de: "sideloader in der App (über LocalDevVPN)")
         }
         if isLinked {
             return L10n.t("клієнт парування підключено", "pairing client is linked")

@@ -72,29 +72,44 @@ final class MiniappJobs {
         /// What the job is waiting for from the person: `need_2fa`, `need_choice`, `need_revoke`, or empty.
         var need: String = ""
         var options: [[String: String]] = []
+        /// The app's name for the progress card / Live Activity when it differs from the status line.
+        var display: String = ""
+        /// Seconds left and MB/s reported by the streaming download (nil outside the download phase).
+        var eta: Double?
+        var speed: Double?
     }
 
     private var jobs: [String: Job] = [:]
 
     private init() {}
 
-    func start(kind: String, label: String,
+    func start(kind: String, label: String, display: String = "",
                work: @escaping @MainActor (@escaping (String, Int?) -> Void) async -> (Bool, String)) -> String {
-        begin(kind: kind, label: label) { _, report in await work(report) }
+        begin(kind: kind, label: label, display: display) { _, report in await work(report) }
     }
 
     /// The same, with the job id handed to the work: a job that waits for a person (an Apple ID's 2FA code) has
     /// to publish its question through `setNeed` under its own id.
-    func start(kind: String, label: String,
+    func start(kind: String, label: String, display: String = "",
                work: @escaping @MainActor (String, @escaping (String, Int?) -> Void) async -> (Bool, String)) -> String {
-        begin(kind: kind, label: label, work: work)
+        begin(kind: kind, label: label, display: display, work: work)
     }
 
-    private func begin(kind: String, label: String,
+    /// Kinds that are an install or an update: the Live Activity shows their progress and returns to the idle
+    /// certificate view when they finish.
+    static func isInstallKind(_ kind: String) -> Bool {
+        ["install_program", "install_siboot", "import", "appstore_install", "ota", "apk", "refresh", "refresh_all"].contains(kind)
+    }
+
+    private func begin(kind: String, label: String, display: String = "",
                        work: @escaping @MainActor (String, @escaping (String, Int?) -> Void) async -> (Bool, String)) -> String {
         let id = "j-" + String(UUID().uuidString.prefix(8)).lowercased()
-        jobs[id] = Job(status: "running", text: label, pct: 0, logs: [], kind: kind, createdAt: Date())
+        jobs[id] = Job(status: "running", text: label, pct: 0, logs: [], kind: kind,
+                       createdAt: Date(), display: display)
         SideBotDiagLog.log("job \(id) start [\(kind)]: \(label)")
+        if Self.isInstallKind(kind) {
+            LiveActivityManager.shared.updateInstall(name: display.isEmpty ? label : display, pct: 0, eta: nil)
+        }
         prune()
         Task { @MainActor in
             let report: (String, Int?) -> Void = { [weak self] text, pct in
@@ -110,29 +125,56 @@ final class MiniappJobs {
                         SideBotDiagLog.log("job \(id) [\(job.kind)]: \(text)\(suffix)")
                     }
                     self.jobs[id] = job
+                    if Self.isInstallKind(job.kind) {
+                        LiveActivityManager.shared.updateInstall(name: job.display.isEmpty ? job.text : job.display,
+                                                                  pct: job.pct, eta: job.eta.map { Int($0.rounded()) })
+                    }
                 }
             }
             let result = await work(id, report)
             await MainActor.run {
-                guard var job = self.jobs[id] else { return }
-                job.status = result.0 ? "done" : "failed"
-                job.text = result.1
-                job.pct = result.0 ? 100 : job.pct
-                job.need = ""
-                job.options = []
-                job.logs.append(result.1)
-                self.jobs[id] = job
+                guard let job = self.jobs[id] else { return }
+                var finished = job
+                finished.status = result.0 ? "done" : "failed"
+                finished.text = result.1
+                finished.pct = result.0 ? 100 : finished.pct
+                finished.need = ""
+                finished.options = []
+                finished.eta = nil
+                finished.speed = nil
+                finished.logs.append(result.1)
+                self.jobs[id] = finished
+                if Self.isInstallKind(finished.kind) {
+                    LiveActivityManager.shared.clearInstall()
+                }
                 let outcome = result.0 ? "done" : "FAILED"
-                SideBotDiagLog.log("job \(id) \(outcome) [\(job.kind)]: \(result.1)")
+                SideBotDiagLog.log("job \(id) \(outcome) [\(finished.kind)]: \(result.1)")
             }
         }
         return id
     }
 
+    /// ETA seconds / MB/s from the streaming download; part of `/miniapp-api/status` so the page's progress card
+    /// shows the same estimate the Live Activity does.
+    func setMetrics(_ id: String, eta: Double?, speed: Double?) {
+        guard var job = jobs[id] else { return }
+        if let eta { job.eta = max(0, eta) }
+        if let speed { job.speed = max(0, speed) }
+        jobs[id] = job
+        if Self.isInstallKind(job.kind) {
+            LiveActivityManager.shared.updateInstall(name: job.display.isEmpty ? job.text : job.display,
+                                                      pct: job.pct, eta: job.eta.map { Int($0.rounded()) })
+        }
+    }
+
     func statusPayload(_ id: String) -> [String: Any]? {
         guard let job = jobs[id] else { return nil }
-        return ["ok": true, "status": job.status, "text": job.text, "pct": job.pct,
-                "logs": job.logs, "kind": job.kind, "need": job.need, "options": job.options]
+        var payload: [String: Any] = ["ok": true, "status": job.status, "text": job.text, "pct": job.pct,
+                                      "logs": job.logs, "kind": job.kind, "need": job.need, "options": job.options,
+                                      "display": job.display]
+        if let eta = job.eta { payload["eta"] = eta }
+        if let speed = job.speed { payload["speed"] = speed }
+        return payload
     }
 
     /// The job is waiting for the person: the page polls this as `status` and draws the code field or the choice

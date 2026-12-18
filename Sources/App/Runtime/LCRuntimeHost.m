@@ -86,6 +86,18 @@ extern NSBundle *lcMainBundle;
     }];
 }
 
++ (void)signFilesAtPaths:(NSArray<NSString *> *)paths completion:(void (^)(BOOL, NSString * _Nullable))completion {
+    NSMutableArray<NSURL *> *urls = [NSMutableArray arrayWithCapacity:paths.count];
+    for (NSString *path in paths) {
+        [urls addObject:[NSURL fileURLWithPath:path]];
+    }
+    [LCUtils signFilesWithZSignWithURLs:urls completionHandler:^(BOOL success, NSError * _Nullable error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            completion(success, success ? nil : (error.localizedDescription.length > 0 ? error.localizedDescription : @"ZSign failed"));
+        });
+    }];
+}
+
 @end
 
 @interface SideBotGuestHostController () <AppSceneViewControllerDelegate>

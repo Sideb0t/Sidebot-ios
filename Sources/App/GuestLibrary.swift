@@ -172,8 +172,20 @@ final class GuestLibrary {
     // MARK: Sign
 
     /// Patches and signs one bundle. Returns the error string, or nil on success.
+    ///
+    /// TweakLoader is only injected into a guest that actually has tweaks selected (`LCTweakFolder` with an enabled
+    /// dylib, or a user dylib in the global tweaks folder). Every other guest gets `dontInjectTweakLoader` and
+    /// `dontLoadTweakLoader` set so its binary carries no TweakLoader load command: injecting the loader into every
+    /// guest broke plain .ipa launches (`TweakLoader.dylib (code signature invalid)` / different Team IDs). When the
+    /// loader is used, TweakLoader.dylib and the tweak libraries are re-signed with the guest's own certificate.
     func sign(path: String, force: Bool) async -> String? {
-        enableTweakInjectionIfUpgraded(at: path)
+        let plan = configureTweakInjection(at: path)
+        if plan.inject {
+            if let error = await signTweakLibraries(paths: plan.paths) {
+                SideBotDiagLog.log("container: signing tweak libraries failed (\(error)) — disabling tweak injection for \(URL(fileURLWithPath: path).lastPathComponent)")
+                disableTweakInjection(at: path)
+            }
+        }
         return await withCheckedContinuation { continuation in
             SideBotLCRuntime.signApp(atPath: path, force: force) { error in
                 continuation.resume(returning: error)
@@ -181,28 +193,175 @@ final class GuestLibrary {
         }
     }
 
-    /// Guests installed before `TweakLoader.dylib` shipped carry `dontInjectTweakLoader` / `dontLoadTweakLoader`,
-    /// written by this app's own installer, so the runtime patched their binary without the loader and no .dylib
-    /// ever loaded. With the bundled loader present those two flags are removed and the patch revision reset so
-    /// the next sign injects it. A guest the runtime itself marked `LCTweakLoaderCantInject` is left alone.
-    private func enableTweakInjectionIfUpgraded(at path: String) {
-        let loader = RuntimePaths.tweaks.appendingPathComponent("TweakLoader.dylib")
-        guard fm.fileExists(atPath: loader.path) else { return }
-        let infoURL = URL(fileURLWithPath: path).appendingPathComponent("LCAppInfo.plist")
-        guard let data = try? Data(contentsOf: infoURL),
-              var info = (try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: Any]
-        else { return }
-        let injectedOff = (info["dontInjectTweakLoader"] as? Bool) ?? (info["dontInjectTweakLoader"] as? NSNumber)?.boolValue ?? false
-        let loadOff = (info["dontLoadTweakLoader"] as? Bool) ?? (info["dontLoadTweakLoader"] as? NSNumber)?.boolValue ?? false
-        guard injectedOff || loadOff else { return }
-        let cantInject = (info["LCTweakLoaderCantInject"] as? Bool) ?? (info["LCTweakLoaderCantInject"] as? NSNumber)?.boolValue ?? false
-        guard !cantInject else { return }
-        info.removeValue(forKey: "dontInjectTweakLoader")
-        info.removeValue(forKey: "dontLoadTweakLoader")
-        info["LCPatchRevision"] = 0
-        if let out = try? PropertyListSerialization.data(fromPropertyList: info, format: .binary, options: 0) {
-            try? out.write(to: infoURL, options: .atomic)
+    private struct TweakInjectionPlan {
+        var inject: Bool
+        var paths: [String]
+    }
+
+    private func boolValue(_ value: Any?) -> Bool {
+        if let b = value as? Bool { return b }
+        if let n = value as? NSNumber { return n.boolValue }
+        return false
+    }
+
+    private func readAppInfo(at path: String) -> (url: URL, info: [String: Any])? {
+        let url = URL(fileURLWithPath: path).appendingPathComponent("LCAppInfo.plist")
+        guard let data = try? Data(contentsOf: url),
+              let info = (try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: Any]
+        else { return nil }
+        return (url, info)
+    }
+
+    private func writeAppInfo(_ info: [String: Any], to url: URL) {
+        guard let data = try? PropertyListSerialization.data(fromPropertyList: info, format: .binary, options: 0) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
+    /// Enabled `.dylib` / `.framework` files under a folder (a `.framework` counts once, via its binary).
+    private func enabledLibraryFiles(in folder: URL) -> [String] {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: folder.path),
+              let enumerator = fm.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
+        else { return [] }
+        var result: [String] = []
+        for case let url as URL in enumerator {
+            let name = url.lastPathComponent
+            if name.hasSuffix(".disabled") { continue }
+            if name.hasSuffix(".dylib") { result.append(url.path); continue }
+            if name.hasSuffix(".framework") {
+                let info = NSDictionary(contentsOf: url.appendingPathComponent("Info.plist"))
+                if let binary = info?["CFBundleExecutable"] as? String {
+                    let path = url.appendingPathComponent(binary).path
+                    if fm.fileExists(atPath: path) { result.append(path) }
+                }
+                enumerator.skipDescendants()
+            }
         }
+        return result
+    }
+
+    /// User libraries in `Documents/Tweaks` itself (TweakLoader loads them into every tweak-enabled guest).
+    /// TweakLoader.dylib and the built-in SideBotAgent.dylib are not user tweaks.
+    private func globalUserTweakFiles() -> [String] {
+        let fm = FileManager.default
+        let items = (try? fm.contentsOfDirectory(at: RuntimePaths.tweaks, includingPropertiesForKeys: nil)) ?? []
+        var result: [String] = []
+        for url in items {
+            let name = url.lastPathComponent
+            if ["TweakLoader.dylib", "SideBotAgent.dylib"].contains(name) || name.hasSuffix(".disabled") { continue }
+            if name.hasSuffix(".dylib") { result.append(url.path) }
+            if name.hasSuffix(".framework") {
+                let info = NSDictionary(contentsOf: url.appendingPathComponent("Info.plist"))
+                if let binary = info?["CFBundleExecutable"] as? String {
+                    let path = url.appendingPathComponent(binary).path
+                    if fm.fileExists(atPath: path) { result.append(path) }
+                }
+            }
+        }
+        return result
+    }
+
+    /// Every library in `Documents/Tweaks` itself (root dylibs/frameworks, including the built-in SideBotAgent),
+    /// except TweakLoader.dylib. When injection is on TweakLoader loads these into the guest.
+    private func allRootLibraryFiles() -> [String] {
+        let fm = FileManager.default
+        let items = (try? fm.contentsOfDirectory(at: RuntimePaths.tweaks, includingPropertiesForKeys: nil)) ?? []
+        var result: [String] = []
+        for url in items {
+            let name = url.lastPathComponent
+            if name == "TweakLoader.dylib" || name.hasSuffix(".disabled") { continue }
+            if name.hasSuffix(".dylib") { result.append(url.path) }
+            if name.hasSuffix(".framework") {
+                let info = NSDictionary(contentsOf: url.appendingPathComponent("Info.plist"))
+                if let binary = info?["CFBundleExecutable"] as? String {
+                    let path = url.appendingPathComponent(binary).path
+                    if fm.fileExists(atPath: path) { result.append(path) }
+                }
+            }
+        }
+        return result
+    }
+
+    /// The dylibs of the guest's selected tweak folder (`LCTweakFolder`, relative to `Documents/Tweaks`).
+    private func selectedTweakPaths(for info: [String: Any]) -> [String] {
+        let folderName = ((info["LCTweakFolder"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !folderName.isEmpty else { return [] }
+        let folder = RuntimePaths.tweaks.appendingPathComponent(folderName, isDirectory: true)
+        return enabledLibraryFiles(in: folder)
+    }
+
+    /// Decides whether this guest gets TweakLoader and makes `LCAppInfo.plist` say so. Changing either flag resets
+    /// `LCPatchRevision` so the next `signApp` re-patches the executable accordingly.
+    private func configureTweakInjection(at path: String) -> TweakInjectionPlan {
+        guard let (infoURL, var info) = readAppInfo(at: path) else {
+            return TweakInjectionPlan(inject: false, paths: [])
+        }
+        let loader = RuntimePaths.tweaks.appendingPathComponent("TweakLoader.dylib")
+        let hasLoader = fm.fileExists(atPath: loader.path)
+        let cantInject = boolValue(info["LCTweakLoaderCantInject"])
+        let forced = boolValue(info["SBTweaksEnabled"])
+        let selected = selectedTweakPaths(for: info)
+        let global = globalUserTweakFiles()
+        let wants = hasLoader && !cantInject && (!selected.isEmpty || !global.isEmpty || forced)
+
+        let oldInject = boolValue(info["dontInjectTweakLoader"])
+        let oldLoad = boolValue(info["dontLoadTweakLoader"])
+        let hadInjectKey = info["dontInjectTweakLoader"] != nil
+        let hadLoadKey = info["dontLoadTweakLoader"] != nil
+        let newInject = !wants
+        let newLoad = !wants
+        var changed = false
+        if oldInject != newInject || !hadInjectKey {
+            info["dontInjectTweakLoader"] = NSNumber(value: newInject)
+            changed = true
+        }
+        if oldLoad != newLoad || !hadLoadKey {
+            info["dontLoadTweakLoader"] = NSNumber(value: newLoad)
+            changed = true
+        }
+        if changed {
+            info["LCPatchRevision"] = 0
+            writeAppInfo(info, to: infoURL)
+        }
+        var paths: [String] = []
+        if wants {
+            paths.append(loader.path)
+            paths.append(contentsOf: selected)
+            paths.append(contentsOf: allRootLibraryFiles())
+            var seen = Set<String>()
+            paths = paths.filter { seen.insert($0).inserted }
+        }
+        return TweakInjectionPlan(inject: wants, paths: paths)
+    }
+
+    /// Falls back to a guest without tweak injection when the loader or a tweak could not be signed with the
+    /// certificate: launching plain is better than AMFI killing the process on a foreign Team ID.
+    private func disableTweakInjection(at path: String) {
+        guard let (infoURL, var info) = readAppInfo(at: path) else { return }
+        info["dontInjectTweakLoader"] = NSNumber(value: true)
+        info["dontLoadTweakLoader"] = NSNumber(value: true)
+        info["LCPatchRevision"] = 0
+        writeAppInfo(info, to: infoURL)
+    }
+
+    private func signTweakLibraries(paths: [String]) async -> String? {
+        guard !paths.isEmpty else { return nil }
+        return await withCheckedContinuation { continuation in
+            SideBotLCRuntime.signFiles(atPaths: paths) { success, message in
+                continuation.resume(returning: success ? nil : (message ?? "ZSign failed"))
+            }
+        }
+    }
+
+    /// Used by the settings screen when the user turns a tweak on for one guest: flags false and re-sign the guest.
+    @discardableResult
+    func enableTweaks(for app: GuestApp) async -> String? {
+        AppInfoStore.mutate(app.appURL) { info in
+            info["dontInjectTweakLoader"] = false
+            info["dontLoadTweakLoader"] = false
+            info["LCPatchRevision"] = 0
+        }
+        return await sign(path: app.appURL.path, force: true)
     }
 
     /// Re-signs every installed guest (the Shortcuts "refresh all" action and Settings → Підписати все).

@@ -122,6 +122,7 @@ final class KernariumRuntime: ObservableObject {
         if ok {
             guestRunning = true
             append("Alpine aarch64: справжній Linux у цьому процесі", .ok)
+            await ISHBridge.shared.installGuestToolsIfNeeded()
             if let uname = await ISHBridge.shared.run("uname -a") {
                 append(uname.trimmingCharacters(in: .whitespacesAndNewlines), .out)
             }

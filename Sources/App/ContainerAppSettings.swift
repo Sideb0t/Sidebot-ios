@@ -28,6 +28,8 @@ struct ContainerAppSettings: View {
     @State private var showMap = false
     @State private var phoneBusy = false
     @State private var phoneMessage = ""
+    @State private var tweakBusy = false
+    @State private var tweakMessage = ""
 
     private var activeROM: RomProfile { roms.current }
 
@@ -120,8 +122,8 @@ struct ContainerAppSettings: View {
         } header: {
             Text(L10n.t("На iPhone", "On the iPhone"))
         } footer: {
-            Text(L10n.t("Підписує цей .app сертифікатом із Keychain (ZSign) і встановлює через вбудований sideloader без VPN.",
-                        "Signs this .app with the Keychain certificate (ZSign) and installs it through the built-in sideloader, no VPN."))
+            Text(L10n.t("Підписує цей .app сертифікатом із Keychain (ZSign) і встановлює через вбудований sideloader (через LocalDevVPN).",
+                        "Signs this .app with the Keychain certificate (ZSign) and installs it through the built-in sideloader (via LocalDevVPN)."))
         }
     }
 
@@ -288,11 +290,160 @@ struct ContainerAppSettings: View {
             if !tweakFolder.isEmpty {
                 Text(tweakFolder).font(.caption2.monospaced()).foregroundStyle(.secondary)
             }
+
+            tweakListRows
+            if tweaksActive {
+                Button(role: .destructive) {
+                    disableTweaks()
+                } label: {
+                    Label(L10n.t("Вимкнути твіки для цього додатка", "Turn tweaks off for this app"), systemImage: "xmark.circle")
+                }
+                .disabled(tweakBusy)
+            }
+            if !tweakMessage.isEmpty {
+                Text(tweakMessage).font(.caption2).foregroundStyle(.secondary)
+            }
         } header: {
             Text(L10n.t("Дані та твіки", "Data and tweaks"))
         } footer: {
-            Text(L10n.t("Знімок — це .zip теки даних у цьому ROM; відновлення зберігає попередню теку як .before-restore. Твік — це .deb або сирий .dylib: обидва лягають у теку твіків цього додатка, а .dylib ще й у спільну теку, звідки його бере лоадер.",
-                        "A snapshot is a .zip of the app's data folder in this ROM; restoring keeps the previous folder as .before-restore. A tweak is a .deb or a bare .dylib: both land in this app's tweak folder, and the .dylib also in the shared folder the loader reads."))
+            Text(L10n.t("Знімок — це .zip теки даних у цьому ROM; відновлення зберігає попередню теку як .before-restore. Твік — це .deb або сирий .dylib: обидва лягають у теку твіків цього додатка, а .dylib ще й у спільну теку, звідки його бере лоадер. Увімкнення твіка автоматично підписує .dylib вашим сертифікатом і перепідписує додаток; поки твіки не вибрані, TweakLoader у додаток не вшивається. Усі твіки й репозиторії — на сторінці SideBot → Налаштування → Репозиторії твіків.",
+                        "A snapshot is a .zip of the app's data folder in this ROM; restoring keeps the previous folder as .before-restore. A tweak is a .deb or a bare .dylib: both land in this app's tweak folder, and the .dylib also in the shared folder the loader reads. Enabling a tweak signs the .dylib with your certificate and re-signs the app; while no tweak is selected, TweakLoader is not injected into the app. All tweaks and repositories are on the SideBot page → Settings → Tweak repositories."))
+        }
+    }
+
+    // MARK: Tweaks list (dylibs in Documents/Tweaks and the app's tweak folders)
+
+    private var tweaksActive: Bool {
+        !AppInfoStore.flag("dontInjectTweakLoader", in: info) && !AppInfoStore.flag("dontLoadTweakLoader", in: info)
+    }
+
+    private var rootDylibNames: [String] {
+        let fm = FileManager.default
+        let items = (try? fm.contentsOfDirectory(at: RuntimePaths.tweaks, includingPropertiesForKeys: nil)) ?? []
+        return items.map(\.lastPathComponent)
+            .filter { $0.hasSuffix(".dylib") && $0 != "TweakLoader.dylib" }
+            .sorted()
+    }
+
+    private var attachedTweakFolder: String {
+        AppInfoStore.string("LCTweakFolder", in: info)
+    }
+
+    @ViewBuilder
+    private var tweakListRows: some View {
+        let packages = TweaksInstaller.installed().filter { $0.folder == app.bundleID || $0.folder == "shared" }
+        if rootDylibNames.isEmpty && packages.isEmpty {
+            Text(L10n.t("У теці твіків поки немає .dylib — імпортуйте .deb/.dylib або додайте твік із Репозиторіїв твіків на сторінці SideBot.",
+                        "No .dylib in the tweaks folder yet — import a .deb/.dylib or add one from Tweak repositories on the SideBot page."))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        if !rootDylibNames.isEmpty {
+            Text(L10n.t("Доступні .dylib (Documents/Tweaks)", "Available .dylib (Documents/Tweaks)"))
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+            ForEach(rootDylibNames, id: \.self) { name in
+                Button {
+                    enableTweaks(folder: nil)
+                } label: {
+                    HStack {
+                        Image(systemName: tweaksActive ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(tweaksActive ? .green : .secondary)
+                        Text(name).font(.callout.monospaced())
+                        Spacer()
+                        if name == "SideBotAgent.dylib" {
+                            Text(L10n.t("вбудований", "built-in")).font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .disabled(tweakBusy || !TweaksInstaller.loaderAvailable)
+            }
+        }
+        if !packages.isEmpty {
+            Text(L10n.t("Твіки цього додатка та спільні", "This app's and shared tweaks"))
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+            ForEach(packages, id: \.id) { item in
+                let relative = "\(item.folder)/\(item.package)"
+                let attached = attachedTweakFolder == relative
+                Button {
+                    enableTweaks(folder: attached ? nil : relative)
+                } label: {
+                    HStack {
+                        Image(systemName: attached ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(attached ? .green : .secondary)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(item.package).font(.callout)
+                            Text(item.folder == "shared" ? L10n.t("спільний", "shared") : item.folder)
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if !item.dylibs.isEmpty {
+                            Text(item.dylibs.joined(separator: ", "))
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                .disabled(tweakBusy || !TweaksInstaller.loaderAvailable)
+            }
+        }
+        if !TweaksInstaller.loaderAvailable {
+            Text(L10n.t("TweakLoader.dylib відсутній у Documents/Tweaks — перевстановіть SideBot.ipa.",
+                        "TweakLoader.dylib is missing from Documents/Tweaks — reinstall SideBot.ipa."))
+                .font(.caption2)
+                .foregroundStyle(.orange)
+        }
+    }
+
+    private func enableTweaks(folder: String?) {
+        guard !tweakBusy else { return }
+        tweakBusy = true
+        tweakMessage = L10n.t("Підписую твік і додаток…", "Signing the tweak and the app…")
+        AppInfoStore.mutate(app.appURL) { stored in
+            if let folder { stored["LCTweakFolder"] = folder } else { stored.removeValue(forKey: "LCTweakFolder") }
+            stored["SBTweaksEnabled"] = true
+            stored["dontInjectTweakLoader"] = false
+            stored["dontLoadTweakLoader"] = false
+            stored["LCPatchRevision"] = 0
+        }
+        info = AppInfoStore.read(app.appURL)
+        Task { @MainActor in
+            let error = await GuestLibrary.shared.sign(path: app.appURL.path, force: true)
+            info = AppInfoStore.read(app.appURL)
+            tweakBusy = false
+            if let error {
+                tweakMessage = L10n.t("Не вдалося підписати: \(error)", "Signing failed: \(error)")
+                model.errorMessage = error
+            } else {
+                tweakMessage = L10n.t("Твіки ввімкнено, додаток перепідписано.", "Tweaks are on and the app was re-signed.")
+            }
+        }
+    }
+
+    private func disableTweaks() {
+        guard !tweakBusy else { return }
+        tweakBusy = true
+        tweakMessage = L10n.t("Вимикаю твіки й перепідписую…", "Turning tweaks off and re-signing…")
+        AppInfoStore.mutate(app.appURL) { stored in
+            stored.removeValue(forKey: "LCTweakFolder")
+            stored["SBTweaksEnabled"] = false
+            stored["dontInjectTweakLoader"] = true
+            stored["dontLoadTweakLoader"] = true
+            stored["LCPatchRevision"] = 0
+        }
+        info = AppInfoStore.read(app.appURL)
+        Task { @MainActor in
+            let error = await GuestLibrary.shared.sign(path: app.appURL.path, force: true)
+            info = AppInfoStore.read(app.appURL)
+            tweakBusy = false
+            if let error {
+                tweakMessage = L10n.t("Не вдалося перепідписати: \(error)", "Re-signing failed: \(error)")
+            } else {
+                tweakMessage = L10n.t("Твіки вимкнено, додаток перепідписано.", "Tweaks are off and the app was re-signed.")
+            }
         }
     }
 
@@ -421,12 +572,24 @@ struct ContainerAppSettings: View {
             switch outcome {
             case .success(let folder):
                 AppInfoStore.mutate(app.appURL) { info in
-                    info["LCTweakFolder"] = folder.lastPathComponent
+                    // TweakLoader resolves LCTweakFolder relative to Documents/Tweaks, so the folder is stored as
+                    // `<bundle id or shared>/<package>`, the layout TweaksInstaller wrote.
+                    let parent = folder.deletingLastPathComponent().lastPathComponent
+                    info["LCTweakFolder"] = parent.isEmpty ? folder.lastPathComponent : "\(parent)/\(folder.lastPathComponent)"
+                    info["SBTweaksEnabled"] = true
                     info["dontInjectTweakLoader"] = false
                     info["dontLoadTweakLoader"] = false
+                    info["LCPatchRevision"] = 0
                 }
                 info = AppInfoStore.read(app.appURL)
+                let signError = await GuestLibrary.shared.sign(path: app.appURL.path, force: true)
                 model.statusLine = L10n.t("Твік встановлено у \(folder.lastPathComponent)", "The tweak is installed in \(folder.lastPathComponent)", ru: "Твик установлен в \(folder.lastPathComponent)", de: "Tweak-Set in \(folder.lastPathComponent)")
+                if let signError {
+                    model.errorMessage = signError
+                    tweakMessage = L10n.t("Твік встановлено, але підпис не вдався: \(signError)", "The tweak is installed, but signing failed: \(signError)")
+                } else {
+                    tweakMessage = L10n.t("Твік встановлено, .dylib підписано сертифікатом, додаток перепідписано.", "The tweak is installed, the .dylib is signed with the certificate, and the app was re-signed.")
+                }
             case .failure(let error):
                 model.errorMessage = error.localizedDescription
             }

@@ -60,6 +60,14 @@ cd ~
 EOF
 printf 'sidebot\n' > "$ROOTFS/etc/hostname"
 
+# minis-bonjour: the Bonjour bridge `sideloader pair` calls inside the guest. It forwards advertise/stop/list/types
+# to the app's local server (NetService publishes from the app process; the guest cannot send multicast).
+mkdir -p "$ROOTFS/usr/local/bin"
+if [ -f "$ROOT/scripts/minis-bonjour.sh" ]; then
+  cp "$ROOT/scripts/minis-bonjour.sh" "$ROOTFS/usr/local/bin/minis-bonjour"
+  chmod 0755 "$ROOTFS/usr/local/bin/minis-bonjour"
+fi
+
 if [ ! -x "$FAKEFSIFY" ]; then
   echo "fakefsify is missing ($FAKEFSIFY) — iSH was not built; leaving the tar rootfs in place" >&2
   (cd "$ROOTFS" && zip -qry -X "$ZIP" .)

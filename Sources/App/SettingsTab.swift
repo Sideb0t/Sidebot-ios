@@ -623,20 +623,12 @@ struct SettingsTab: View {
                                  set: { on in
                                      LiveActivityManager.shared.isEnabled = on
                                      if on { model.updateLiveActivity() } else { LiveActivityManager.shared.stopAll() }
-                                     LiveActivityManager.shared.syncAutoStep()
                                  })) {
                 Label(L10n.t("Live Activity / Dynamic Island", "Live Activity / Dynamic Island"), systemImage: "bolt.badge.clock.fill")
             }
-            // The snake in the activity plays itself while SideBot is open or «Фон ON» holds the background.
-            Toggle(isOn: Binding(get: { LiveActivityManager.shared.snakeAutoEnabled },
-                                 set: { on in LiveActivityManager.shared.snakeAutoEnabled = on })) {
-                Label(L10n.t("Змійка сама (1 крок/с)", "Snake plays itself (1 step/s)"),
-                      systemImage: "gamecontroller.fill")
-            }
-            .disabled(!LiveActivityManager.shared.isEnabled)
         } footer: {
-            Text(L10n.t("Показує стан SideBot, запущений додаток і дні сертифіката на екрані блокування та в Dynamic Island. Авто-хід змійки працює, поки SideBot відкритий або ввімкнено «Фон ON»; керувати можна стрілками на екрані блокування та в Dynamic Island.",
-                        "Shows SideBot's state, the running app and certificate days on the Lock Screen and in the Dynamic Island. The snake's auto-step runs while SideBot is open or «Фон ON» is on; the arrows on the Lock Screen and in the Dynamic Island still steer it."))
+            Text(L10n.t("Показує на екрані блокування та в Dynamic Island: під час встановлення чи оновлення — назву додатка, прогрес-бар, відсоток і ETA; у звичайному режимі — скільки днів залишилось сертифікату й кнопку «Оновити всі».",
+                        "Shows on the Lock Screen and in the Dynamic Island: while an install or update runs — the app's name, a progress bar, the percentage and the ETA; otherwise — the days left on the certificate and an “Refresh all” button."))
         }
     }
 

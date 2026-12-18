@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -7,7 +8,7 @@ struct SideBotActivityWidget: Widget {
         ActivityConfiguration(for: SideBotActivityAttributes.self) { context in
             LockScreenView(state: context.state, startedAt: context.attributes.startedAt)
                 .activityBackgroundTint(Color.black.opacity(0.88))
-                .activitySystemActionForegroundColor(.green)
+                .activitySystemActionForegroundColor(.cyan)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -18,59 +19,106 @@ struct SideBotActivityWidget: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    ExpiryBadge(days: context.state.certificateDays)
+                    if context.state.isInstalling {
+                        Text("\(context.state.installPct ?? 0)%")
+                            .font(.caption.monospacedDigit().weight(.bold))
+                            .foregroundStyle(.cyan)
+                    } else {
+                        ExpiryBadge(days: context.state.certificateDays)
+                    }
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(context.state.status).font(.subheadline.weight(.semibold))
-                        Text(context.state.detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        Text(context.state.isInstalling ? (context.state.installName ?? context.state.status) : context.state.status)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                        Text(context.state.isInstalling ? progressLine(context.state) : context.state.detail)
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(context.state.isInstalling ? .cyan : .secondary)
+                            .lineLimit(1)
                     }
                 }
-                // The snake is playable right here, next to «Оновити», and not only on the Lock Screen.
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack(alignment: .center, spacing: 10) {
-                        SnakeBoardView(state: context.state, cell: 8)
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 5) {
-                                Image(systemName: "timer").font(.system(size: 9))
-                                if let expires = context.state.expiresAt {
-                                    Text(expires, style: .timer).font(.caption2.monospacedDigit())
-                                } else {
-                                    Text(context.attributes.startedAt, style: .timer).font(.caption2.monospacedDigit())
+                    if context.state.isInstalling {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ProgressView(value: Double(context.state.installPct ?? 0), total: 100)
+                                .progressViewStyle(.linear)
+                                .tint(.cyan)
+                            HStack {
+                                Text(context.state.status)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                Spacer()
+                                if let eta = context.state.installEta, eta > 0 {
+                                    Text(etaText(eta))
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(.cyan)
                                 }
-                                BittenApple(size: 10)
-                                Text("\(context.state.score)")
-                                    .font(.caption2.monospacedDigit().weight(.semibold))
-                                    .foregroundStyle(.white)
+                            }
+                        }
+                        .padding(.top, 2)
+                    } else {
+                        HStack(alignment: .center, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(daysLine(context.state))
+                                    .font(.caption.monospacedDigit().weight(.semibold))
+                                    .foregroundStyle(ExpiryBadge.color(for: context.state.certificateDays))
                                 if let live = context.state.liveText, !live.isEmpty {
                                     Text(live).font(.caption2).foregroundStyle(.cyan).lineLimit(1)
                                 }
                             }
-                            .foregroundStyle(.secondary)
-                            SnakeDirectionPad(buttonWidth: 36, buttonHeight: 26, spacing: 5)
+                            Spacer(minLength: 0)
+                            Button(intent: RefreshAllFromActivityIntent()) {
+                                Label(L10n.t("Оновити всі", "Refresh all"), systemImage: "arrow.triangle.2.circlepath")
+                                    .font(.caption2.weight(.semibold))
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 2)
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(.green)
                         }
-                        Spacer(minLength: 0)
-                        Button(intent: RefreshSignatureIntent()) {
-                            Label(L10n.t("Оновити", "Refresh"), systemImage: "arrow.clockwise")
-                                .font(.caption2.weight(.semibold))
-                                .padding(.horizontal, 4)
-                                .padding(.vertical, 2)
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(.green)
+                        .padding(.top, 2)
                     }
-                    .padding(.top, 2)
                 }
             } compactLeading: {
                 BittenApple(size: 16)
             } compactTrailing: {
-                ExpiryBadge(days: context.state.certificateDays, compact: true)
+                if context.state.isInstalling {
+                    Text("\(context.state.installPct ?? 0)%")
+                        .font(.caption2.monospacedDigit().weight(.bold))
+                        .foregroundStyle(.cyan)
+                } else {
+                    ExpiryBadge(days: context.state.certificateDays, compact: true)
+                }
             } minimal: {
                 BittenApple(size: 16)
             }
-            .widgetURL(URL(string: "sidebot://open?tab=container"))
+            .widgetURL(URL(string: context.state.isInstalling ? "sidebot://open?tab=apps" : "sidebot://open?tab=container"))
         }
     }
+}
+
+private func progressLine(_ state: SideBotActivityAttributes.ContentState) -> String {
+    let pct = max(0, min(100, state.installPct ?? 0))
+    if let eta = state.installEta, eta > 0, pct < 100 { return "\(pct)% · \(etaText(eta))" }
+    return "\(pct)%"
+}
+
+private func etaText(_ seconds: Int) -> String {
+    if seconds >= 60 {
+        let m = seconds / 60
+        let s = seconds % 60
+        return L10n.t("~\(m) хв \(s) с", "~\(m)m \(s)s")
+    }
+    return L10n.t("~\(seconds) с", "~\(seconds)s")
+}
+
+private func daysLine(_ state: SideBotActivityAttributes.ContentState) -> String {
+    let days = state.certificateDays
+    if days < 0 { return L10n.t("Підпис: невідомо", "Signature: unknown") }
+    if days == 0 { return L10n.t("Підпис: сьогодні", "Signature: today") }
+    return L10n.t("Залишилось \(days) дн. підпису", "\(days) d left on the signature")
 }
 
 private struct LockScreenView: View {
@@ -78,13 +126,51 @@ private struct LockScreenView: View {
     let startedAt: Date
 
     var body: some View {
+        if state.isInstalling { installBody } else { idleBody }
+    }
+
+    private var installBody: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                BittenApple(size: 22)
+                Text(state.installName ?? "SideBot")
+                    .font(.headline)
+                    .lineLimit(1)
+                Spacer()
+                Text("\(state.installPct ?? 0)%")
+                    .font(.title3.monospacedDigit().weight(.bold))
+                    .foregroundStyle(.cyan)
+            }
+            ProgressView(value: Double(max(0, min(100, state.installPct ?? 0))), total: 100)
+                .progressViewStyle(.linear)
+                .tint(.cyan)
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.down.circle").font(.caption2)
+                Text(progressLine(state))
+                    .font(.caption.monospacedDigit().weight(.semibold))
+                Spacer()
+                Text(state.status)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.cyan)
+            if let live = state.liveText, !live.isEmpty {
+                Text(live).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .padding()
+    }
+
+    private var idleBody: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(spacing: 8) {
                 BittenApple(size: 20)
                 Text("SideBot").font(.headline)
                 Spacer()
-                Button(intent: RefreshSignatureIntent()) {
-                    Label(L10n.t("Оновити", "Refresh"), systemImage: "arrow.clockwise")
+                ExpiryBadge(days: state.certificateDays)
+                Button(intent: RefreshAllFromActivityIntent()) {
+                    Label(L10n.t("Оновити всі", "Refresh all"), systemImage: "arrow.triangle.2.circlepath")
                         .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
@@ -92,34 +178,12 @@ private struct LockScreenView: View {
                         .foregroundStyle(.green)
                 }
                 .buttonStyle(.plain)
-                ExpiryBadge(days: state.certificateDays)
             }
             Text(state.status).font(.subheadline.weight(.medium))
             Text(state.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             expiryLine
             if let live = state.liveText, !live.isEmpty {
                 liveLine(live)
-            }
-            Divider().overlay(Color.white.opacity(0.1))
-            HStack(alignment: .center, spacing: 14) {
-                SnakeBoardView(state: state, cell: 14)
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 5) {
-                        Text(L10n.t("Змійка", "Snake"))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white)
-                        BittenApple(size: 12)
-                        Text("\(state.score)")
-                            .font(.caption.monospacedDigit().weight(.bold))
-                            .foregroundStyle(.green)
-                    }
-                    Text(L10n.t("Яблуко — надкушене, веди змійку до нього.", "The apple is bitten — steer the snake to it."))
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                    SnakeDirectionPad(buttonWidth: 46, buttonHeight: 34, spacing: 6)
-                }
-                Spacer(minLength: 0)
             }
             HStack(spacing: 4) {
                 Image(systemName: "clock").font(.caption2)
@@ -166,133 +230,6 @@ private struct LockScreenView: View {
     }
 }
 
-/// The four directions, big enough for a thumb: a 46×34 key on the Lock Screen, 40×27 in the Dynamic Island, with a
-/// real gap between them instead of the old 30×22 buttons that sat edge to edge.
-struct SnakeDirectionPad: View {
-    var buttonWidth: CGFloat = 46
-    var buttonHeight: CGFloat = 34
-    var spacing: CGFloat = 6
-
-    var body: some View {
-        VStack(spacing: spacing) {
-            key(.up, systemImage: "arrow.up")
-            HStack(spacing: spacing) {
-                key(.left, systemImage: "arrow.left")
-                key(.down, systemImage: "arrow.down")
-                key(.right, systemImage: "arrow.right")
-            }
-        }
-    }
-
-    private func key(_ direction: SnakeDirection, systemImage: String) -> some View {
-        Button(intent: SnakeMoveIntent(direction: direction)) {
-            Image(systemName: systemImage)
-                .font(.system(size: min(15, buttonHeight * 0.42), weight: .bold))
-                .frame(width: buttonWidth, height: buttonHeight)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(Color.white.opacity(0.12)))
-                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .stroke(Color.white.opacity(0.10)))
-                .foregroundStyle(.white)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-/// The 8×8 board: an even dark grid, the neon segmented snake with eyes on its head, and the bitten apple drawn as a
-/// vector (body, bite, stem, leaf) instead of a emoji square.
-struct SnakeBoardView: View {
-    let state: SideBotActivityAttributes.ContentState
-    let cell: CGFloat
-
-    private var grid: Int { SideBotActivityAttributes.ContentState.grid }
-    private var step: CGFloat { cell + 1 }
-    private var inset: CGFloat { 4 }
-    private var board: CGFloat { CGFloat(grid) * step - 1 + 2 * inset }
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.black.opacity(0.55))
-            gridLines
-            if state.apple >= 0 && state.apple < grid * grid {
-                BittenApple(size: cell * 0.92)
-                    .offset(x: inset + CGFloat(state.apple % grid) * step + (cell - cell * 0.92) / 2,
-                            y: inset + CGFloat(state.apple / grid) * step + (cell - cell * 0.92) / 2)
-            }
-            ForEach(Array(state.snake.indices), id: \.self) { index in
-                segment(index)
-            }
-        }
-        .frame(width: board, height: board)
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .stroke(Color.white.opacity(0.08)))
-    }
-
-    /// Faint one-point grid, so the board reads as a board without competing with the snake.
-    private var gridLines: some View {
-        Path { path in
-            for line in 1..<grid {
-                let offset = inset + CGFloat(line) * step - 1
-                path.move(to: CGPoint(x: offset, y: inset))
-                path.addLine(to: CGPoint(x: offset, y: board - inset))
-                path.move(to: CGPoint(x: inset, y: offset))
-                path.addLine(to: CGPoint(x: board - inset, y: offset))
-            }
-        }
-        .stroke(Color.white.opacity(0.055), lineWidth: 0.5)
-    }
-
-    @ViewBuilder
-    private func segment(_ index: Int) -> some View {
-        let isHead = state.snake.last == index
-        let headX = inset + CGFloat(index % grid) * step
-        let headY = inset + CGFloat(index / grid) * step
-        RoundedRectangle(cornerRadius: cell * 0.30, style: .continuous)
-            .fill(LinearGradient(colors: isHead
-                                 ? [Color(red: 0.55, green: 1.0, blue: 0.55), Color(red: 0.15, green: 0.9, blue: 0.45)]
-                                 : [Color(red: 0.20, green: 0.92, blue: 0.52).opacity(0.92),
-                                    Color(red: 0.08, green: 0.62, blue: 0.36).opacity(0.92)],
-                                 startPoint: .topLeading, endPoint: .bottomTrailing))
-            .frame(width: cell, height: cell)
-            .overlay(
-                RoundedRectangle(cornerRadius: cell * 0.30, style: .continuous)
-                    .stroke(isHead ? Color.white.opacity(0.55) : Color.white.opacity(0.12), lineWidth: isHead ? 1 : 0.5)
-            )
-            .shadow(color: isHead ? Color.green.opacity(0.85) : Color.green.opacity(0.28),
-                    radius: isHead ? cell * 0.42 : cell * 0.12)
-            .overlay(eyes(isHead ? state.direction : -1, cell: cell))
-            .offset(x: headX, y: headY)
-    }
-
-    /// Two eyes that look the way the snake is going (0 up, 1 right, 2 down, 3 left).
-    @ViewBuilder
-    private func eyes(_ direction: Int, cell: CGFloat) -> some View {
-        if direction >= 0 {
-            let eye = max(1.6, cell * 0.20)
-            let shift = cell * 0.16
-            let dx: CGFloat = direction == 1 ? shift : (direction == 3 ? -shift : 0)
-            let dy: CGFloat = direction == 2 ? shift : (direction == 0 ? -shift : 0)
-            HStack(spacing: cell * 0.20) {
-                eyeDot(size: eye)
-                eyeDot(size: eye)
-            }
-            .rotationEffect(direction == 0 || direction == 2 ? .degrees(90) : .degrees(0))
-            .offset(x: dx, y: dy)
-            .frame(width: cell, height: cell)
-            .allowsHitTesting(false)
-        }
-    }
-
-    private func eyeDot(size: CGFloat) -> some View {
-        ZStack {
-            Circle().fill(Color.white)
-            Circle().fill(Color(red: 0.03, green: 0.10, blue: 0.05)).frame(width: size * 0.52, height: size * 0.52)
-        }
-        .frame(width: size, height: size)
-    }
-}
-
 /// A bitten apple in vector: body with an even-odd bite cut out of its right side, a stem and a leaf.
 struct BittenApple: View {
     let size: CGFloat
@@ -334,22 +271,22 @@ private struct ExpiryBadge: View {
     let days: Int
     var compact: Bool = false
 
-    var body: some View {
-        let text: String = {
-            if days < 0 { return "—" }
-            if days == 0 { return L10n.t("сьогодні", "today") }
-            return "\(days)\(L10n.t("д", "d"))"
-        }()
-        Text(text)
-            .font(compact ? .caption2.monospacedDigit() : .caption.monospacedDigit().weight(.semibold))
-            .foregroundStyle(color)
-    }
-
-    private var color: Color {
+    static func color(for days: Int) -> Color {
         guard days >= 0 else { return .secondary }
         if days <= 3 { return .red }
         if days <= 7 { return .orange }
         return .green
+    }
+
+    var body: some View {
+        let text: String = {
+            if days < 0 { return "—" }
+            if days == 0 { return L10n.t("сьогодні", "today") }
+            return "\(days)" + L10n.t(" дн.", " d", ru: " дн.", de: " T.")
+        }()
+        Text(text)
+            .font(compact ? .caption2.monospacedDigit().weight(.semibold) : .caption.monospacedDigit().weight(.semibold))
+            .foregroundStyle(Self.color(for: days))
     }
 }
 

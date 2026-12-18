@@ -1490,5 +1490,149 @@
   "інструменти MCP:": {
     "ru": "инструменты MCP:",
     "de": "MCP-Werkzeuge:"
+  },
+  " с": {
+    "ru": " с",
+    "de": " s"
+  },
+  "с": {
+    "ru": "с",
+    "de": "s"
+  },
+  "МБ": {
+    "ru": "МБ",
+    "de": "MB"
+  },
+  "хв": {
+    "ru": "мин",
+    "de": "Min"
+  },
+  "залишилось ~": {
+    "ru": "осталось ~",
+    "de": "noch ~"
+  },
+  "TweakLoader.dylib відсутній у Documents/Tweaks — перевстановіть SideBot.ipa.": {
+    "ru": "TweakLoader.dylib отсутствует в Documents/Tweaks — переустановите SideBot.ipa.",
+    "de": "TweakLoader.dylib fehlt in Documents/Tweaks — installiere SideBot.ipa neu."
+  },
+  "\\(entry.snapshot.appCount) додатків": {
+    "ru": "\\(entry.snapshot.appCount) приложений",
+    "de": "\\(entry.snapshot.appCount) Anwendungen"
+  },
+  "~\\(m) хв \\(s) с": {
+    "ru": "~\\(m) мин \\(s) с",
+    "de": "~\\(m) Min \\(s) s"
+  },
+  "~\\(seconds) с": {
+    "ru": "~\\(seconds) с",
+    "de": "~\\(seconds) s"
+  },
+  "Вимикаю твіки й перепідписую…": {
+    "ru": "Выключаю твики и переподписываю…",
+    "de": "Tweaks werden ausgeschaltet und neu signiert…"
+  },
+  "Вимкнути твіки для цього додатка": {
+    "ru": "Выключить твики для этого приложения",
+    "de": "Tweaks für diese App ausschalten"
+  },
+  "Відкрийте SideBot, щоб оновити всі додатки.": {
+    "ru": "Откройте SideBot, чтобы обновить все приложения.",
+    "de": "Öffne SideBot, um alle Apps zu aktualisieren."
+  },
+  "До кінця підпису \\(state.certificateDays) дн.": {
+    "ru": "До конца подписи \\(state.certificateDays) дн.",
+    "de": "Noch \\(state.certificateDays) T. bis zum Ende der Signatur."
+  },
+  "Доступні .dylib (Documents/Tweaks)": {
+    "ru": "Доступные .dylib (Documents/Tweaks)",
+    "de": "Verfügbare .dylib (Documents/Tweaks)"
+  },
+  "Завантажую \\(ipaLabel)…": {
+    "ru": "Загружаю \\(ipaLabel)…",
+    "de": "Lade \\(ipaLabel) herunter…"
+  },
+  "Залишилось \\(days) дн. підпису": {
+    "ru": "Осталось \\(days) дн. подписи",
+    "de": "Noch \\(days) T. Signatur"
+  },
+  "Зліт підпису:": {
+    "ru": "Снятие подписи:",
+    "de": "Signatur läuft ab:"
+  },
+  "Знімок — це .zip теки даних у цьому ROM; відновлення зберігає попередню теку як .before-restore. Твік — це .deb або сирий .dylib: обидва лягають у теку твіків цього додатка, а .dylib ще й у спільну теку, звідки його бере лоадер. Увімкнення твіка автоматично підписує .dylib вашим сертифікатом і перепідписує додаток; поки твіки не вибрані, TweakLoader у додаток не вшивається. Усі твіки й репозиторії — на сторінці SideBot → Налаштування → Репозиторії твіків.": {
+    "ru": "Снимок — это .zip папки данных в этом ROM; восстановление сохраняет прежнюю папку как .before-restore. Твик — это .deb или сырой .dylib: оба попадают в папку твиков этого приложения, а .dylib ещё и в общую папку, откуда его берёт загрузчик. Включение твика автоматически подписывает .dylib вашим сертификатом и переподписывает приложение; пока твики не выбраны, TweakLoader в приложение не вшивается. Все твики и репозитории — на странице SideBot → Настройки → Репозитории твиков.",
+    "de": "Ein Snapshot ist eine .zip-Datei des Datenordners dieser ROM; Wiederherstellen behält den bisherigen Ordner als .before-restore. Ein Tweak ist eine .deb oder eine rohe .dylib: Beide landen im Tweak-Ordner dieser App, die .dylib zusätzlich im gemeinsamen Ordner, den der Loader liest. Beim Einschalten eines Tweaks wird die .dylib mit deinem Zertifikat signiert und die App neu signiert; solange keine Tweaks gewählt sind, wird TweakLoader nicht in die App injiziert. Alle Tweaks und Repositories findest du auf der SideBot-Seite → Einstellungen → Tweak-Repositories."
+  },
+  "Не вдалося запустити скрипт робочого стола: \\(spawnError.localizedDescription)": {
+    "ru": "Не удалось запустить скрипт рабочего стола: \\(spawnError.localizedDescription)",
+    "de": "Desktop-Skript konnte nicht gestartet werden: \\(spawnError.localizedDescription)"
+  },
+  "Не вдалося перепідписати: \\(error)": {
+    "ru": "Не удалось переподписать: \\(error)",
+    "de": "Neu-Signieren fehlgeschlagen: \\(error)"
+  },
+  "Не вдалося підписати: \\(error)": {
+    "ru": "Не удалось подписать: \\(error)",
+    "de": "Signieren fehlgeschlagen: \\(error)"
+  },
+  "Оновити всі": {
+    "ru": "Обновить все",
+    "de": "Alle aktualisieren"
+  },
+  "Оновлення додатків": {
+    "ru": "Обновление приложений",
+    "de": "Apps werden aktualisiert"
+  },
+  "Перевірити підключення (LocalDevVPN)": {
+    "ru": "Проверить подключение (LocalDevVPN)",
+    "de": "Verbindung prüfen (LocalDevVPN)"
+  },
+  "Показує на екрані блокування та в Dynamic Island: під час встановлення чи оновлення — назву додатка, прогрес-бар, відсоток і ETA; у звичайному режимі — скільки днів залишилось сертифікату й кнопку «Оновити всі».": {
+    "ru": "Показывает на экране блокировки и в Dynamic Island: во время установки или обновления — название приложения, прогресс-бар, процент и ETA; в обычном режиме — сколько дней осталось сертификату и кнопку «Обновить все».",
+    "de": "Zeigt auf dem Sperrbildschirm und in der Dynamic Island: während Installation oder Update — den App-Namen, Fortschrittsbalken, Prozent und ETA; sonst — die verbleibenden Zertifikatstage und den Knopf „Alle aktualisieren“."
+  },
+  "Підпис: невідомо": {
+    "ru": "Подпись: неизвестно",
+    "de": "Signatur: unbekannt"
+  },
+  "Підпис: сьогодні": {
+    "ru": "Подпись: сегодня",
+    "de": "Signatur: heute"
+  },
+  "Підписую твік і додаток…": {
+    "ru": "Подписываю твик и приложение…",
+    "de": "Signiere Tweak und App…"
+  },
+  "Підписує цей .app сертифікатом із Keychain (ZSign) і встановлює через вбудований sideloader (через LocalDevVPN).": {
+    "ru": "Подписывает этот .app сертификатом из Keychain (ZSign) и устанавливает через встроенный sideloader (через LocalDevVPN).",
+    "de": "Signiert diese .app mit dem Zertifikat aus dem Keychain (ZSign) und installiert über den eingebauten Sideloader (über LocalDevVPN)."
+  },
+  "Твік встановлено, .dylib підписано сертифікатом, додаток перепідписано.": {
+    "ru": "Твик установлен, .dylib подписан сертификатом, приложение переподписано.",
+    "de": "Tweak installiert, .dylib mit dem Zertifikat signiert, App neu signiert."
+  },
+  "Твік встановлено, але підпис не вдався: \\(signError)": {
+    "ru": "Твик установлен, но подпись не удалась: \\(signError)",
+    "de": "Tweak installiert, aber Signieren fehlgeschlagen: \\(signError)"
+  },
+  "Твіки ввімкнено, додаток перепідписано.": {
+    "ru": "Твики включены, приложение переподписано.",
+    "de": "Tweaks eingeschaltet, App neu signiert."
+  },
+  "Твіки вимкнено, додаток перепідписано.": {
+    "ru": "Твики выключены, приложение переподписано.",
+    "de": "Tweaks ausgeschaltet, App neu signiert."
+  },
+  "Твіки цього додатка та спільні": {
+    "ru": "Твики этого приложения и общие",
+    "de": "Tweaks dieser App und gemeinsame"
+  },
+  "У теці твіків поки немає .dylib — імпортуйте .deb/.dylib або додайте твік із Репозиторіїв твіків на сторінці SideBot.": {
+    "ru": "В папке твиков пока нет .dylib — импортируйте .deb/.dylib или добавьте твик из Репозиториев твиков на странице SideBot.",
+    "de": "Im Tweak-Ordner gibt es noch keine .dylib — importiere eine .deb/.dylib oder füge einen Tweak aus den Tweak-Repositories auf der SideBot-Seite hinzu."
+  },
+  "вбудований": {
+    "ru": "встроенный",
+    "de": "eingebaut"
   }
 }

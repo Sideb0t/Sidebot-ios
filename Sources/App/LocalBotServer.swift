@@ -107,10 +107,18 @@ final class LocalBotServer {
     private func respond(_ request: HTTPRequest, on connection: NWConnection) {
         Task { @MainActor in KernariumRuntime.shared.noteBotRequest() }
 
+        // The /miniapp-api/export endpoint (the Minis page's export row and onboarding) answers with a
+        // Content-Disposition filename, so it goes before the generic JSON API closure.
+        if request.path == "/miniapp-api/export" && request.method == "GET" {
+            exportRespond(request, on: connection)
+            return
+        }
+
         // API first: /api/…, the /miniapp-* endpoints the real sidebot.html and agent.html call, app icons, and the
-        // notification endpoints scripts in Alpine use.
+        // notification endpoints scripts in Alpine use. /bonjour/* is the minis-bonjour bridge for the guest.
         if request.path.hasPrefix("/api/") || request.path.hasPrefix("/miniapp-")
             || request.path.hasPrefix("/appstore-api/") || request.path.hasPrefix("/appicon/")
+            || request.path.hasPrefix("/bonjour/")
             || request.path == "/health" || request.path == "/notify" || request.path == "/live" {
             api(request) { [weak self] status, type, body in
                 self?.send(status: status, type: type, body: body, on: connection)
@@ -164,12 +172,16 @@ final class LocalBotServer {
         return nil
     }
 
-    private func send(status: Int, type: String, body: Data, on connection: NWConnection) {
+    private func send(status: Int, type: String, body: Data, headers extraHeaders: [String: String] = [:],
+                      on connection: NWConnection) {
         var header = "HTTP/1.1 \(status) \(HTTPStatus.reason(status))\r\n"
         header += "Content-Type: \(type)\r\n"
         header += "Content-Length: \(body.count)\r\n"
         header += "Connection: close\r\n"
         header += "Cache-Control: no-store\r\n"
+        for (key, value) in extraHeaders where key.lowercased() != "cache-control" {
+            header += "\(key): \(value)\r\n"
+        }
         header += "Cross-Origin-Opener-Policy: same-origin\r\n"
         header += "Cross-Origin-Embedder-Policy: require-corp\r\n"
         header += "Cross-Origin-Resource-Policy: cross-origin\r\n"
@@ -704,6 +716,55 @@ final class LocalBotServer {
 
         case ("OPTIONS", _):
             completion(204, "text/plain", Data())
+
+        case ("GET", "/miniapp-icon"):
+            Task { @MainActor in
+                await Self.proxyIcon(request, completion: completion)
+            }
+
+        case ("GET", "/bonjour/list"):
+            Task { @MainActor in
+                let advertisements = BonjourBridge.shared.list()
+                completion(200, "application/json; charset=utf-8",
+                           Self.jsonData(["ok": true, "data": ["advertisements": advertisements, "forwards": []]]))
+            }
+
+        case ("GET", "/bonjour/types"):
+            completion(200, "application/json; charset=utf-8",
+                       Self.jsonData(["ok": true, "data": ["types": BonjourBridge.supportedTypes]]))
+
+        case ("POST", "/bonjour/advertise"):
+            Task { @MainActor in
+                let body = Self.bonjourBody(request)
+                let type = (body["type"] as? String) ?? ""
+                let name = (body["name"] as? String) ?? ""
+                let port = (body["port"] as? NSNumber)?.intValue ?? Int((body["port"] as? String) ?? "") ?? 0
+                var txt: [String: String] = [:]
+                if let given = body["txt"] as? [String: Any] {
+                    for (key, value) in given { txt[key] = "\(value)" }
+                }
+                for (key, value) in body where !["type", "name", "port", "compact", "txt"].contains(key) {
+                    if let text = value as? String { txt[key] = text }
+                }
+                let data = BonjourBridge.shared.advertise(type: type, name: name, port: port, txt: txt)
+                let ok = (data["state"] as? String) != "failed"
+                var reply: [String: Any] = ["ok": ok, "data": data]
+                if !ok, let error = data["error"] as? String { reply["error"] = error }
+                completion(200, "application/json; charset=utf-8", Self.jsonData(reply))
+            }
+
+        case ("POST", "/bonjour/stop"):
+            Task { @MainActor in
+                let body = Self.bonjourBody(request)
+                var all = (body["all"] as? Bool) ?? false
+                if !all, let number = body["all"] as? NSNumber { all = number.boolValue }
+                if !all, let text = body["all"] as? String { all = (text == "1" || text.lowercased() == "true") }
+                let name = (body["name"] as? String) ?? ""
+                let type = (body["type"] as? String) ?? ""
+                let stopped = BonjourBridge.shared.stop(all: all, name: name, type: type)
+                completion(200, "application/json; charset=utf-8",
+                           Self.jsonData(["ok": true, "data": ["stopped": stopped]]))
+            }
 
         default:
             // The App Store tab's own endpoints: `appstore-api/<action>`, JSON in and JSON out.
@@ -1496,7 +1557,8 @@ final class LocalBotServer {
                 return ["ok": false, "text": GuestLibraryError.noCertificate.errorDescription ?? "no certificate"]
             }
             let job = MiniappJobs.shared.start(kind: "refresh_all",
-                                               label: L10n.t("Перепідписую додатки…", "Re-signing the apps…")) { report in
+                                               label: L10n.t("Перепідписую додатки…", "Re-signing the apps…"),
+                                               display: L10n.t("Оновлення додатків", "Updating apps")) { report in
                 let result = await GuestLibrary.shared.signAll { done, total in
                     let pct = total > 0 ? done * 100 / total : nil
                     report(L10n.t("Підписано \(done) з \(total)…", "Signed \(done) of \(total)…",
@@ -1801,20 +1863,19 @@ final class LocalBotServer {
         case "search_programs":
             let result = await CatalogStore.shared.load()
             let query = string(body, "query").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let categoryFilter = string(body, "category").lowercased()
             let sourceFilter = string(body, "source").lowercased()
             let items: [[String: Any]] = result.apps.compactMap { entry in
                 if !query.isEmpty {
                     let haystack = "\(entry.name) \(entry.developer) \(entry.bundleID)".lowercased()
                     if !haystack.contains(query) { return nil }
                 }
+                if !categoryFilter.isEmpty, entry.category.lowercased() != categoryFilter { return nil }
                 if !sourceFilter.isEmpty,
                    entry.sourceName.lowercased() != sourceFilter, entry.sourceURL.lowercased() != sourceFilter {
                     return nil
                 }
-                return ["name": entry.name, "bundle": entry.bundleID, "version": entry.version,
-                        "source": entry.sourceName, "size": formatSize(entry.size),
-                        "desc": entry.description, "dev": entry.developer, "icon": entry.icon,
-                        "url": entry.downloadURL]
+                return entry.card
             }
             return ["ok": true, "items": items]
 
@@ -2327,9 +2388,7 @@ final class LocalBotServer {
                entry.sourceName.lowercased().contains(source) == false {
                 continue
             }
-            var card = entry.payload
-            card["first"] = String(entry.name.prefix(1)).uppercased()
-            card["size"] = formatSize(entry.size)
+            var card = entry.card
             card["ram"] = WebAppIDs.isRAM(entry.bundleID)
             pool.append(card)
         }
@@ -2584,10 +2643,16 @@ final class LocalBotServer {
         let label = name ?? url.lastPathComponent
         let toPhone = dest != "container" && dest != "local"
         let job = MiniappJobs.shared.start(kind: kind,
-                                           label: L10n.t("Завантажую \(label)…", "Downloading \(label)…")) { report in
+                                           label: L10n.t("Завантажую \(label)…", "Downloading \(label)…"),
+                                           display: label) { id, report in
             if toPhone {
-                let result = await PhoneInstaller.installIPA(remoteURL: url) { line in
-                    report(line, nil)
+                // Streaming download: report text + percent every second, and the ETA / MB/s the page and Live
+                // Activity show. The download is 0–70%; signing and installing take the remaining steps.
+                let result = await PhoneInstaller.installIPA(remoteURL: url, progress: nil) { line, pct, eta, speed in
+                    report(line, pct)
+                    if eta != nil || speed != nil {
+                        MiniappJobs.shared.setMetrics(id, eta: eta, speed: speed)
+                    }
                 }
                 switch result {
                 case .success(let text):
@@ -2597,8 +2662,14 @@ final class LocalBotServer {
                     return (false, failure.message)
                 }
             }
-            report(L10n.t("Завантажую \(label)…", "Downloading \(label)…"), 15)
-            if let error = await SideBotModel.shared.install(remoteURL: url, nameHint: name) {
+            report(L10n.t("Завантажую \(label)…", "Downloading \(label)…"), 0)
+            let installResult = await SideBotModel.shared.install(remoteURL: url, nameHint: name, update: { line, pct, eta, speed in
+                report(line, pct)
+                if eta != nil || speed != nil {
+                    MiniappJobs.shared.setMetrics(id, eta: eta, speed: speed)
+                }
+            })
+            if let error = installResult {
                 return (false, error)
             }
             report(L10n.t("Встановлено в контейнер", "Installed into the container"), 100)
@@ -2647,18 +2718,18 @@ final class LocalBotServer {
         }
         let otaLabel = L10n.t("Готую встановлення без VPN…", "Preparing the no-VPN install…",
                               ru: "Готовлю установку без VPN…", de: "Bereite die Installation ohne VPN vor…")
-        let job = MiniappJobs.shared.start(kind: "ota", label: otaLabel) { report in
+        let otaJobTitle = URL(string: string(body: "url"))?.lastPathComponent ?? "OTA"
+        let job = MiniappJobs.shared.start(kind: "ota", label: otaLabel, display: otaJobTitle) { id, report in
             var appPath = sourcePath
             if appPath == nil, let downloadURL {
                 do {
-                    report(L10n.t("Завантажую \(downloadURL.lastPathComponent)…", "Downloading \(downloadURL.lastPathComponent)…"), 10)
-                    let (temp, response) = try await URLSession.shared.download(from: downloadURL)
-                    if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-                        return (false, "HTTP \(http.statusCode)")
-                    }
+                    report(L10n.t("Завантажую \(downloadURL.lastPathComponent)…", "Downloading \(downloadURL.lastPathComponent)…"), 5)
                     let local = RuntimePaths.imports.appendingPathComponent("ota-\(UUID().uuidString.prefix(8))-\(downloadURL.lastPathComponent)")
-                    try? FileManager.default.removeItem(at: local)
-                    try FileManager.default.moveItem(at: temp, to: local)
+                    let downloader = RemoteDownloader(label: downloadURL.lastPathComponent, destination: local) { line, pct, eta, speed in
+                        report(line, Int(Double(pct) * 0.7))
+                        if eta != nil || speed != nil { MiniappJobs.shared.setMetrics(id, eta: eta, speed: speed) }
+                    }
+                    try await downloader.start(from: downloadURL)
                     appPath = local.path
                 } catch {
                     return (false, error.localizedDescription)
@@ -2720,6 +2791,208 @@ final class LocalBotServer {
                 "text": L10n.t("Завантажую \(label)…", "Downloading \(label)…")]
     }
 
+    // MARK: Catalog warm-up, icon proxy, export and the bonjour bridge
+
+    @MainActor private static var catalogKickInFlight = false
+    @MainActor private static var iconCache: [String: (data: Data, type: String)] = [:]
+
+    /// The first catalog read starts in the background when the page asks for state before it has happened, so
+    /// News and «Свіжі оновлення» are filled in as soon as the feeds answer.
+    @MainActor
+    static func kickCatalogLoad() {
+        if CatalogStore.shared.hasLoaded || catalogKickInFlight { return }
+        catalogKickInFlight = true
+        Task { @MainActor in
+            _ = await CatalogStore.shared.load()
+            catalogKickInFlight = false
+            SideBotModel.shared.webController?.pushState()
+        }
+    }
+
+    /// `/miniapp-icon?u=<encoded remote URL>`: fetches a catalog icon through the host. The page's responses carry
+    /// `Cross-Origin-Embedder-Policy: require-corp`, which blocks plain remote <img> loads in WKWebView, so every
+    /// catalog icon is served from this same-origin route instead.
+    @MainActor
+    private static func proxyIcon(_ request: HTTPRequest, completion: @escaping (Int, String, Data) -> Void) async {
+        let raw = (request.query["u"] ?? request.query["url"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: raw), let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+            completion(404, "text/plain; charset=utf-8", Data()); return
+        }
+        if let hit = iconCache[raw] {
+            completion(200, hit.type, hit.data); return
+        }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 15
+        req.setValue("SideBot/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
+        do {
+            let (data, response) = try await URLSession.shared.data(for: req)
+            let http = response as? HTTPURLResponse
+            let code = http?.statusCode ?? 0
+            guard code < 400, !data.isEmpty, data.count <= 4_000_000 else {
+                completion(404, "text/plain; charset=utf-8", Data()); return
+            }
+            let mime = (http?.value(forHTTPHeaderField: "Content-Type") ?? "image/png").lowercased()
+            let type = mime.hasPrefix("image/") ? mime : "image/png"
+            if iconCache.count >= 120 { iconCache.removeAll() }
+            iconCache[raw] = (data, type)
+            completion(200, type, data)
+        } catch {
+            completion(404, "text/plain; charset=utf-8", Data())
+        }
+    }
+
+    /// `GET /miniapp-api/export` needs a Content-Disposition filename, which the JSON completion closure does not
+    /// carry, so it is answered here directly.
+    private func exportRespond(_ request: HTTPRequest, on connection: NWConnection) {
+        Task { @MainActor in
+            let (status, type, data, filename) = Self.exportPayload(request.query)
+            var headers = ["X-Content-Type-Options": "nosniff"]
+            if let filename {
+                headers["Content-Disposition"] = "attachment; filename=\"\(filename.replacingOccurrences(of: "\"", with: ""))\""
+            }
+            self.send(status: status, type: type, body: data, headers: headers, on: connection)
+        }
+    }
+
+    /// The exports the Minis page asks for (`what=p12|provision|pairing|mobileconfig|appstore|yaml|conf`) and, for
+    /// an empty `what` or `backup`, a JSON backup of profiles, settings and sources (never a password).
+    @MainActor
+    private static func exportPayload(_ query: [String: String]) -> (Int, String, Data, String?) {
+        let what = (query["what"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let name = (query["name"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        switch what {
+        case "p12":
+            if let data = CertificateStore.shared.p12 { return (200, "application/octet-stream", data, "cert.p12") }
+            return (404, "text/plain; charset=utf-8", Data("no certificate\n".utf8), nil)
+        case "provision", "mobileprovision":
+            if let data = provisioningData() { return (200, "application/octet-stream", data, "cert.mobileprovision") }
+            return (404, "text/plain; charset=utf-8", Data("no provisioning profile\n".utf8), nil)
+        case "pairing":
+            let directory = RuntimePaths.documents.appendingPathComponent("Pairing", isDirectory: true)
+            var chosen: URL?
+            if !name.isEmpty, !name.contains("/"), !name.contains("..") {
+                let candidate = directory.appendingPathComponent(name)
+                if FileManager.default.fileExists(atPath: candidate.path) { chosen = candidate }
+            }
+            if chosen == nil, let path = SideloaderClient.pairingFile { chosen = URL(fileURLWithPath: path) }
+            if chosen == nil {
+                let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+                if let first = SideloaderClient.orderedPairingNames(names).first {
+                    chosen = directory.appendingPathComponent(first)
+                }
+            }
+            if let url = chosen, let data = try? Data(contentsOf: url) {
+                return (200, "application/octet-stream", data, url.lastPathComponent)
+            }
+            return (404, "text/plain; charset=utf-8", Data("no pairing file\n".utf8), nil)
+        case "mobileconfig", "webclip", "sidebot.mobileconfig":
+            let icon = (try? Data(contentsOf: Bundle.main.bundleURL.appendingPathComponent("sidebot-icon.png"))) ?? Data()
+            let data = webClipProfile(title: "SideBot", identifier: "com.sidebot.webclip",
+                                      urlString: "http://127.0.0.1:8080/sidebot.html", icon: icon)
+            return (200, "application/x-apple-aspen-config", data, "SideBot.mobileconfig")
+        case "appstore", "appstore.mobileconfig":
+            let icon = (try? Data(contentsOf: Bundle.main.bundleURL.appendingPathComponent("sidebot-icon.png"))) ?? Data()
+            let data = webClipProfile(title: "App Store", identifier: "com.sidebot.webclip.appstore",
+                                      urlString: "http://127.0.0.1:8080/appstore.html", icon: icon)
+            return (200, "application/x-apple-aspen-config", data, "AppStore.mobileconfig")
+        case "yaml", "localdev", "conf", "loopback":
+            return (404, "text/plain; charset=utf-8",
+                    Data("loopback profile is not generated on this device\n".utf8), nil)
+        default:
+            let formatter = ISO8601DateFormatter()
+            let apple = SideBotApple.state()
+            let settings = WebSettings.all().filter { !$0.key.lowercased().contains("password") }
+            let sources = CatalogStore.shared.allSources().map { row -> [String: Any] in
+                ["id": row.id, "name": row.name, "url": row.url, "enabled": row.enabled, "builtin": row.builtin]
+            }
+            let pairingDir = RuntimePaths.documents.appendingPathComponent("Pairing", isDirectory: true)
+            let pairingNames = (try? FileManager.default.contentsOfDirectory(atPath: pairingDir.path)) ?? []
+            var profiles: [[String: Any]] = []
+            if let email = SideBotApple.savedEmail, !email.isEmpty {
+                let label = apple.team.isEmpty ? email : apple.team
+                profiles.append(["id": email, "apple_id": email, "label": label, "name": label,
+                                 "team": apple.teamID, "udid": WebSettings.string("udid"),
+                                 "active": true, "signed_in": apple.signedIn])
+            }
+            let backup: [String: Any] = [
+                "ok": true,
+                "app": versionLine(),
+                "exported_at": formatter.string(from: Date()),
+                "profiles": profiles,
+                "apple": ["email": SideBotApple.savedEmail ?? "", "signed_in": apple.signedIn,
+                          "team": apple.team, "team_id": apple.teamID],
+                "settings": settings,
+                "sources": sources,
+                "pairings": SideloaderClient.orderedPairingNames(pairingNames),
+                "apps": SideBotModel.shared.installed.map { ["bundle": $0.bundleID, "name": $0.displayName, "version": $0.version] },
+            ]
+            return (200, "application/json; charset=utf-8", jsonData(backup), "sidebot-backup.json")
+        }
+    }
+
+    @MainActor
+    private static func webClipProfile(title: String, identifier: String, urlString: String, icon: Data) -> Data {
+        let payload: [String: Any] = [
+            "PayloadType": "com.apple.webClip.managed",
+            "PayloadIdentifier": identifier,
+            "PayloadUUID": UUID().uuidString,
+            "PayloadVersion": 1,
+            "Label": title,
+            "URL": urlString,
+            "IsRemovable": true,
+            "FullScreen": true,
+            "Icon": icon,
+        ]
+        let profile: [String: Any] = [
+            "PayloadType": "Configuration",
+            "PayloadIdentifier": identifier + ".profile",
+            "PayloadUUID": UUID().uuidString,
+            "PayloadVersion": 1,
+            "PayloadDisplayName": title,
+            "PayloadOrganization": "SideBot",
+            "PayloadDescription": "\(title) — SideBot Web Clip",
+            "PayloadContent": [payload],
+        ]
+        return (try? PropertyListSerialization.data(fromPropertyList: profile, format: .xml, options: 0)) ?? Data()
+    }
+
+    @MainActor
+    private static func bonjourBody(_ request: HTTPRequest) -> [String: Any] {
+        let contentType = request.headers["content-type"]?.lowercased() ?? ""
+        if contentType.contains("x-sidebot-bonjour") {
+            let text = String(data: request.body, encoding: .utf8) ?? ""
+            var raw: [String: String] = [:]
+            for line in text.split(separator: "\n") {
+                let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard let eq = trimmed.firstIndex(of: "=") else { continue }
+                let key = String(trimmed[..<eq])
+                let value = String(trimmed[trimmed.index(after: eq)...])
+                if !key.isEmpty { raw[key] = value }
+            }
+            return raw.mapValues { $0 as Any }
+        }
+        if let json = request.json { return json }
+        var body = parseFormBody(request.body)
+        body.removeValue(forKey: "compact")
+        return body.mapValues { $0 as Any }
+    }
+
+    private static func parseFormBody(_ data: Data) -> [String: String] {
+        guard let text = String(data: data, encoding: .utf8), !text.isEmpty else { return [:] }
+        func decode(_ part: Substring) -> String {
+            let plus = String(part).replacingOccurrences(of: "+", with: " ")
+            return plus.removingPercentEncoding ?? plus
+        }
+        var out: [String: String] = [:]
+        for pair in text.split(separator: "&") {
+            let pieces = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            let key = decode(pieces.first ?? "")
+            let value = pieces.count > 1 ? decode(pieces[1]) : ""
+            if !key.isEmpty { out[key] = value }
+        }
+        return out
+    }
+
     @MainActor
     static func buildState() -> [String: Any] {
         let model = SideBotModel.shared
@@ -2755,33 +3028,44 @@ final class LocalBotServer {
         let settings = WebSettings.all()
         let team = model.certificate?.teamID ?? ""
         let configured = CertificateStore.shared.isConfigured
+        let savedUDID = WebSettings.string("udid").trimmingCharacters(in: .whitespacesAndNewlines)
+        Self.kickCatalogLoad()
+        let appleAccount = SideBotApple.state()
         let profiles: [[String: Any]] = {
-            let apple = SideBotApple.state()
             guard let email = SideBotApple.savedEmail, !email.isEmpty else {
                 return configured
-                    ? [["id": "keychain", "name": team.isEmpty ? "Certificate" : "Team \(team)", "team": team]]
+                    ? [["id": "keychain", "name": team.isEmpty ? "Certificate" : "Team \(team)",
+                        "label": team.isEmpty ? "Certificate" : "Team \(team)", "team": team,
+                        "active": true, "current": true]]
                     : []
             }
+            let label = appleAccount.team.isEmpty ? email : appleAccount.team
             var row: [String: Any] = ["id": email, "apple_id": email,
-                                      "label": apple.team.isEmpty ? email : apple.team,
-                                      "name": apple.team.isEmpty ? email : apple.team,
-                                      "team": apple.teamID,
-                                      "authed": apple.signedIn]
-            if let expires = apple.expires {
+                                      "label": label,
+                                      "name": label,
+                                      "team": appleAccount.teamID.isEmpty ? team : appleAccount.teamID,
+                                      "team_name": appleAccount.team,
+                                      "udid": savedUDID,
+                                      "active": true,
+                                      "current": true,
+                                      "authed": appleAccount.signedIn]
+            if let expires = appleAccount.expires {
                 row["expires"] = formatter.string(from: expires)
             }
             return [row]
         }()
+        let currentProfile: String = (profiles.first?["label"] as? String) ?? ""
         let appleState: [String: Any] = {
-            let apple = SideBotApple.state()
-            var row: [String: Any] = ["signed_in": apple.signedIn,
-                                      "expired": apple.expired,
+            var row: [String: Any] = ["signed_in": appleAccount.signedIn,
+                                      "expired": appleAccount.expired,
                                       "email": SideBotApple.savedEmail ?? "",
-                                      "team": apple.team,
-                                      "team_id": apple.teamID]
-            if let expires = apple.expires { row["expires"] = formatter.string(from: expires) }
+                                      "team": appleAccount.team,
+                                      "team_id": appleAccount.teamID]
+            if let expires = appleAccount.expires { row["expires"] = formatter.string(from: expires) }
             return row
         }()
+        let catalogLoaded = CatalogStore.shared.hasLoaded
+        let recentUpdates: [[String: Any]] = catalogLoaded ? CatalogStore.shared.recentUpdates(limit: 15) : []
         let autoDict = (settings["auto"] as? [String: Any]) ?? ["on": true, "days": 5, "hours": 1, "last": "", "n": 0]
         let cellNames = (settings["cell_names"] as? [String: Any]) ?? ["off": "TurnOffData", "on": "TurnOnData"]
         let cellDelays = (settings["cell_delays"] as? [String: Any]) ?? ["off": 1, "on": 1]
@@ -2802,7 +3086,8 @@ final class LocalBotServer {
             } ?? "",
             "cert": ["n": model.certificateDays, "a": team],
             "profiles": profiles,
-            "current_profile": team,
+            "current_profile": currentProfile,
+            "device_udid": savedUDID,
             "apple": appleState,
             "anisette_url": SideBotApple.anisetteURL,
             "apple_signin": true,
@@ -2811,7 +3096,7 @@ final class LocalBotServer {
             "ask": WebSettings.bool("ask_signopts"),
             "srcs": sources,
             "news": news,
-            "recent_updates": [],
+            "recent_updates": recentUpdates,
             "ids": ["u": appIDs.count, "l": 10, "n": 10, "a": 0, "al": 3],
             "cell_names": cellNames,
             "cell_delays": cellDelays,

@@ -236,7 +236,7 @@ struct LocalNetworkScreen: View {
                     } label: {
                         Label(sideloaderBusy
                               ? L10n.t("Перевіряю…", "Checking…")
-                              : L10n.t("Перевірити підключення (без VPN)", "Check the connection (no VPN)"),
+                              : L10n.t("Перевірити підключення (LocalDevVPN)", "Check the connection (LocalDevVPN)"),
                               systemImage: "bolt.horizontal.circle")
                     }
                     .disabled(sideloaderBusy || !SideloaderClient.isReal)

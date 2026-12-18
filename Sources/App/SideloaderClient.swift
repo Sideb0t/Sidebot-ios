@@ -9,7 +9,7 @@ enum SideloaderBackend: String {
 
     var title: String {
         switch self {
-        case .rust: return L10n.t("sideloader (без VPN)", "sideloader (no VPN)", ru: "sideloader (без VPN)", de: "sideloader (ohne VPN)")
+        case .rust: return L10n.t("sideloader (LocalDevVPN)", "sideloader (LocalDevVPN)", ru: "sideloader (LocalDevVPN)", de: "sideloader (LocalDevVPN)")
         case .stub: return L10n.t("sideloader-заглушка", "sideloader stub", ru: "заглушка sideloader", de: "sideloader-Attrappe")
         case .missing: return L10n.t("немає", "missing", ru: "нет", de: "fehlt")
         }

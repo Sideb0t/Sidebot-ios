@@ -66,6 +66,8 @@ targets:
         buildPhase: resources
       - path: Resources/WebUI/manifest.json
         buildPhase: resources
+      - path: scripts/minis-bonjour.sh
+        buildPhase: resources
       - path: Resources/WebUI/sidebot-icon.png
         buildPhase: resources
       - path: Resources/WebUI/sidestore-icon.png

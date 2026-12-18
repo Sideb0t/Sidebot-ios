@@ -27,6 +27,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// signature an install to the iPhone needs, not the dylib patch `signAppAtPath:force:` applies for LiveContainer).
 + (void)signAppBundleAtPath:(NSString *)path completion:(void (^)(BOOL success, NSString * _Nullable message))completion;
 
+/// Signs arbitrary Mach-O files (tweak .dylib / TweakLoader.dylib in Documents/Tweaks) with ZSign and the injected
+/// certificate, so the guest can load them without AMFI's «different Team IDs» kill.
++ (void)signFilesAtPaths:(NSArray<NSString *> *)paths completion:(void (^)(BOOL success, NSString * _Nullable message))completion;
+
 /// Marks the guest as JIT-needing in its LCAppInfo.plist (LiveContainer then keeps the JIT-less signing path and
 /// expects a debugger/JIT enabler to attach to the launched process). Persisted in the bundle.
 + (void)setJITNeeded:(BOOL)needed forAppAtPath:(NSString *)path;

@@ -289,6 +289,10 @@ struct SavedSession {
     team: String,
     #[serde(default)]
     team_id: String,
+    /// The Anisette server this sign-in went through: the first one a later call tries, so the same server that
+    /// issued the session is asked again before falling back to the built-in list.
+    #[serde(default)]
+    anisette_url: String,
 }
 
 impl SavedSession {
@@ -429,12 +433,25 @@ async fn open(apple_id: &str, password: &str, anisette_url: &str, storage: &Path
     let saved = if remember { load_session(storage, &apple_id) } else { None };
 
     if let Some(saved) = saved.as_ref().filter(|s| s.usable(&apple_id, now)) {
-        match reuse_without_url_bag(saved, anisette_url, storage).await {
+        match resume_saved(saved, anisette_url, storage).await {
             Ok((developer, teams)) => {
                 let team = teams.first().cloned().ok_or("Apple listed no developer team for this account.")?;
                 return Ok(Opened { apple_id, team, developer, storage: FsStorage::new(storage.to_path_buf()) });
             }
-            Err(_) => { /* the full path below checks the token again */ }
+            Err(ResumeFailure::Refused(detail)) => {
+                if password.is_empty() {
+                    return Err(format!(
+                        "The saved Apple session has expired and the password is needed again. Sign in with the Apple ID and password. ({detail})"
+                    ));
+                }
+            }
+            Err(ResumeFailure::Unreachable(detail)) => {
+                if password.is_empty() {
+                    return Err(format!(
+                        "Couldn't reach an Anisette server to reuse the saved Apple session: {detail}. The session is still saved — try again."
+                    ));
+                }
+            }
         }
     }
 
@@ -465,11 +482,11 @@ async fn open(apple_id: &str, password: &str, anisette_url: &str, storage: &Path
                 account.anisette_generator.clone(),
             );
             match developer.list_teams().await {
-                Ok(teams) => {
+                Ok(teams) if !teams.is_empty() => {
                     let team = teams.first().cloned().ok_or("Apple listed no developer team for this account.")?;
                     return Ok(Opened { apple_id, team, developer, storage: FsStorage::new(storage.to_path_buf()) });
                 }
-                Err(_) => { /* the token was refused: sign in */ }
+                _ => { /* the token was refused: sign in */ }
             }
         }
     }
@@ -521,13 +538,97 @@ async fn open(apple_id: &str, password: &str, anisette_url: &str, storage: &Path
             saved_at: now,
             team: team.name.clone().unwrap_or_default(),
             team_id: team.team_id.clone(),
+            anisette_url: anisette_url.to_string(),
         };
         store_session(storage, &session)?;
     }
     Ok(Opened { apple_id, team, developer, storage: FsStorage::new(storage.to_path_buf()) })
 }
 
+/// Why a saved session could not be reused: the network/Anisette side failed, or Apple answered the portal and
+/// refused the token. The two mean different things to the person — one is worth retrying, the other needs a
+/// fresh sign-in — so they are never folded into one "session expired" message.
+enum ResumeFailure {
+    Unreachable(String),
+    Refused(String),
+}
+
+/// Tries the saved developer token against the portal through every Anisette server that answers: the one sign-in
+/// used first, then the built-in list. A single unreachable or slow server is not an expired session — before this,
+/// one failed Anisette request 50 seconds after sign-in was reported as "the saved session has expired" and the
+/// App IDs never loaded even though Apple's token was still valid on disk.
+async fn resume_saved(
+    saved: &SavedSession,
+    anisette_url: &str,
+    storage: &Path,
+) -> Result<(DeveloperSession, Vec<DeveloperTeam>), ResumeFailure> {
+    let mut servers: Vec<String> = Vec::new();
+    {
+        let mut push = |raw: &str, servers: &mut Vec<String>| {
+            let server = raw.trim().trim_end_matches('/').to_string();
+            if !server.is_empty() && !servers.iter().any(|s| s == &server) {
+                servers.push(server);
+            }
+        };
+        push(anisette_url, &mut servers);
+        push(&saved.anisette_url, &mut servers);
+        for server in SERVERS {
+            push(server, &mut servers);
+        }
+    }
+    if servers.is_empty() {
+        return Err(ResumeFailure::Unreachable("no Anisette server is configured".to_string()));
+    }
+    let mut unreachable: Vec<String> = Vec::new();
+    let mut refused: Vec<String> = Vec::new();
+    for server in servers {
+        let anisette = match RemoteV3AnisetteProvider::new(
+            &server,
+            Box::new(FsStorage::new(storage.to_path_buf())),
+            "0".to_string(),
+        ) {
+            Ok(provider) => provider,
+            Err(error) => {
+                unreachable.push(format!("{}: {}", host_of(&server), first_line(&report_text(&error))));
+                continue;
+            }
+        };
+        let client_info = match anisette.get_client_info().await {
+            Ok(info) => info,
+            Err(error) => {
+                unreachable.push(format!("{}: {}", host_of(&server), first_line(&report_text(&error))));
+                continue;
+            }
+        };
+        let client = match GrandSlam::without_url_bag(client_info, false) {
+            Ok(client) => client,
+            Err(error) => {
+                unreachable.push(format!("{}: {}", host_of(&server), first_line(&report_text(&error))));
+                continue;
+            }
+        };
+        let mut developer = DeveloperSession::new(
+            saved.app_token(),
+            saved.adsid.clone(),
+            Arc::new(client),
+            AnisetteDataGenerator::new(Arc::new(RwLock::new(anisette))),
+        );
+        match developer.list_teams().await {
+            Ok(teams) if !teams.is_empty() => return Ok((developer, teams)),
+            Ok(_) => refused.push(format!("{}: Apple listed no developer team", host_of(&server))),
+            Err(error) => refused.push(format!("{}: {}", host_of(&server), first_line(&report_text(&error)))),
+        }
+    }
+    if !refused.is_empty() {
+        Err(ResumeFailure::Refused(refused.join("; ")))
+    } else {
+        Err(ResumeFailure::Unreachable(unreachable.join("; ")))
+    }
+}
+
 /// A saved session tried against the portal alone: no URL bag, no sign-in.
+/// (Kept as the single-server building block used by `resume_saved` below.)
+#[allow(dead_code)]
 async fn reuse_without_url_bag(
     saved: &SavedSession,
     anisette_url: &str,
@@ -634,7 +735,39 @@ pub fn state(apple_id: &str, storage: &Path) -> String {
 }
 
 pub async fn app_ids(apple_id: &str, storage: &Path) -> Result<String, String> {
-    let mut opened = open(apple_id, "", SERVERS[0], storage, true).await?;
+    match app_ids_live(apple_id, storage).await {
+        Ok(json) => {
+            let path = app_ids_cache_path(storage, apple_id);
+            if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(&path, json.as_bytes());
+            Ok(json)
+        }
+        Err(error) => {
+            // Apple's list from the last successful call is still useful when the network is down; the caller sees
+            // `"cached": true` so the page can say the list came from disk.
+            if let Ok(cached) = std::fs::read_to_string(app_ids_cache_path(storage, apple_id)) {
+                let trimmed = cached.trim_end();
+                if trimmed.ends_with('}') {
+                    let mut value = trimmed.to_string();
+                    value.pop();
+                    if !value.ends_with('{') { value.push(','); }
+                    value.push_str("\"cached\":true}");
+                    return Ok(value);
+                }
+            }
+            Err(error)
+        }
+    }
+}
+
+fn app_ids_cache_path(storage: &Path, apple_id: &str) -> PathBuf {
+    account_folder(storage, &apple_id.trim().to_lowercase()).join("app_ids.json")
+}
+
+async fn app_ids_live(apple_id: &str, storage: &Path) -> Result<String, String> {
+    let mut opened = open(apple_id, "", "", storage, true).await?;
     let response = opened
         .developer
         .list_app_ids(&opened.team, None)
@@ -669,7 +802,7 @@ pub async fn app_ids(apple_id: &str, storage: &Path) -> Result<String, String> {
 }
 
 pub async fn certificates(apple_id: &str, storage: &Path) -> Result<String, String> {
-    let mut opened = open(apple_id, "", SERVERS[0], storage, true).await?;
+    let mut opened = open(apple_id, "", "", storage, true).await?;
     let certs = opened
         .developer
         .list_ios_certs(&opened.team)
@@ -713,7 +846,7 @@ pub async fn sign(
     device_name: &str,
     memory: bool,
 ) -> Result<String, String> {
-    let opened = open(apple_id, "", SERVERS[0], storage, true).await?;
+    let opened = open(apple_id, "", "", storage, true).await?;
     let mut developer_for_p12 = opened.developer.clone();
     let mut sideloader: Sideloader = SideloaderBuilder::new(opened.developer.clone(), opened.apple_id.clone())
         .team_selection(TeamSelection::First)
@@ -803,7 +936,7 @@ pub async fn revoke(apple_id: &str, storage: &Path, serial: &str) -> Result<Stri
     if serial.trim().is_empty() {
         return Err("No certificate serial was given.".to_string());
     }
-    let mut opened = open(apple_id, "", SERVERS[0], storage, true).await?;
+    let mut opened = open(apple_id, "", "", storage, true).await?;
     opened
         .developer
         .revoke_development_cert(&opened.team, serial.trim(), None)
@@ -848,6 +981,7 @@ mod tests {
             saved_at: now,
             team: "Team".into(),
             team_id: "TEAMID1234".into(),
+            anisette_url: "https://new.ani.sidestore.io".into(),
         };
         assert!(session.usable("a@b.c", now));
         assert!(!session.usable("other@b.c", now));

@@ -80,8 +80,10 @@ enum PhoneInstaller {
         await installToPhone(appDir: app.appURL.path, progress: progress)
     }
 
-    /// Downloads an .ipa, unpacks its Payload/*.app, signs it and installs it on the phone.
-    static func installIPA(remoteURL: URL, progress: ((String) -> Void)? = nil) async -> Result<String, Failure> {
+    /// Downloads an .ipa, unpacks its Payload/*.app, signs it and installs it on the phone. `update` carries the
+    /// streaming download's progress (text, percent, ETA seconds, MB/s) for the job and the Live Activity.
+    static func installIPA(remoteURL: URL, progress: ((String) -> Void)? = nil,
+                           update: ((String, Int?, Double?, Double?) -> Void)? = nil) async -> Result<String, Failure> {
         guard SideloaderClient.isReal else { return .failure(noSideloader) }
         guard CertificateStore.shared.isConfigured else { return .failure(noCertificate) }
         // The download alone is hundreds of megabytes on a big app; the allowance is shared with the steps inside.
@@ -97,18 +99,27 @@ enum PhoneInstaller {
         }
         defer { try? fm.removeItem(at: work) }
 
-        progress?(L10n.t("Завантажую \(remoteURL.lastPathComponent)…", "Downloading \(remoteURL.lastPathComponent)…"))
+        let ipaLabel = remoteURL.lastPathComponent
+        let startLine = L10n.t("Завантажую \(ipaLabel)…", "Downloading \(ipaLabel)…")
+        if let update { update(startLine, 0, nil, nil) } else { progress?(startLine) }
+        let ipa = work.appendingPathComponent("app.ipa")
         do {
-            let (temp, response) = try await URLSession.shared.download(from: remoteURL)
-            if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-                return .failure(Failure(message: "HTTP \(http.statusCode)"))
+            let downloader = RemoteDownloader(label: ipaLabel, destination: ipa) { text, pct, eta, speed in
+                if let update {
+                    // The download is about 70% of the whole install; signing and installing take the rest.
+                    update(text, Int(Double(pct) * 0.7), eta, speed)
+                } else {
+                    progress?(text)
+                }
             }
-            let ipa = work.appendingPathComponent("app.ipa")
-            try fm.moveItem(at: temp, to: ipa)
-            return await installUnpacked(ipa: ipa, work: work, progress: progress)
+            try await downloader.start(from: remoteURL)
         } catch {
             return .failure(Failure(message: error.localizedDescription))
         }
+        let phaseProgress: (String) -> Void = { line in
+            if let update { update(line, 80, nil, nil) } else { progress?(line) }
+        }
+        return await installUnpacked(ipa: ipa, work: work, progress: phaseProgress)
     }
 
     /// Same as `installIPA`, from a file the user picked or uploaded.
