@@ -3391,14 +3391,15 @@ if(el('aiDismissBtn')) el('aiDismissBtn').addEventListener('click', function(){
   if(el('appsInstallCard')) el('appsInstallCard').classList.add('hidden');
 });
 
-function setAppsCard(title, pct, logs, doneState, openUrl){
+function setAppsCard(title, pct, logs, doneState, openUrl, prog){
   var card = el('appsInstallCard');
   if(!card) return;
   card.classList.remove('hidden');
   if(el('aiTitle') && title) el('aiTitle').textContent = title;
+  if(typeof sbProg !== 'undefined') sbProg.done = !!doneState;
   if(typeof pct === 'number'){
     if(el('aiFill')) el('aiFill').style.width = Math.max(0, Math.min(100, pct)) + '%';
-    sbProgSet(pct);
+    sbProgSet(pct, prog ? prog.eta : undefined, prog ? prog.speed : undefined);
   }
   if(Array.isArray(logs) && logs.length && el('aiLogs')){
     if(el('aiLogsWrap')) el('aiLogsWrap').classList.remove('hidden');
@@ -3414,6 +3415,7 @@ function setAppsCard(title, pct, logs, doneState, openUrl){
     }
   }
   if(doneState){
+    if(typeof sbProg !== 'undefined' && sbProg.timer){ clearInterval(sbProg.timer); sbProg.timer = 0; }
     if(el('aiSpin')) el('aiSpin').classList.add('hidden');
     if(el('aiCloseBtn')) el('aiCloseBtn').classList.remove('hidden');
   } else {
@@ -3472,54 +3474,96 @@ if(el('apkInstallBtn')) el('apkInstallBtn').addEventListener('click', function()
   });
 });
 
-/* Live job progress. The backend sends a percent and, at best, a stage line, so the
-   speed and the estimate are worked out here from the samples the page has seen.
-   The point is that "stuck at 60%" and "working through a 238 MB file" look
-   different: the label always carries the time already spent, and once the bytes
-   are in it says iOS is unpacking and checking the signature. */
-var sbProg = {pct:null, t0:0, samples:[], timer:0};
+/* #83/#85: live install progress. The backend sends a percent, a step line, the
+   speed in MB/s and the remaining seconds of the WHOLE install while it downloads,
+   signs, uploads and installs. The ETA is smoothed (never jumps at a phase
+   boundary), counts down with the clock between polls and falls back to the page's
+   own samples if the backend has no estimate. The label always says how long has
+   passed and how long is left: "30% · Минуло: 4 с · Залишилось: ~8 с · 5.1 МБ/с". */
+var sbProg = {pct:null, t0:0, samples:[], timer:0, eta:null, etaAt:0, speed:null, shown:null, shownAt:0, done:false};
 function sbClock(sec){
   sec = Math.max(0, Math.round(sec));
   var m = Math.floor(sec / 60), s = sec % 60;
-  return m ? (m + ' хв ' + s + ' с') : (s + ' с');
+  var us = _l4(' с', ' с', ' s', ' s');
+  return m ? (m + _l4(' хв ', ' мин ', ' Min ', ' min ') + s + us) : (s + us);
 }
 function sbProgStart(){
   if(sbProg.timer) clearInterval(sbProg.timer);
-  sbProg = {pct:null, t0:Date.now(), samples:[], timer:0};
+  sbProg = {pct:null, t0:Date.now(), samples:[], timer:0, eta:null, etaAt:0, speed:null, shown:null, shownAt:0, done:false};
   sbProg.timer = setInterval(sbProgPaint, 1000);
 }
 function sbProgStop(){
   if(sbProg.timer) clearInterval(sbProg.timer);
   sbProg.timer = 0;
 }
-function sbProgSet(pct){
+function sbProgSet(pct, eta, speed){
   if(typeof pct === 'number'){
     sbProg.pct = pct;
     var last = sbProg.samples[sbProg.samples.length - 1];
     if(!last || last[1] !== pct) sbProg.samples.push([Date.now(), pct]);
     if(sbProg.samples.length > 240) sbProg.samples.shift();
   }
+  if(typeof eta === 'number' && isFinite(eta)){
+    sbProg.eta = Math.max(0, eta);
+    sbProg.etaAt = Date.now();
+  } else if(eta === null){
+    sbProg.eta = null; sbProg.etaAt = 0;
+  }
+  if(typeof speed === 'number' && isFinite(speed)) sbProg.speed = speed;
+  else if(speed === null) sbProg.speed = null;
   sbProgPaint();
 }
-function sbProgLabel(){
-  var spent = (Date.now() - (sbProg.t0 || Date.now())) / 1000;
-  var pct = sbProg.pct;
-  if(pct === null) return 'Минуло: ' + sbClock(spent) + ' · готую…';
-  if(pct >= 100) return '100% · Минуло: ' + sbClock(spent) + ' · iOS розпаковує й перевіряє підпис…';
-  /* %/s over the last minute of samples: a percent that has not moved gives no estimate, only the clock. */
-  var now = Date.now(), cut = now - 60000, first = null;
-  for(var i = 0; i < sbProg.samples.length; i++){
-    if(sbProg.samples[i][0] >= cut){ first = sbProg.samples[i]; break; }
+function sbProgRawEta(now, spent, pct){
+  /* The backend knows the bytes and the phase, so its estimate goes first and
+     counts down between polls. Without one: whole-run average blended with the
+     rate over the last 30 s of samples. */
+  if(typeof sbProg.eta === 'number' && sbProg.etaAt && (now - sbProg.etaAt) < 12000){
+    return Math.max(0, sbProg.eta - (now - sbProg.etaAt) / 1000);
   }
-  var eta = '';
-  if(first && pct > first[1] && now > first[0]){
+  var eta = null;
+  if(pct > 0 && spent > 0) eta = spent * (100 - pct) / pct;
+  var cut = now - 30000, first = null;
+  for(var i = 0; i < sbProg.samples.length; i++){
+    if(sbProg.samples[i][0] >= cut && sbProg.samples[i][1] < pct){ first = sbProg.samples[i]; break; }
+  }
+  if(first && now > first[0] && pct > first[1]){
     var rate = (pct - first[1]) / ((now - first[0]) / 1000);
     if(rate > 0){
-      var seconds = (100 - pct) / rate;
-      if(seconds > 1 && seconds < 7200) eta = ' · ~' + sbClock(seconds);
+      var rec = (100 - pct) / rate;
+      if(rec > 0 && rec < 7200) eta = (eta === null) ? rec : (0.45 * eta + 0.55 * rec);
     }
   }
-  return pct + '% · Минуло: ' + sbClock(spent) + eta;
+  return eta;
+}
+function sbProgEta(now, spent, pct){
+  var raw = sbProgRawEta(now, spent, pct);
+  if(raw === null || !isFinite(raw)) return null;
+  raw = Math.max(0, Math.min(7200, raw));
+  var prev = sbProg.shown;
+  if(prev === null || !isFinite(prev)){ sbProg.shown = raw; sbProg.shownAt = now; return raw; }
+  /* smooth: let the shown estimate count down, and cap how far one tick can
+     move it so a phase boundary never makes the number leap */
+  var dt = (now - (sbProg.shownAt || now)) / 1000;
+  if(dt < 0.25) return Math.max(0, prev - Math.max(0, dt));
+  var expected = Math.max(0, prev - dt);
+  var jump = Math.max(2, expected * 0.35);
+  var next = expected + Math.max(-jump, Math.min(jump, raw - expected));
+  sbProg.shown = next; sbProg.shownAt = now;
+  return next;
+}
+function sbProgLabel(){
+  var now = Date.now();
+  var spent = (now - (sbProg.t0 || now)) / 1000;
+  var pct = sbProg.pct;
+  var elap = _l4('Минуло: ', 'Прошло: ', 'Verstrichen: ', 'Elapsed: ');
+  if(pct === null || pct <= 0) return elap + sbClock(spent) + _l4(' · готую…', ' · готовлю…', ' · vorbereiten…', ' · preparing…');
+  if(pct >= 100) return '100% · ' + elap + sbClock(spent) + _l4(' · iOS розпаковує й перевіряє підпис…', ' · iOS распаковывает и проверяет подпись…', ' · iOS entpackt und prüft die Signatur…', ' · iOS is unpacking and checking the signature…');
+  if(sbProg.done) return pct + '% · ' + elap + sbClock(spent);
+  var tail = '';
+  var left = sbProgEta(now, spent, pct);
+  if(left !== null) tail += ' · ' + _l4('Залишилось: ~', 'Осталось: ~', 'Verbleibend: ~', 'Left: ~') + sbClock(left);
+  if(typeof sbProg.speed === 'number' && sbProg.speed > 0) tail += ' · ' + sbProg.speed.toFixed(1) + _l4(' МБ/с', ' МБ/с', ' MB/s', ' MB/s');
+  return pct + '% · ' + elap + sbClock(spent) + tail;
 }
 function sbProgPaint(){
   var label = sbProgLabel();
@@ -3528,7 +3572,6 @@ function sbProgPaint(){
 }
 
 function startJobPoll(jid, label, kind){
-  sbProgStart();
   window._lastJobLabel = String(label || '');
   var useAppsCard = (kind === 'install_program' || kind === 'install_siboot' || kind === 'import' || kind === 'apk');
   if(useAppsCard){
@@ -3538,8 +3581,11 @@ function startJobPoll(jid, label, kind){
     if(el('aiLcCertBox')) el('aiLcCertBox').classList.add('hidden');
     if(el('aiLogsWrap')) el('aiLogsWrap').classList.add('hidden');
     if(el('aiLogs')) el('aiLogs').textContent = '';
+    hideJob(); /* hides the bottom bar and stops the previous timer */
+    sbProgStart(); /* #85: start the clock again so the label ticks every second */
     setAppsCard(label, 0, [], false, '');
-    hideJob();
+  } else {
+    sbProgStart();
   }
   if(kind === 'refresh' || kind === 'refresh_all'){
     window._refreshingApps = (kind === 'refresh_all') ? '*' : String(label || '');
@@ -3569,13 +3615,13 @@ function startJobPoll(jid, label, kind){
     apiPost('miniapp-api/status', {token: apiToken(), job: jid}, 15000).then(function(r){
       if(!r || !r.ok) return; // transient error: keep polling
       if(useAppsCard){
-        setAppsCard(r.text || '', typeof r.pct === 'number' ? r.pct : null, r.logs || [], false, r.open_url || '');
+        setAppsCard(r.text || '', typeof r.pct === 'number' ? r.pct : null, r.logs || [], false, r.open_url || '', r);
         showApkBox(r);
       } else {
         if(typeof r.pct === 'number'){
           if(el('jobProgWrap')) el('jobProgWrap').classList.remove('hidden');
           if(el('jobProgFill')) el('jobProgFill').style.width = Math.max(0, Math.min(100, r.pct)) + '%';
-          sbProgSet(r.pct);
+          sbProgSet(r.pct, r.eta, r.speed);
         }
         if(Array.isArray(r.logs) && r.logs.length && el('jobLogs')){
           if(el('jobLogsWrap')) el('jobLogsWrap').classList.remove('hidden');
