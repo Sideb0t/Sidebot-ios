@@ -33,8 +33,8 @@ enum LoopbackVPN {
     ]
 
     /// TCP ports a running 10.7.0.1 tunnel answers on, in the order loopback tools try them:
-    /// lockdownd, SSH, a SOCKS proxy, then plain HTTP.
-    static let probePorts: [UInt16] = [62078, 22, 1080, 8080]
+    /// lockdownd, SSH, a SOCKS proxy, plain HTTP, and the RPPairing listener the in-app sideloader dials.
+    static let probePorts: [UInt16] = [62078, 22, 1080, 8080, 49152]
 
     /// What a tunnel check found.
     enum ProbeResult: Equatable {

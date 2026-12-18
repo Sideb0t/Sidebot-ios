@@ -54,12 +54,38 @@ enum SideloaderClient {
         SideloaderEndpoints.candidates()
     }
 
-    /// The first pairing record the sideloader left in `Documents/Pairing`.
+    /// The name the in-app self-pairing writes: preferred over anything else left in `Documents/Pairing`.
+    static let recordName = "ALTPairingFile.mobiledevicepairing"
+
+    /// Whether a file in `Documents/Pairing` is a pairing record the sideloader can read. The scratch file a
+    /// pairing run keeps beside it (`pair_host_alt_irk`) is not one, and counting it once made the app believe a
+    /// record existed when it did not. A `.plist` counts too: an export from another build is called
+    /// `rp_pairing_file.plist` and holds the same record.
+    static func isPairingRecordName(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        guard !name.hasPrefix("."), !lower.contains("alt_irk") else { return false }
+        return lower.hasSuffix(".mobiledevicepairing")
+            || lower.hasSuffix(".mobiledevicepairingrecord")
+            || lower.hasSuffix(".plist")
+    }
+
+    /// The pairing records of a folder in the order worth using: the record the app itself wrote first, then the
+    /// rest by name — so an older import lying beside it never shadows it.
+    static func orderedPairingNames(_ names: [String]) -> [String] {
+        names.filter(isPairingRecordName).sorted { lhs, rhs in
+            let left = lhs == recordName ? 0 : 1
+            let right = rhs == recordName ? 0 : 1
+            return left == right ? lhs < rhs : left < right
+        }
+    }
+
+    /// The pairing record in `Documents/Pairing` the sideloader uses: the app's own self-paired file first, then an
+    /// imported `.mobiledevicepairing` / `.mobiledevicepairingrecord` / `.plist`.
     static var pairingFile: String? {
         let directory = RuntimePaths.documents.appendingPathComponent("Pairing", isDirectory: true)
-        let files = ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).sorted()
-        let record = files.first { $0.hasSuffix(".mobiledevicepairing") || $0.hasSuffix(".mobiledevicepairingrecord") }
-        return record.map { directory.appendingPathComponent($0).path }
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        guard let name = orderedPairingNames(files).first else { return nil }
+        return directory.appendingPathComponent(name).path
     }
 
     static func check(endpoint: String? = nil, pairing: String? = nil) -> Result<Identity, SideloaderFailure> {

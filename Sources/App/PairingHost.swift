@@ -31,6 +31,9 @@ final class PairingHost: NSObject, NetServiceDelegate {
     private var publishedPin = ""
     private var publishError = ""
     private var published = false
+    /// What the current run advertises, so it can be put back after iOS withdraws it.
+    private var announcement: (type: String, identifier: String, port: Int, txt: [String: String])?
+    private var lastPublishAttempt = Date.distantPast
     private var previousMode: KeepAliveMode?
     private var heldBackground = false
     private var finish: ((Bool, String) -> Void)?
@@ -135,6 +138,7 @@ final class PairingHost: NSObject, NetServiceDelegate {
         poller = Task { [weak self] in
             var quiet = 0
             var lastLine = ""
+            var lastError = ""
             while !Task.isCancelled {
                 guard let self, self.generation == run else { return }
                 let state = await Task.detached(priority: .utility) { SideloaderClient.pairStatus() }.value
@@ -205,13 +209,33 @@ final class PairingHost: NSObject, NetServiceDelegate {
                 case "stopped":
                     return
                 default:
-                    // Still listening: put the advertisement back if iOS withdrew it, and keep the screen honest.
-                    if !self.published, !self.publishError.isEmpty, self.publishError != lastLine {
-                        lastLine = self.publishError
-                        report(self.publishError, 5)
-                    } else if self.published, lastLine != self.firstLine {
-                        lastLine = self.firstLine
-                        report(self.firstLine, 10)
+                    // A mistyped code or a connection that closed before the code was asked puts the library back
+                    // to "listening" with the reason in `error`: say it instead of staying silent.
+                    if let failure = state.error, !failure.isEmpty, failure != lastError {
+                        lastError = failure
+                        let line = L10n.t("Спроба не вдалася: \(failure). Чекаю ще раз…",
+                                          "That try failed: \(failure). Waiting again…",
+                                          ru: "Попытка не удалась: \(failure). Жду ещё раз…",
+                                          de: "Dieser Versuch ist fehlgeschlagen: \(failure). Warte wieder…")
+                        report(line, 15)
+                        lastLine = line
+                    }
+                    if self.published {
+                        if lastLine != self.firstLine {
+                            lastLine = self.firstLine
+                            report(self.firstLine, 10)
+                        }
+                    } else {
+                        if !self.publishError.isEmpty, lastLine != self.publishError {
+                            lastLine = self.publishError
+                            report(self.publishError, 5)
+                        }
+                        // iOS withdraws the advertisement when the app goes to the background — which the person
+                        // does to reach Settings — and a failed publish can succeed once the local-network
+                        // permission is granted: put it back every few seconds while the run lasts.
+                        if Date().timeIntervalSince(self.lastPublishAttempt) > 4 {
+                            await MainActor.run { [weak self] in self?.republish() }
+                        }
                     }
                 }
                 try? await Task.sleep(nanoseconds: 700_000_000)
@@ -257,13 +281,23 @@ final class PairingHost: NSObject, NetServiceDelegate {
         service.setTXTRecord(NetService.data(fromTXTRecord: txt.mapValues { Data($0.utf8) }))
         service.publish(options: [])
         self.service = service
+        self.announcement = (type, identifier, port, txt)
+        self.lastPublishAttempt = Date()
         published = false
+    }
+
+    /// Publishes the current run's advertisement again after iOS withdrew it or a publish failed.
+    private func republish() {
+        guard running, let announcement else { return }
+        publish(type: announcement.type, identifier: announcement.identifier,
+                port: announcement.port, txt: announcement.txt)
     }
 
     private func withdraw() {
         service?.stop()
         service?.delegate = nil
         service = nil
+        announcement = nil
         published = false
     }
 
@@ -272,8 +306,15 @@ final class PairingHost: NSObject, NetServiceDelegate {
         publishError = ""
     }
 
+    func netServiceDidStop(_ sender: NetService) {
+        // iOS takes the entry away when the app goes to the background: the poller publishes it again.
+        guard sender === service else { return }
+        published = false
+    }
+
     func netService(_ sender: NetService, didNotPublish errorDict: [String: NSNumber]) {
         published = false
+        lastPublishAttempt = Date()
         let code = errorDict["NSNetServicesErrorCode"]?.intValue ?? 0
         publishError = L10n.t(
             "iOS не дала опублікувати «Pair with SideBot» (код \(code)). Дозвольте локальну мережу для SideBot у Параметрах.",

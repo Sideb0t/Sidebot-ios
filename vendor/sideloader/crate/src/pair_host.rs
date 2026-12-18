@@ -14,7 +14,7 @@
 
 use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -117,27 +117,52 @@ fn status_json(s: &Status) -> String {
     .to_string()
 }
 
-/// The host identity: the record saved by an earlier pairing (so the phone keeps trusting it), else a fresh one.
+/// A fresh host identity for every pairing run.
 ///
-/// The altIRK goes with it — an iPhone that paired with this host before recognises it by the `authTag` built from
-/// that and the identifier, so a second run has to present the same one.
-fn identity(dir: &Path) -> Result<(RpPairingFile, Option<[u8; 16]>), String> {
-    let alt_irk = std::fs::read_to_string(dir.join(ALT_IRK_FILE))
-        .ok()
-        .and_then(|text| unhex(text.trim()))
-        .and_then(|bytes| bytes.try_into().ok());
-    for name in [OUTPUT_FILE, "rp_pairing_file.plist", "ALTPairingFile.mobiledevicepairingrecord"] {
-        let Ok(bytes) = std::fs::read(dir.join(name)) else {
-            continue;
-        };
-        let Ok(mut file) = RpPairingFile::from_bytes(&bytes) else {
-            continue;
-        };
-        // A device altIRK in the record belongs to the phone, not to us.
-        file.alt_irk = None;
-        return Ok((file, alt_irk));
+/// iOS lists a host in Settings › Developer Mode › “Pair with …” only while it does not already have a pairing
+/// with that host identifier. Reusing the record from an earlier run therefore means the entry never appears and
+/// the run sits at “listening” until it times out — the same thing the rootshell build hit, where deleting
+/// `host.plist` was what made the entry come back. So every run presents a new random UUID identifier and new
+/// keys; the finished record replaces `OUTPUT_FILE` only when the pairing really completes.
+fn fresh_identity() -> RpPairingFile {
+    let mut file = RpPairingFile::generate(HOST_NAME);
+    file.identifier = random_uuid();
+    file.alt_irk = None;
+    file
+}
+
+/// A random UUID (version 4, uppercase) from the system entropy pool, as the device expects an identifier.
+fn random_uuid() -> String {
+    let mut bytes = [0u8; 16];
+    let filled = std::fs::File::open("/dev/urandom")
+        .and_then(|mut file| {
+            use std::io::Read;
+            file.read_exact(&mut bytes)
+        })
+        .is_ok();
+    if !filled {
+        // Without /dev/urandom: time and process identity stirred together — still different every run.
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let pid = std::process::id() as u128;
+        let mut x = nanos ^ (pid << 64) ^ (nanos.rotate_left(47));
+        for chunk in bytes.chunks_mut(8) {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            let value = x.to_le_bytes();
+            chunk.copy_from_slice(&value[..chunk.len()]);
+        }
     }
-    Ok((RpPairingFile::generate(HOST_NAME), alt_irk))
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    format!(
+        "{:02X}{:02X}{:02X}{:02X}-{:02X}{:02X}-{:02X}{:02X}-{:02X}{:02X}-{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}",
+        bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+        bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]
+    )
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -146,19 +171,6 @@ fn hex(bytes: &[u8]) -> String {
         out.push_str(&format!("{byte:02x}"));
     }
     out
-}
-
-fn unhex(text: &str) -> Option<Vec<u8>> {
-    if text.len() % 2 != 0 || text.is_empty() {
-        return None;
-    }
-    let mut out = Vec::with_capacity(text.len() / 2);
-    let bytes = text.as_bytes();
-    for pair in bytes.chunks(2) {
-        let value = std::str::from_utf8(pair).ok()?;
-        out.push(u8::from_str_radix(value, 16).ok()?);
-    }
-    Some(out)
 }
 
 /// Six digits, shown with a space in the middle as Settings types it.
@@ -179,16 +191,13 @@ pub fn start(name: &str, model: &str, directory: &str) -> Result<String, String>
     let dir = PathBuf::from(directory);
     std::fs::create_dir_all(&dir).map_err(|e| format!("couldn't create {}: {e}", dir.display()))?;
 
-    let (file, alt_irk) = identity(&dir)?;
+    let file = fresh_identity();
     let mut info = PairableHostInfo::generate(
         if name.trim().is_empty() { HOST_NAME } else { name.trim() },
         if model.trim().is_empty() { HOST_MODEL } else { model.trim() },
     );
     info.identifier = file.identifier.clone();
-    if let Some(irk) = alt_irk {
-        info.alt_irk = irk;
-    }
-    let _ = std::fs::write(dir.join(ALT_IRK_FILE), hex(&info.alt_irk));
+    let irk_hex = hex(&info.alt_irk);
 
     // 0.0.0.0, not loopback: Settings reaches this listener over whatever interface the phone has — Wi-Fi, or the
     // cellular/AWDL link — and refusing one of them would make pairing depend on being on Wi-Fi.
@@ -216,7 +225,7 @@ pub fn start(name: &str, model: &str, directory: &str) -> Result<String, String>
             ..Default::default()
         };
     }
-    runtime().spawn(async move { pairing(listener, info, file, dir, run).await });
+    runtime().spawn(async move { pairing(listener, info, file, dir, run, irk_hex).await });
 
     Ok(status_json(&snapshot()))
 }
@@ -242,6 +251,7 @@ async fn pairing(
     mut file: RpPairingFile,
     dir: PathBuf,
     run: u64,
+    irk_hex: String,
 ) {
     let deadline = Instant::now() + RUN_LIMIT;
     for attempt in 1..=MAX_ATTEMPTS {
@@ -317,6 +327,7 @@ async fn pairing(
                             use std::os::unix::fs::PermissionsExt;
                             let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
                         }
+                        let _ = std::fs::write(dir.join(ALT_IRK_FILE), &irk_hex);
                         let saved = path.display().to_string();
                         update(run, |s| {
                             s.state = "paired".to_string();

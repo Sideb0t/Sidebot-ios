@@ -615,6 +615,13 @@ final class LocalBotServer {
         case ("POST", "/miniapp-upload"):
             handleUpload(request, completion: completion)
 
+        case ("POST", "/miniapp-pairing"):
+            // The page's «Імпортувати файл пари» posts the picked .mobiledevicepairing / .plist here. Without this
+            // route the upload fell through to the 404 below and every import ended in «Невалідний файл пари».
+            Task { @MainActor in
+                Self.handlePairingUpload(request, completion: completion)
+            }
+
         case ("POST", "/miniapp-dylib"):
             // «Файли» in the sign sheet: one `.dylib` from the phone, copied into the app's own folder and added to
             // the list the signer uses.
@@ -652,9 +659,16 @@ final class LocalBotServer {
 
         case ("GET", "/miniapp-pairing-export"):
             let name = request.query["name"] ?? ""
-            let safe = !name.isEmpty && !name.contains("/") && !name.contains("..")
             let directory = RuntimePaths.documents.appendingPathComponent("Pairing", isDirectory: true)
-            if safe, let data = try? Data(contentsOf: directory.appendingPathComponent(name)) {
+            let safe = !name.isEmpty && !name.contains("/") && !name.contains("..")
+            // The page's «Export .plist» buttons send no name; they mean the record the sideloader uses.
+            var chosen: URL?
+            if safe, FileManager.default.fileExists(atPath: directory.appendingPathComponent(name).path) {
+                chosen = directory.appendingPathComponent(name)
+            } else if let path = SideloaderClient.pairingFile {
+                chosen = URL(fileURLWithPath: path)
+            }
+            if let url = chosen, let data = try? Data(contentsOf: url) {
                 completion(200, "application/octet-stream", data)
             } else {
                 completion(404, "text/plain; charset=utf-8", Data("no pairing file\n".utf8))
@@ -788,6 +802,66 @@ final class LocalBotServer {
         }
     }
 
+    // MARK: Pairing file upload
+
+    /// `POST /miniapp-pairing`: the onboarding / Settings «Import pairing file» button sends the picked file as a
+    /// multipart form. It is checked to be a RemotePairing record (the plist RpPairingFile reads: 32-byte
+    /// `public_key` and `private_key` and an `identifier`) and stored as `ALTPairingFile.mobiledevicepairing`,
+    /// the name the in-process sideloader prefers. Anything else is answered with what was wrong with it instead
+    /// of a silent failure.
+    @MainActor
+    private static func handlePairingUpload(_ request: HTTPRequest, completion: @escaping (Int, String, Data) -> Void) {
+        let contentType = request.headers["content-type"] ?? ""
+        guard let form = MultipartForm(body: request.body, contentType: contentType), let file = form.file() else {
+            let message = L10n.t("Не вдалося прочитати файл із форми.", "Could not read the uploaded file.",
+                                 ru: "Не удалось прочитать файл из формы.", de: "Die hochgeladene Datei konnte nicht gelesen werden.")
+            completion(400, "application/json; charset=utf-8", Self.jsonData(["ok": false, "text": message]))
+            return
+        }
+        let object = try? PropertyListSerialization.propertyList(from: file.data, options: [], format: nil)
+        let plist = object as? [String: Any]
+        let publicKey = plist?["public_key"] as? Data
+        let privateKey = plist?["private_key"] as? Data
+        let identifier = plist?["identifier"] as? String ?? ""
+        guard let publicKey, publicKey.count == 32, let privateKey, privateKey.count == 32,
+              !identifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            let message = L10n.t("Це не файл парування RemotePairing: потрібен .mobiledevicepairing або .plist з ключами (public_key, private_key, identifier).",
+                                 "This is not a RemotePairing pairing file: it needs to be a .mobiledevicepairing or .plist with the keys (public_key, private_key, identifier).",
+                                 ru: "Это не файл спаривания RemotePairing: нужен .mobiledevicepairing или .plist с ключами (public_key, private_key, identifier).",
+                                 de: "Das ist keine RemotePairing-Pairing-Datei: nötig ist eine .mobiledevicepairing oder .plist mit den Schlüsseln (public_key, private_key, identifier).")
+            completion(400, "application/json; charset=utf-8", Self.jsonData(["ok": false, "text": message]))
+            return
+        }
+        let directory = RuntimePaths.documents.appendingPathComponent("Pairing", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let destination = directory.appendingPathComponent(SideloaderClient.recordName)
+        do {
+            if FileManager.default.fileExists(atPath: destination.path) {
+                try FileManager.default.removeItem(at: destination)
+            }
+            try file.data.write(to: destination, options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
+            let original = (file.fileName ?? "pairing").replacingOccurrences(of: "/", with: "_")
+            SideBotModel.shared.statusLine = L10n.t("Файл парування збережено: \(original) → \(destination.lastPathComponent)",
+                                                    "Pairing file saved: \(original) → \(destination.lastPathComponent)",
+                                                    ru: "Файл спаривания сохранён: \(original) → \(destination.lastPathComponent)",
+                                                    de: "Pairing-Datei gespeichert: \(original) → \(destination.lastPathComponent)")
+            let message = L10n.t("Файл парування збережено: \(destination.lastPathComponent)",
+                                 "Pairing file saved: \(destination.lastPathComponent)",
+                                 ru: "Файл спаривания сохранён: \(destination.lastPathComponent)",
+                                 de: "Pairing-Datei gespeichert: \(destination.lastPathComponent)")
+            completion(200, "application/json; charset=utf-8",
+                       Self.jsonData(["ok": true, "text": message, "pairing_path": destination.path,
+                                      "has_pairing": true]))
+        } catch {
+            let message = L10n.t("Не вдалося зберегти файл парування: \(error.localizedDescription)",
+                                 "Could not save the pairing file: \(error.localizedDescription)",
+                                 ru: "Не удалось сохранить файл спаривания: \(error.localizedDescription)",
+                                 de: "Die Pairing-Datei konnte nicht gespeichert werden: \(error.localizedDescription)")
+            completion(500, "application/json; charset=utf-8", Self.jsonData(["ok": false, "text": message]))
+        }
+    }
+
     // MARK: Actions the SideBot page calls
 
     private static func string(_ body: [String: Any], _ key: String) -> String {
@@ -826,10 +900,18 @@ final class LocalBotServer {
                                 ru: "Включите LocalDevVPN (10.7.0.1) — тогда адрес туннеля появится в списке выше.",
                                 de: "Schalte LocalDevVPN (10.7.0.1) ein — dann erscheint die Tunneladresse in der Liste oben."))
         }
-        lines.append(L10n.t("Якщо файл парування лишився від іншого iPhone — натисніть «Спарувати знову»: цей iPhone спарує сам із собою.",
-                             "If the pairing file came from another iPhone, tap “Pair again”: this iPhone then pairs with itself.",
-                             ru: "Если файл спаривания остался от другого iPhone — нажмите «Спарить заново»: этот iPhone спарится сам с собой.",
-                             de: "Wenn die Kopplungsdatei von einem anderen iPhone stammt, tippe „Erneut koppeln“: dieses iPhone koppelt sich dann mit sich selbst."))
+        lines.append(L10n.t("Якщо 10.7.0.1:49152 немає в списку вище — LocalDevVPN вимкнено: без тунелю iOS 27 не приймає pair-verify до власного iPhone.",
+                            "If 10.7.0.1:49152 is not in the list above, LocalDevVPN is off: without the tunnel iOS 27 refuses pair-verify to the phone itself.",
+                            ru: "Если 10.7.0.1:49152 нет в списке выше — LocalDevVPN выключен: без туннеля iOS 27 не принимает pair-verify к самому iPhone.",
+                            de: "Steht 10.7.0.1:49152 nicht in der Liste oben, ist LocalDevVPN aus: ohne Tunnel lehnt iOS 27 pair-verify zum eigenen iPhone ab."))
+        lines.append(L10n.t("«Pair with SideBot» не з'являється в Параметрах → Конфіденційність і безпека → Режим розробника? Перевірте, що Режим розробника увімкнено і SideBot дозволено локальну мережу, потім натисніть «Спарувати знову»: SideBot створить новий ключ хоста.",
+                            "“Pair with SideBot” not in Settings → Privacy & Security → Developer Mode? Check Developer Mode is on and SideBot is allowed the local network, then tap “Pair again”: SideBot makes a new host key.",
+                            ru: "«Pair with SideBot» не появляется в Настройках → Конфиденциальность и безопасность → Режим разработчика? Проверьте, что Режим разработчика включён и SideBot разрешена локальная сеть, затем нажмите «Спарить заново»: SideBot создаст новый ключ хоста.",
+                            de: "„Pair with SideBot“ fehlt in Einstellungen → Datenschutz & Sicherheit → Entwicklermodus? Prüfe, dass der Entwicklermodus an ist und SideBot das lokale Netzwerk darf, und tippe dann „Erneut koppeln“: SideBot erzeugt einen neuen Host-Schlüssel."))
+        lines.append(L10n.t("Файл парування з іншого iPhone чи компʼютера можна просто імпортувати: «Імпортувати файл пари» → .mobiledevicepairing або .plist.",
+                            "A pairing file from another iPhone or a computer can simply be imported: “Import pairing file” → .mobiledevicepairing or .plist.",
+                            ru: "Файл спаривания с другого iPhone или компьютера можно просто импортировать: «Импортировать файл пары» → .mobiledevicepairing или .plist.",
+                            de: "Eine Pairing-Datei von einem anderen iPhone oder Computer lässt sich einfach importieren: „Pairing-Datei importieren“ → .mobiledevicepairing oder .plist."))
         return "\n" + lines.joined(separator: "\n")
     }
 
@@ -882,13 +964,14 @@ final class LocalBotServer {
     @MainActor
     private static func pairingItems() -> [[String: Any]] {
         let directory = RuntimePaths.documents.appendingPathComponent("Pairing", isDirectory: true)
-        let files = ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.fileSizeKey])) ?? [])
-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
-        return files.map { url in
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        // Only records: the scratch files a pairing run keeps beside them (`pair_host_alt_irk`) are not pairings.
+        return SideloaderClient.orderedPairingNames(names).map { name in
+            let url = directory.appendingPathComponent(name)
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-            return ["name": url.lastPathComponent,
+            return ["name": name,
                     "meta": ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file),
-                    "export_pairing": url.lastPathComponent]
+                    "export_pairing": name]
         }
     }
 
@@ -1999,7 +2082,18 @@ final class LocalBotServer {
                 return ["ok": false, "text": failure.message]
             }
 
-        case "pair_wifi", "push_pairing", "pair_self":
+        case "push_pairing":
+            // The old Minis button pushed the pairing file into other apps' containers over HouseArrest. Here the
+            // record lives in this app's own Documents/Pairing and the container's guests read it from there, so
+            // there is nothing to push — and routing it into the pairing step below would answer with a pair-verify
+            // or a self-pairing run the button never asked for.
+            return ["ok": false,
+                    "text": L10n.t("Пуш pairing-файлу в інші застосунки тут не потрібен: файл лежить у Documents/Pairing, і гостьові застосунки читають його звідти. Щоб віддати файл іншому застосунку, натисніть «Export .plist».",
+                                   "Pushing the pairing file into other apps is not needed here: it lives in Documents/Pairing and the guest apps read it from there. To hand the file to another app, use “Export .plist”.",
+                                   ru: "Отправка pairing-файла в другие приложения здесь не нужна: файл лежит в Documents/Pairing, и гостевые приложения читают его оттуда. Чтобы передать файл другому приложению, нажмите «Export .plist».",
+                                   de: "Das Pairing-File in andere Apps zu schieben ist hier nicht nötig: Es liegt in Documents/Pairing und die Gast-Apps lesen es von dort. Um die Datei an eine andere App zu geben, nutze „Export .plist“.")]
+
+        case "pair_wifi", "pair_self":
             // Two questions hide behind this button, and they get two honest answers.
             //
             // With no record there is nothing to check: this iPhone pairs with itself, over its own link, through
@@ -2021,6 +2115,9 @@ final class LocalBotServer {
                 // The addresses are only worth dialling once they are fresh: the RPPairing port changes between
                 // runs, and 10.7.0.1 is only first on the list when the probe says the tunnel answers.
                 if SideloaderEndpoints.needsRefresh { _ = await SideloaderEndpoints.refresh() }
+                // What the probe found, before the per-address attempts: whether 10.7.0.1:49152 (LocalDevVPN on) or
+                // only the local link / this phone's own Wi-Fi address is on the list.
+                report(SideloaderEndpoints.summaryLine(), 30)
                 let result = await AppleIDJobs.blocking { SideloaderClient.checkFirst() }
                 switch result {
                 case .success(let answer):

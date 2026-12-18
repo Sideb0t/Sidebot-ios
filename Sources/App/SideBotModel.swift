@@ -558,13 +558,15 @@ final class SideBotModel: ObservableObject {
         }
     }
 
-    /// Stores a pairing record in `Documents/Pairing`, where the in-process sideloader finds it for pair-verify.
+    /// Stores a pairing record in `Documents/Pairing` as `ALTPairingFile.mobiledevicepairing`, the name the
+    /// in-process sideloader prefers, so an import becomes the record it uses whatever the file was called
+    /// (`rp_pairing_file.plist`, `ALTPairingFile.mobiledevicepairing`, …).
     @discardableResult
     func importPairing(fileURL: URL) -> String? {
         RuntimePaths.prepareDirectories()
         let directory = RuntimePaths.documents.appendingPathComponent("Pairing", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let destination = directory.appendingPathComponent(fileURL.lastPathComponent)
+        let destination = directory.appendingPathComponent(SideloaderClient.recordName)
         let accessed = fileURL.startAccessingSecurityScopedResource()
         defer { if accessed { fileURL.stopAccessingSecurityScopedResource() } }
         do {
@@ -580,9 +582,13 @@ final class SideBotModel: ObservableObject {
         }
     }
 
+    /// The pairing records in `Documents/Pairing`: the app's own self-paired file first, then an import. The
+    /// scratch files a pairing run keeps beside them (`pair_host_alt_irk`) are not records and are left out —
+    /// counting one once made the app think a record existed when it did not.
     var pairingFiles: [String] {
         let directory = RuntimePaths.documents.appendingPathComponent("Pairing", isDirectory: true)
-        return ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).sorted()
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return SideloaderClient.orderedPairingNames(files)
     }
 
     func perform(_ link: SideBotDeepLink) async {
