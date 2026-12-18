@@ -73,6 +73,8 @@ final class CatalogStore {
     /// News entries from the last loaded feeds, shown on the page's News screen.
     private(set) var cachedNews: [CatalogNews] = []
     private let builtins: [CatalogSource] = [
+        // #84: our own source first — SideBot Lite and SideBot (Full) straight from sidebot-dl.
+        CatalogSource(url: "https://sidebot-dl.sidebot.workers.dev/repo.json", name: "SideBot"),
         CatalogSource(url: "https://apps.sidestore.io/", name: "Official catalog"),
         CatalogSource(url: "https://cdn.altstore.io/file/altstore/apps.json", name: "Second catalog"),
         CatalogSource(url: "https://apps.blackpaw.studio/source.json", name: "Blackpaw Studio"),
