@@ -335,7 +335,8 @@
   .resrow .rowbtn{ margin-top:8px; }
   .toast{ position:fixed; left:16px; right:16px; bottom:96px; z-index:60; background:#1E6B5E; color:#fff; border-radius:14px; padding:12px 14px; font-size:14px; line-height:1.4; box-shadow:0 8px 24px rgba(0,0,0,.5); }
   .toast.err{ background:#7A1F1F; }
-  .jobbar{ position:fixed; left:16px; right:16px; bottom:96px; z-index:60; background:#2A2A2A; border:1px solid rgba(255,255,255,.15); border-radius:14px; padding:12px 14px; font-size:14px; box-shadow:0 8px 24px rgba(0,0,0,.5); }
+  .jobbar{ position:fixed; left:16px; right:16px; bottom:96px; z-index:60; background:#2A2A2A; border:1px solid rgba(255,255,255,.15); border-radius:14px; padding:12px 14px; font-size:14px; box-shadow:0 8px 24px rgba(0,0,0,.5); min-width:0; max-height:calc(100vh - 120px); max-height:calc(100dvh - 120px); overflow-y:auto; overflow-wrap:anywhere; }
+  #jobMain.hidden{ display:none; }
   .spin{ display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.3); border-top-color:#fff; border-radius:50%; animation:sp 1s linear infinite; vertical-align:-2px; margin-right:6px; }
   @keyframes sp{ to{ transform:rotate(360deg); } }
   .detail{ position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.75); display:flex; align-items:flex-end; }
@@ -607,15 +608,15 @@ html[data-storeview] #browseChrome{display:none!important}
     <h1 data-i18n="myApps">My Apps</h1>
     <div class="upd-pill" id="updPill" data-i18n="noUpdates">No Updates Available</div>
     <div id="appsInstallCard" class="card hidden" style="padding:12px;margin:10px 0">
-      <div style="display:flex;align-items:center;gap:8px">
-        <span class="spin" id="aiSpin"></span>
-        <span id="aiTitle" style="flex:1;min-width:0;font-weight:600;font-size:14px"></span>
-        <span id="aiPct" style="font-weight:700;font-size:13px;font-variant-numeric:tabular-nums">0%</span>
+      <div style="display:flex;align-items:center;gap:8px;min-width:0">
+        <span class="spin" id="aiSpin" style="flex-shrink:0"></span>
+        <span id="aiTitle" style="flex:1;min-width:0;font-weight:600;font-size:14px;line-height:1.35;overflow-wrap:anywhere"></span>
         <button type="button" id="aiCloseBtn" style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:8px;padding:3px 9px;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0" aria-label="Закрити">✕</button>
       </div>
       <div style="width:100%;height:7px;background:rgba(255,255,255,.14);border-radius:999px;overflow:hidden;margin-top:8px">
         <div id="aiFill" style="height:100%;width:0%;background:var(--accent,#0a84ff);border-radius:999px;transition:width .25s ease"></div>
       </div>
+      <div id="aiPct" style="margin-top:6px;font-weight:600;font-size:12px;font-variant-numeric:tabular-nums;opacity:.9;line-height:1.35;overflow-wrap:anywhere">0%</div>
       <a id="aiOpenLink" class="btn" href="#" style="display:none;margin-top:8px;align-items:center;justify-content:center;text-decoration:none">📲 Відкрити встановлення</a>
       <div id="apkBox" class="hidden" style="margin-top:10px;padding:10px;border-radius:12px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.08)">
         <div id="apkMsg" style="font-size:13px;font-weight:600;line-height:1.35;margin-bottom:8px"></div>
@@ -1183,13 +1184,13 @@ html[data-storeview] #browseChrome{display:none!important}
 </div></div>
 <div id="toast" class="toast hidden"></div>
 <div id="jobbar" class="jobbar hidden">
-  <div id="jobMain" style="display:flex;align-items:center;gap:8px;width:100%">
-    <span class="spin" id="jobSpin"></span>
-    <span id="jobText" style="flex:1;min-width:0"></span>
-    <span id="jobPct" style="font-weight:700;font-size:12px;font-variant-numeric:tabular-nums;opacity:.9"></span>
+  <div id="jobMain" style="display:flex;align-items:center;gap:8px;width:100%;min-width:0">
+    <span class="spin" id="jobSpin" style="flex-shrink:0"></span>
+    <span id="jobText" style="flex:1;min-width:0;line-height:1.35;overflow-wrap:anywhere"></span>
     <button type="button" id="jobCloseBtn" style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:8px;padding:3px 9px;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0" aria-label="Закрити">✕</button>
   </div>
   <div id="jobProgWrap" style="width:100%;height:7px;background:rgba(255,255,255,.14);border-radius:999px;overflow:hidden;margin-top:6px"><div id="jobProgFill" style="height:100%;width:0%;background:var(--accent,#0a84ff);border-radius:999px;transition:width .25s ease"></div></div>
+  <div id="jobPct" class="hidden" style="margin-top:6px;font-weight:600;font-size:12px;font-variant-numeric:tabular-nums;opacity:.9;line-height:1.35;overflow-wrap:anywhere"></div>
   <a id="jobOpenLink" class="btn" href="#" style="display:none;margin-top:8px;align-items:center;justify-content:center;text-decoration:none">📲 Відкрити встановлення</a>
   <div id="jobLogsWrap" class="hidden" style="margin-top:6px">
     <pre id="jobLogs" title="Натисни, щоб скопіювати лог" style="margin:0;padding:8px;max-height:150px;overflow-y:auto;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.1);border-radius:8px;font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,255,255,.88);white-space:pre-wrap;word-break:break-word;cursor:pointer"></pre>
@@ -2771,7 +2772,7 @@ function toast(msg, isErr){
   if(toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(function(){ t.classList.add('hidden'); }, 5000);
 }
-function showJob(label){ active2faKey = ''; el('jobText').textContent = label; el('jobMain').classList.remove('hidden'); el('job2fa').classList.add('hidden'); el('jobToggle').classList.add('hidden'); el('jobbar').classList.remove('hidden'); }
+function showJob(label){ active2faKey = ''; el('jobText').textContent = label; el('jobMain').classList.remove('hidden'); el('job2fa').classList.add('hidden'); el('jobToggle').classList.add('hidden'); el('jobbar').classList.remove('hidden'); if(el('jobPct') && el('jobProgWrap')) el('jobPct').classList.toggle('hidden', el('jobProgWrap').classList.contains('hidden')); }
 function hideJob(){ active2faKey = ''; el('jobbar').classList.add('hidden'); el('job2fa').classList.add('hidden'); el('jobToggle').classList.add('hidden'); currentJob = null; currentJobKind = ''; if(typeof sbProgStop === 'function') sbProgStop(); }
 var jobTimer = null;
 var currentJobKind = '';
@@ -2790,12 +2791,14 @@ function show2faPanel(kind, text, options){
     el('jobMain').classList.add('hidden');
     if(el('jobLogsWrap')) el('jobLogsWrap').classList.add('hidden');
     if(el('jobProgWrap')) el('jobProgWrap').classList.add('hidden');
+    if(el('jobPct')) el('jobPct').classList.add('hidden');
     return;
   }
   active2faKey = _key;
   el('jobMain').classList.add('hidden');
   if(el('jobLogsWrap')) el('jobLogsWrap').classList.add('hidden');
   if(el('jobProgWrap')) el('jobProgWrap').classList.add('hidden');
+  if(el('jobPct')) el('jobPct').classList.add('hidden');
   el('job2fa').classList.remove('hidden');
   var hint = el('jobHint');
   hint.textContent = String(text || '').replace(/⚠️\s*/g, '');
@@ -3568,7 +3571,10 @@ function sbProgLabel(){
 function sbProgPaint(){
   var label = sbProgLabel();
   if(el('aiPct') && el('appsInstallCard') && !el('appsInstallCard').classList.contains('hidden')) el('aiPct').textContent = label;
-  if(el('jobPct') && el('jobProgWrap') && !el('jobProgWrap').classList.contains('hidden')) el('jobPct').textContent = label;
+  if(el('jobPct') && el('jobProgWrap')){
+    if(el('jobProgWrap').classList.contains('hidden')) el('jobPct').classList.add('hidden');
+    else { el('jobPct').classList.remove('hidden'); el('jobPct').textContent = label; }
+  }
 }
 
 function startJobPoll(jid, label, kind){
@@ -3599,6 +3605,7 @@ function startJobPoll(jid, label, kind){
     if(el('jobOpenLink')) el('jobOpenLink').style.display = 'none';
     if(el('jobPct')) el('jobPct').textContent = '0%';
     if(el('jobProgWrap')) el('jobProgWrap').classList.remove('hidden');
+    if(el('jobPct')) el('jobPct').classList.remove('hidden');
     if(el('jobProgFill')) el('jobProgFill').style.width = '0%';
     if(el('jobLogsWrap')) el('jobLogsWrap').classList.add('hidden');
     if(el('jobLogs')) el('jobLogs').textContent = '';
@@ -3620,6 +3627,7 @@ function startJobPoll(jid, label, kind){
       } else {
         if(typeof r.pct === 'number'){
           if(el('jobProgWrap')) el('jobProgWrap').classList.remove('hidden');
+          if(el('jobPct')) el('jobPct').classList.remove('hidden');
           if(el('jobProgFill')) el('jobProgFill').style.width = Math.max(0, Math.min(100, r.pct)) + '%';
           sbProgSet(r.pct, r.eta, r.speed);
         }
