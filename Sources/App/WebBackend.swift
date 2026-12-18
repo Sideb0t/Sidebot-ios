@@ -94,15 +94,21 @@ final class MiniappJobs {
                        work: @escaping @MainActor (String, @escaping (String, Int?) -> Void) async -> (Bool, String)) -> String {
         let id = "j-" + String(UUID().uuidString.prefix(8)).lowercased()
         jobs[id] = Job(status: "running", text: label, pct: 0, logs: [], kind: kind, createdAt: Date())
+        SideBotDiagLog.log("job \(id) start [\(kind)]: \(label)")
         prune()
         Task { @MainActor in
             let report: (String, Int?) -> Void = { [weak self] text, pct in
                 Task { @MainActor in
                     guard let self, var job = self.jobs[id] else { return }
+                    let changed = job.text != text
                     job.text = text
                     if let pct { job.pct = max(0, min(100, pct)) }
                     job.logs.append(text)
                     if job.logs.count > 80 { job.logs.removeFirst(job.logs.count - 80) }
+                    if changed {
+                        let suffix = pct.map { " · \($0)%" } ?? ""
+                        SideBotDiagLog.log("job \(id) [\(job.kind)]: \(text)\(suffix)")
+                    }
                     self.jobs[id] = job
                 }
             }
@@ -116,6 +122,8 @@ final class MiniappJobs {
                 job.options = []
                 job.logs.append(result.1)
                 self.jobs[id] = job
+                let outcome = result.0 ? "done" : "FAILED"
+                SideBotDiagLog.log("job \(id) \(outcome) [\(job.kind)]: \(result.1)")
             }
         }
         return id
@@ -135,6 +143,7 @@ final class MiniappJobs {
         job.options = options
         if !need.isEmpty {
             job.status = need
+            SideBotDiagLog.log("job \(id) needs \(need): \(text)")
             if !text.isEmpty, job.text != text {
                 job.text = text
                 job.logs.append(text)
@@ -143,6 +152,7 @@ final class MiniappJobs {
         } else if job.status != "running", job.status != "done", job.status != "failed" {
             job.status = "running"
             job.text = L10n.t("Продовжую…", "Continuing…")
+            SideBotDiagLog.log("job \(id) answer received, continuing")
         }
         jobs[id] = job
     }

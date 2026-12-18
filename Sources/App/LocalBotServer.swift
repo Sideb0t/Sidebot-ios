@@ -43,7 +43,11 @@ final class LocalBotServer {
             switch state {
             case .ready:
                 self.ready = true
-            case .failed, .cancelled, .waiting:
+                SideBotDiagLog.log("server: listener ready on 127.0.0.1:\(port)")
+            case .failed(let error):
+                self.ready = false
+                SideBotDiagLog.log("server: listener failed: \(String(describing: error))")
+            case .cancelled, .waiting:
                 self.ready = false
             default:
                 break
@@ -53,6 +57,7 @@ final class LocalBotServer {
         listener.start(queue: queue)
         self.listener = listener
         running = true
+        SideBotDiagLog.log("server: starting on 127.0.0.1:\(port)")
     }
 
     func stop() {
@@ -565,6 +570,7 @@ final class LocalBotServer {
                                Self.jsonData(["ok": true, "state": Self.buildState()]))
                 } else {
                     let reply = await LocalBotServer.perform(action: action, body: request.json ?? [:])
+                    if let ok = reply["ok"] as? Bool, !ok { Self.logFailure(action: action, reply: reply) }
                     completion(200, "application/json; charset=utf-8", Self.jsonData(reply))
                 }
             }
@@ -587,6 +593,7 @@ final class LocalBotServer {
                 let body = request.json ?? [:]
                 let action = (body["action"] as? String) ?? ""
                 let reply = await LocalBotServer.perform(action: action, body: body)
+                if let ok = reply["ok"] as? Bool, !ok { Self.logFailure(action: action, reply: reply) }
                 completion(200, "application/json; charset=utf-8", Self.jsonData(reply))
             }
 
@@ -676,7 +683,11 @@ final class LocalBotServer {
 
         case ("GET", "/miniapp-botlog"):
             Task { @MainActor in
-                let text = KernariumRuntime.shared.lines.suffix(40).map { $0.text }.joined(separator: "\n")
+                // Both halves of bot.log: what SideBot itself did (pairing, sideloader, jobs, server errors) and
+                // the Linux console, each in its own marked section so a copied log says which one reported it.
+                let diag = SideBotDiagLog.text()
+                let linux = KernariumRuntime.shared.lines.suffix(40).map { $0.text }.joined(separator: "\n")
+                let text = "--- SideBot / Pairing / Jobs ---\n" + diag + "\n--- Linux / Kernarium ---\n" + linux + "\n"
                 completion(200, "text/plain; charset=utf-8", Data(text.utf8))
             }
 
@@ -722,7 +733,14 @@ final class LocalBotServer {
                 return
             }
             completion(404, "application/json; charset=utf-8", Self.jsonData(["ok": false, "error": "no such endpoint"]))
+            SideBotDiagLog.log("api 404: \(request.method) \(request.path)")
         }
+    }
+
+    /// Records a failed page action in the diagnostic log: the action name and the text the page was shown.
+    private static func logFailure(action: String, reply: [String: Any]) {
+        let text = (reply["text"] as? String) ?? (reply["error"] as? String) ?? ""
+        SideBotDiagLog.log("action \(action.isEmpty ? "(none)" : action) failed: \(text.isEmpty ? "(no text)" : text)")
     }
 
     // MARK: Upload
@@ -734,6 +752,7 @@ final class LocalBotServer {
         let contentType = request.headers["content-type"] ?? ""
         guard let form = MultipartForm(body: request.body, contentType: contentType), let file = form.file() else {
             let message = L10n.t("Не вдалося прочитати файл із форми.", "Could not read the uploaded file.")
+            SideBotDiagLog.log("upload: could not read the multipart form (content-type=\(contentType))")
             completion(400, "application/json; charset=utf-8", Self.jsonData(["ok": false, "error": message]))
             return
         }
@@ -742,6 +761,7 @@ final class LocalBotServer {
         let isAPK = lower.hasSuffix(".apk")
         guard isAPK || lower.hasSuffix(".ipa") else {
             let message = L10n.t("Це не .ipa і не .apk.", "This is neither an .ipa nor an .apk.")
+            SideBotDiagLog.log("upload: rejected \(originalName) (not .ipa/.apk)")
             completion(400, "application/json; charset=utf-8", Self.jsonData(["ok": false, "error": message]))
             return
         }
@@ -750,12 +770,14 @@ final class LocalBotServer {
         do {
             try file.data.write(to: destination, options: .atomic)
         } catch {
+            SideBotDiagLog.log("upload: could not save \(originalName): \(error.localizedDescription)")
             completion(500, "application/json; charset=utf-8",
                        Self.jsonData(["ok": false, "error": error.localizedDescription]))
             return
         }
         let dest = form.text("dest") ?? "phone"
         let displayName = originalName
+        SideBotDiagLog.log("upload: \(displayName) \(file.data.count) bytes dest=\(dest)")
         Task { @MainActor in
             if isAPK {
                 let job = MiniappJobs.shared.start(kind: "apk", label: L10n.t("Імпорт \(displayName)…", "Importing \(displayName)…",
@@ -815,6 +837,7 @@ final class LocalBotServer {
         guard let form = MultipartForm(body: request.body, contentType: contentType), let file = form.file() else {
             let message = L10n.t("Не вдалося прочитати файл із форми.", "Could not read the uploaded file.",
                                  ru: "Не удалось прочитать файл из формы.", de: "Die hochgeladene Datei konnte nicht gelesen werden.")
+            SideBotDiagLog.log("pairing upload: could not read the multipart form")
             completion(400, "application/json; charset=utf-8", Self.jsonData(["ok": false, "text": message]))
             return
         }
@@ -829,6 +852,8 @@ final class LocalBotServer {
                                  "This is not a RemotePairing pairing file: it needs to be a .mobiledevicepairing or .plist with the keys (public_key, private_key, identifier).",
                                  ru: "Это не файл спаривания RemotePairing: нужен .mobiledevicepairing или .plist с ключами (public_key, private_key, identifier).",
                                  de: "Das ist keine RemotePairing-Pairing-Datei: nötig ist eine .mobiledevicepairing oder .plist mit den Schlüsseln (public_key, private_key, identifier).")
+            let uploadedName = file.fileName ?? "file"
+            SideBotDiagLog.log("pairing upload: rejected \(uploadedName) \(file.data.count) bytes (not a RemotePairing record)")
             completion(400, "application/json; charset=utf-8", Self.jsonData(["ok": false, "text": message]))
             return
         }
@@ -850,6 +875,8 @@ final class LocalBotServer {
                                  "Pairing file saved: \(destination.lastPathComponent)",
                                  ru: "Файл спаривания сохранён: \(destination.lastPathComponent)",
                                  de: "Pairing-Datei gespeichert: \(destination.lastPathComponent)")
+            let uploadedName = file.fileName ?? "file"
+            SideBotDiagLog.log("pairing upload: saved \(uploadedName) → \(destination.lastPathComponent) id=\(identifier.prefix(8))…")
             completion(200, "application/json; charset=utf-8",
                        Self.jsonData(["ok": true, "text": message, "pairing_path": destination.path,
                                       "has_pairing": true]))
@@ -858,6 +885,7 @@ final class LocalBotServer {
                                  "Could not save the pairing file: \(error.localizedDescription)",
                                  ru: "Не удалось сохранить файл спаривания: \(error.localizedDescription)",
                                  de: "Die Pairing-Datei konnte nicht gespeichert werden: \(error.localizedDescription)")
+            SideBotDiagLog.log("pairing upload: save failed: \(error.localizedDescription)")
             completion(500, "application/json; charset=utf-8", Self.jsonData(["ok": false, "text": message]))
         }
     }

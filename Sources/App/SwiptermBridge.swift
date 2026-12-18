@@ -282,53 +282,73 @@ final class SwiptermBridge: ObservableObject {
         desktopURL = nil
         desktopLog.removeAll()
         defer { desktopPreparing = false }
-        do {
-            try await runtime.fileSystem.writeFile("/root/sidebot-desktop.sh",
-                                                   contents: Data(Self.desktopScript(port: desktopPort).utf8),
-                                                   permissions: 0o755)
-        } catch {
-            lastError = L10n.t("Не вдалося записати скрипт у гость: \(error.localizedDescription)",
-                               "Could not write the script into the guest: \(error.localizedDescription)")
-            return
-        }
-        guard let terminal = try? runtime.makeTerminal(size: LinuxTerminal.Size(columns: 110, rows: 30)) else {
-            lastError = L10n.t("Не вдалося відкрити термінал гостя.", "Could not open a guest terminal.")
-            return
-        }
+        let script = Self.desktopScript(port: desktopPort)
         // The guest has no init in managed mode, so bring up the standard kernel filesystems the tools expect.
         await runSetupCommands(runtime)
         guard let shell = await shellPath(for: runtime) else {
             lastError = noShell
             return
         }
-        let configuration = LinuxProcess.Configuration(
+        // A copy of the script for inspection; the run itself passes it to the shell with -c, so a guest whose
+        // /root cannot be created or entered still starts. The folder is created first so the write succeeds.
+        _ = try? await runtime.fileSystem.createDirectory("/root", permissions: 0o755, withIntermediateDirectories: true)
+        do {
+            try await runtime.fileSystem.writeFile("/root/sidebot-desktop.sh", contents: Data(script.utf8),
+                                                   permissions: 0o755)
+        } catch {
+            appendDesktopLog("could not write /root/sidebot-desktop.sh: \(error.localizedDescription)")
+            SideBotDiagLog.log("desktop: writeFile /root/sidebot-desktop.sh failed: \(error.localizedDescription)")
+        }
+        guard let terminal = try? runtime.makeTerminal(size: LinuxTerminal.Size(columns: 110, rows: 30)) else {
+            lastError = L10n.t("Не вдалося відкрити термінал гостя.", "Could not open a guest terminal.")
+            return
+        }
+        let environment = ["PATH": Self.path, "HOME": "/root", "TERM": "xterm", "DEBIAN_FRONTEND": "noninteractive"]
+        let launch = LinuxProcess.Configuration(
             executablePath: shell,
-            arguments: ["/root/sidebot-desktop.sh"],
-            environment: ["PATH": Self.path, "HOME": "/root", "TERM": "xterm", "DEBIAN_FRONTEND": "noninteractive"],
-            workingDirectory: "/root",
+            arguments: ["-c", script],
+            environment: environment,
+            workingDirectory: "/",
             standardInput: .null,
             standardOutput: .terminal(terminal),
             standardError: .terminal(terminal)
         )
+        SideBotDiagLog.log("desktop: spawning \(shell) -c script (cwd=/) port=\(desktopPort)")
         do {
-            let process = try await runtime.spawn(configuration)
-            desktopProcess = process
-            desktopTerminal = terminal
-            desktopRunning = true
-            desktopURL = "http://127.0.0.1:\(desktopPort)/vnc.html?autoconnect=1&resize=scale"
-            Task { [weak self] in
-                for await chunk in terminal.output {
-                    let text = String(decoding: chunk, as: UTF8.self)
-                    Task { @MainActor in self?.appendDesktopLog(text) }
-                }
+            let process = try await runtime.spawn(launch)
+            adoptDesktop(process: process, terminal: terminal)
+        } catch let spawnError {
+            // The spawn path starts the interpreter directly; a guest that refuses that can still run the
+            // command through its login shell. Try that before reporting the failure.
+            SideBotDiagLog.log("desktop: spawn \(shell) -c failed: \(spawnError.localizedDescription); trying login")
+            do {
+                let process = try await runtime.login(user: "root", on: terminal, workingDirectory: "/",
+                                                      command: script, environment: environment)
+                SideBotDiagLog.log("desktop: login fallback started")
+                adoptDesktop(process: process, terminal: terminal)
+            } catch {
+                lastError = L10n.t("Не вдалося запустити скрипт робочого стола: \(spawnError.localizedDescription)",
+                                   "Could not start the desktop script: \(spawnError.localizedDescription)")
+                SideBotDiagLog.log("desktop: login fallback failed: \(error.localizedDescription)")
             }
-            Task { [weak self] in
-                let termination = await process.termination
-                Task { @MainActor in self?.desktopExited(termination) }
+        }
+    }
+
+    /// Wires a started desktop process to its terminal output and its exit notification.
+    private func adoptDesktop(process: LinuxProcess, terminal: LinuxTerminal) {
+        desktopProcess = process
+        desktopTerminal = terminal
+        desktopRunning = true
+        desktopURL = "http://127.0.0.1:\(desktopPort)/vnc.html?autoconnect=1&resize=scale"
+        Task { [weak self] in
+            for await chunk in terminal.output {
+                let text = String(decoding: chunk, as: UTF8.self)
+                Task { @MainActor in self?.appendDesktopLog(text) }
             }
-        } catch {
-            lastError = L10n.t("Не вдалося запустити скрипт робочого стола: \(error.localizedDescription)",
-                               "Could not start the desktop script: \(error.localizedDescription)")
+        }
+        Task { [weak self] in
+            let termination = await process.termination
+            Task { @MainActor in self?.desktopExited(termination) }
         }
     }
 
@@ -346,7 +366,8 @@ final class SwiptermBridge: ObservableObject {
     }
 
     /// The first interpreter the guest can start, remembered for the next call. A probe is a real spawn with
-    /// `-c true`: a path the guest does not have fails there, and a path it has answers at once.
+    /// `-c true`: a path the guest does not have fails there, and a path it has answers at once. A probe that
+    /// starts but does not exit cleanly (a shell that is there yet cannot run, code 127 or a signal) is skipped.
     private func shellPath(for runtime: LinuxRuntime) async -> String? {
         if let guestShell { return guestShell }
         for candidate in Self.shellCandidates {
@@ -359,24 +380,34 @@ final class SwiptermBridge: ObservableObject {
                 standardOutput: .null,
                 standardError: .null
             )
-            if let process = try? await runtime.spawn(probe) {
-                _ = await process.termination
-                guestShell = candidate
-                console(L10n.t("оболонка гостя: \(candidate)", "guest shell: \(candidate)",
-                                ru: "оболочка гостя: \(candidate)", de: "Gast-Shell: \(candidate)"))
-                return candidate
+            do {
+                let process = try await runtime.spawn(probe)
+                let termination = await process.termination
+                if case .exited(0) = termination {
+                    guestShell = candidate
+                    SideBotDiagLog.log("desktop: guest shell \(candidate)")
+                    console(L10n.t("оболонка гостя: \(candidate)", "guest shell: \(candidate)",
+                                    ru: "оболочка гостя: \(candidate)", de: "Gast-Shell: \(candidate)"))
+                    return candidate
+                }
+                SideBotDiagLog.log("desktop: shell probe \(candidate) exited \(termination)")
+            } catch {
+                SideBotDiagLog.log("desktop: shell probe \(candidate) failed: \(error.localizedDescription)")
             }
         }
         return nil
     }
 
     /// The kernel filesystems a managed root does not mount by itself (best effort; failures are harmless).
+    /// The guest agent already prepared /dev for the container (a tmpfs with /dev/null and a devpts mount at
+    /// /dev/pts), so /dev is only populated when it is empty: mounting devtmpfs over it hid /dev/pts, and a
+    /// process started on a terminal then failed with `No such file or directory` opening its /dev/pts/N.
     private func runSetupCommands(_ runtime: LinuxRuntime) async {
         let setup = "mkdir -p /proc /sys /dev /dev/pts /tmp /run /etc && " +
+            "([ -e /dev/pts/ptmx ] || mount -t devpts devpts /dev/pts 2>/dev/null || true) && " +
+            "([ -e /dev/null ] || mount -t devtmpfs devtmpfs /dev 2>/dev/null || true) && " +
             "(mount -t proc proc /proc 2>/dev/null || true) && " +
             "(mount -t sysfs sysfs /sys 2>/dev/null || true) && " +
-            "(mount -t devtmpfs devtmpfs /dev 2>/dev/null || true) && " +
-            "(mount -t devpts devpts /dev/pts 2>/dev/null || true) && " +
             "(mount -t tmpfs tmpfs /tmp 2>/dev/null || true) && " +
             "(mount -t tmpfs tmpfs /run 2>/dev/null || true) && " +
             "echo 'nameserver 100.115.92.2' > /etc/resolv.conf 2>/dev/null || true"
@@ -436,6 +467,7 @@ final class SwiptermBridge: ObservableObject {
         desktopRunning = false
         desktopProcess = nil
         desktopTerminal = nil
+        SideBotDiagLog.log("desktop: process exited \(termination)")
         switch termination {
         case .exited(let code) where code != 0:
             lastError = L10n.t("Скрипт робочого стола завершився з кодом \(code) — дивіться лог.",

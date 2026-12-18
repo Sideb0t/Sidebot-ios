@@ -64,11 +64,16 @@ static int sb_read_exact(sb_reader *reader, void *buffer, size_t length)
     return 1;
 }
 
-static int sb_skip(sb_reader *reader, uint64_t length)
+/* Consumes `length` bytes of the stream through `scratch` (the caller's heap buffer). The buffer must never be
+ * a local array: sb_untar_gz runs on a GCD worker thread, whose stack is 512 KiB, and a 1 MiB local buffer there
+ * crashes the app on the first skipped entry. */
+static int sb_skip(sb_reader *reader, void *scratch, size_t capacity, uint64_t length)
 {
-    unsigned char buffer[SB_CHUNK];
+    unsigned char *buffer = (unsigned char *)scratch;
+    if (length == 0) { return 0; }
+    if (!buffer || capacity == 0) { return -3; }
     while (length > 0) {
-        size_t step = length > sizeof(buffer) ? sizeof(buffer) : (size_t)length;
+        size_t step = length > (uint64_t)capacity ? capacity : (size_t)length;
         int status = sb_read_exact(reader, buffer, step);
         if (status <= 0) { return status == 0 ? -5 : status; }
         length -= step;
@@ -85,17 +90,20 @@ static void sb_error(char *error, size_t length, const char *text)
 /* mkdir -p for the directory part of `path`, which is under `destination`. */
 static int sb_make_parents(const char *path)
 {
-    char buffer[SB_NAME_MAX * 2];
     size_t length = strlen(path);
-    if (length >= sizeof(buffer)) { return -4; }
+    if (length >= (size_t)SB_NAME_MAX * 2) { return -4; }
+    char *buffer = malloc(length + 1);
+    if (!buffer) { return -3; }
     memcpy(buffer, path, length + 1);
+    int result = 0;
     for (size_t index = 1; index < length; index++) {
         if (buffer[index] != '/') { continue; }
         buffer[index] = '\0';
-        if (mkdir(buffer, 0755) != 0 && errno != EEXIST) { return errno == ENOSPC ? -6 : -3; }
+        if (mkdir(buffer, 0755) != 0 && errno != EEXIST) { result = errno == ENOSPC ? -6 : -3; break; }
         buffer[index] = '/';
     }
-    return 0;
+    free(buffer);
+    return result;
 }
 
 static int sb_octal(const unsigned char *field, size_t length, uint64_t *value)
@@ -214,29 +222,34 @@ int sb_untar_gz(const char *source,
     gzbuffer(reader.gz, 1 << 20);
 
     int result = 0;
-    char destinationPath[SB_NAME_MAX * 2];
+    /* Every per-entry buffer lives on the heap: sb_untar_gz runs on a GCD worker thread, whose stack is 512 KiB,
+     * and a release image carries thousands of entries with names up to a few kilobytes each. */
+    char *destinationPath = calloc(SB_NAME_MAX * 2, 1);
+    char *longName = calloc(SB_LONGNAME_MAX, 1);
+    char *paxName = calloc(SB_LONGNAME_MAX, 1);
+    char *name = calloc(SB_NAME_MAX, 1);
+    char *path = calloc(SB_NAME_MAX, 1);
+    char *target = calloc(SB_NAME_MAX * 2, 1);
+    char *body = malloc(SB_CHUNK);
+    if (!destinationPath || !longName || !paxName || !name || !path || !target || !body) {
+        sb_error(error, error_len, "out of memory");
+        result = -3;
+        goto cleanup;
+    }
+
     size_t destinationLength = strlen(destination);
-    if (destinationLength == 0 || destinationLength + 2 >= sizeof(destinationPath)) {
-        gzclose(reader.gz);
+    if (destinationLength == 0 || destinationLength + 2 >= (size_t)SB_NAME_MAX * 2) {
         sb_error(error, error_len, "the destination path is unusable");
-        return -4;
+        result = -4;
+        goto cleanup;
     }
     memcpy(destinationPath, destination, destinationLength);
     while (destinationLength > 1 && destinationPath[destinationLength - 1] == '/') { destinationLength--; }
     destinationPath[destinationLength] = '\0';
-
-    char longName[SB_LONGNAME_MAX];
-    char paxName[SB_LONGNAME_MAX];
     longName[0] = '\0';
     paxName[0] = '\0';
 
     unsigned char header[SB_BLOCK];
-    char *body = malloc(SB_CHUNK);
-    if (!body) {
-        gzclose(reader.gz);
-        sb_error(error, error_len, "out of memory");
-        return -3;
-    }
 
     for (;;) {
         int status = sb_read_exact(&reader, header, SB_BLOCK);
@@ -253,15 +266,13 @@ int sb_untar_gz(const char *source,
         }
         if (blank) { break; }
 
-        char name[SB_NAME_MAX];
         char prefix[256];
-        sb_field(name, sizeof(name), header, 100);
+        sb_field(name, SB_NAME_MAX, header, 100);
         sb_field(prefix, sizeof(prefix), header + 345, 155);
         unsigned char type = header[156];
         uint64_t size = 0;
         sb_octal(header + 124, 12, &size);
 
-        char path[SB_NAME_MAX];
         path[0] = '\0';
         /* GNU long name, then a PAX record: both apply to the entry that follows. */
         if (type == 'L' || type == 'K' || type == 'x' || type == 'g') {
@@ -277,11 +288,11 @@ int sb_untar_gz(const char *source,
                 if (type == 'L') {
                     memcpy(longName, body, want + 1);
                 } else if (type == 'x') {
-                    sb_pax_path(paxName, sizeof(paxName), body, want);
+                    sb_pax_path(paxName, SB_LONGNAME_MAX, body, want);
                 }
                 /* Padding to the next block. */
                 size_t padding = (SB_BLOCK - (want % SB_BLOCK)) % SB_BLOCK;
-                if (padding > 0) { sb_skip(&reader, padding); }
+                if (padding > 0) { sb_skip(&reader, body, SB_CHUNK, padding); }
             } else {
                 sb_error(error, error_len, "an extended header is too large");
                 result = -5;
@@ -291,13 +302,13 @@ int sb_untar_gz(const char *source,
         }
 
         if (paxName[0] != '\0') {
-            snprintf(path, sizeof(path), "%s", paxName);
+            snprintf(path, SB_NAME_MAX, "%s", paxName);
         } else if (longName[0] != '\0') {
-            snprintf(path, sizeof(path), "%s", longName);
+            snprintf(path, SB_NAME_MAX, "%s", longName);
         } else if (prefix[0] != '\0') {
-            snprintf(path, sizeof(path), "%s/%s", prefix, name);
+            snprintf(path, SB_NAME_MAX, "%s/%s", prefix, name);
         } else {
-            snprintf(path, sizeof(path), "%s", name);
+            snprintf(path, SB_NAME_MAX, "%s", name);
         }
         longName[0] = '\0';
         paxName[0] = '\0';
@@ -308,9 +319,8 @@ int sb_untar_gz(const char *source,
             break;
         }
 
-        char target[SB_NAME_MAX * 2];
-        int written = snprintf(target, sizeof(target), "%s/%s", destinationPath, path);
-        if (written <= 0 || (size_t)written >= sizeof(target)) {
+        int written = snprintf(target, (size_t)SB_NAME_MAX * 2, "%s/%s", destinationPath, path);
+        if (written <= 0 || (size_t)written >= (size_t)SB_NAME_MAX * 2) {
             sb_error(error, error_len, "a path in the archive is too long");
             result = -4;
             break;
@@ -322,14 +332,14 @@ int sb_untar_gz(const char *source,
         if (!wanted) {
             /* Links, devices, FIFOs: the release carries none, and the stream still has to be consumed. */
             if (size > 0) {
-                int status = sb_skip(&reader, size);
+                int status = sb_skip(&reader, body, SB_CHUNK, size);
                 if (status != 0) {
                     sb_error(error, error_len, "the archive ends inside an entry");
                     result = -5;
                     break;
                 }
                 size_t padding = (SB_BLOCK - (size % SB_BLOCK)) % SB_BLOCK;
-                if (padding > 0) { sb_skip(&reader, padding); }
+                if (padding > 0) { sb_skip(&reader, body, SB_CHUNK, padding); }
             }
             continue;
         }
@@ -348,9 +358,9 @@ int sb_untar_gz(const char *source,
                 result = made;
                 break;
             }
-            if (size > 0) { sb_skip(&reader, size); }
+            if (size > 0) { sb_skip(&reader, body, SB_CHUNK, size); }
             size_t padding = (SB_BLOCK - (size % SB_BLOCK)) % SB_BLOCK;
-            if (padding > 0) { sb_skip(&reader, padding); }
+            if (padding > 0) { sb_skip(&reader, body, SB_CHUNK, padding); }
             continue;
         }
 
@@ -399,15 +409,22 @@ int sb_untar_gz(const char *source,
         if (failed) { break; }
         size_t padding = (SB_BLOCK - (size % SB_BLOCK)) % SB_BLOCK;
         if (padding > 0) {
-            int status = sb_skip(&reader, padding);
+            int status = sb_skip(&reader, body, SB_CHUNK, padding);
             if (status != 0 && result == 0) {
                 sb_error(error, error_len, "the archive ends inside an entry");
                 result = -5;
                 break;
             }
         }
-    };
+    }
 
+cleanup:
+    free(destinationPath);
+    free(longName);
+    free(paxName);
+    free(name);
+    free(path);
+    free(target);
     free(body);
     gzclose(reader.gz);
     if (result == 0 && reader.progress) { reader.progress(1.0, reader.context); }

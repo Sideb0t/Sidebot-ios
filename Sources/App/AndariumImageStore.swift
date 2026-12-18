@@ -8,11 +8,13 @@ import Foundation
 import SwiftUI
 import UIKit
 
-/// Progress of the expansion, called from the thread that runs it.
+/// Progress of the expansion. `sb_untar_gz` calls this on the background GCD thread that expands the archive;
+/// the context is nil and the store is reached only through its singleton inside a main-actor task, so no
+/// `@MainActor` object is ever unboxed or touched on that thread (which crashes the Swift runtime).
 private func andariumExpansionProgress(_ fraction: Double, _ context: UnsafeMutableRawPointer?) {
-    guard let context else { return }
-    let store = Unmanaged<AndariumImageStore>.fromOpaque(context).takeUnretainedValue()
-    store.noteExpansion(fraction)
+    Task { @MainActor in
+        AndariumImageStore.shared.noteExpansion(fraction)
+    }
 }
 
 @MainActor
@@ -247,13 +249,23 @@ final class AndariumImageStore: ObservableObject {
                         ru: "Распаковываю образ…", de: "Das Image wird entpackt…")
         let source = archive.path
         let destination = root.path
-        let context = Unmanaged.passUnretained(self).toOpaque()
+        // The expander writes below Documents/Android straight away: the folder must exist before it starts.
+        do {
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        } catch {
+            expanding = false
+            phase = .failed(L10n.t("Не вдалося створити теку образу: \(error.localizedDescription)",
+                                   "Could not create the image folder: \(error.localizedDescription)",
+                                   ru: "Не удалось создать папку образа: \(error.localizedDescription)",
+                                   de: "Der Image-Ordner konnte nicht angelegt werden: \(error.localizedDescription)"))
+            return
+        }
         DispatchQueue.global(qos: .userInitiated).async {
             var error = [CChar](repeating: 0, count: 512)
             let result = source.withCString { from in
                 destination.withCString { to in
                     error.withUnsafeMutableBufferPointer { buffer in
-                        sb_untar_gz(from, to, andariumExpansionProgress, context, buffer.baseAddress, buffer.count)
+                        sb_untar_gz(from, to, andariumExpansionProgress, nil, buffer.baseAddress, buffer.count)
                     }
                 }
             }
@@ -264,20 +276,18 @@ final class AndariumImageStore: ObservableObject {
         }
     }
 
-    /// Called from the expansion thread, once per percent.
-    nonisolated func noteExpansion(_ fraction: Double) {
-        Task { @MainActor in
-            guard case .expanding = self.phase else { return }
-            self.phase = .expanding(min(0.99, fraction))
-            if fraction > 0 {
-                self.status = L10n.t("Розпаковую · \(Int(fraction * 100))%",
-                                     "Expanding · \(Int(fraction * 100))%",
-                                     ru: "Распаковываю · \(Int(fraction * 100))%",
-                                     de: "Entpacke · \(Int(fraction * 100))%")
-            } else {
-                self.status = L10n.t("Розпаковую · початок", "Expanding · starting",
-                                     ru: "Распаковываю · начало", de: "Entpacke · Beginn")
-            }
+    /// Called on the main actor once per percent while the archive expands.
+    func noteExpansion(_ fraction: Double) {
+        guard case .expanding = phase else { return }
+        phase = .expanding(min(0.99, fraction))
+        if fraction > 0 {
+            status = L10n.t("Розпаковую · \(Int(fraction * 100))%",
+                            "Expanding · \(Int(fraction * 100))%",
+                            ru: "Распаковываю · \(Int(fraction * 100))%",
+                            de: "Entpacke · \(Int(fraction * 100))%")
+        } else {
+            status = L10n.t("Розпаковую · початок", "Expanding · starting",
+                            ru: "Распаковываю · начало", de: "Entpacke · Beginn")
         }
     }
 

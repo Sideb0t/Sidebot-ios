@@ -133,8 +133,13 @@ enum SideloaderClient {
             sideloader_install_app(endpoint, pairing, appDir, pointer.baseAddress!, Int32(pointer.count))
         }
         let text = String(cString: buffer)
-        return code == 0 ? .success(text)
-                         : .failure(SideloaderFailure(message: text.isEmpty ? "install failed (\(code))" : text))
+        if code == 0 {
+            SideBotDiagLog.log("install \(endpoint): ok \(oneLine(text))")
+            return .success(text)
+        }
+        let failure = SideloaderFailure(message: text.isEmpty ? "install failed (\(code))" : text)
+        SideBotDiagLog.log("install \(endpoint): failed \(oneLine(failure.message))")
+        return .failure(failure)
     }
 
     /// The first endpoint of `defaultEndpoints` that answers pair-verify, with what it said.
@@ -148,11 +153,15 @@ enum SideloaderClient {
                                                              "There is no pairing file.")))
         }
         let endpoints = defaultEndpoints
+        SideBotDiagLog.log("pairVerify: pairing=\((pairing as NSString).lastPathComponent) endpoints=\(endpoints.count): \(endpoints.joined(separator: ", "))")
         var tried: [String] = []
         for endpoint in endpoints {
             switch check(endpoint: endpoint, pairing: pairing) {
-            case .success(let identity): return .success((endpoint, identity))
+            case .success(let identity):
+                SideBotDiagLog.log("pairVerify \(endpoint): ok \(identity.name) · \(identity.model) · iOS \(identity.ios) · \(identity.udid)")
+                return .success((endpoint, identity))
             case .failure(let failure):
+                SideBotDiagLog.log("pairVerify \(endpoint): failed: \(oneLine(failure.message))")
                 tried.append("\(endpoint) — \(oneLine(failure.message))")
             }
         }
@@ -163,6 +172,7 @@ enum SideloaderClient {
         let lines = tried.map { "• \($0)" }.joined(separator: "\n")
         let message = ([header] + (lines.isEmpty ? [] : [lines]) + [SideloaderEndpoints.summaryLine()])
             .joined(separator: "\n")
+        SideBotDiagLog.log("pairVerify: no endpoint answered \(endpoints.count); \(SideloaderEndpoints.summaryLine())")
         return .failure(SideloaderFailure(message: message))
     }
 
@@ -177,6 +187,7 @@ enum SideloaderClient {
     /// Installs into the first endpoint that answers.
     static func installFirst(appDir: String, pairing: String? = nil) -> Result<String, SideloaderFailure> {
         guard let pairing = pairing ?? pairingFile else {
+            SideBotDiagLog.log("install: no pairing file")
             return .failure(SideloaderFailure(message: L10n.t("Немає файлу парування.",
                                                              "There is no pairing file.")))
         }
@@ -227,11 +238,16 @@ enum SideloaderClient {
         }
         let text = String(cString: buffer)
         guard code == 0 else {
+            SideBotDiagLog.log("pairHost: failed \(oneLine(text.isEmpty ? "code \(code)" : text))")
             return .failure(SideloaderFailure(message: text.isEmpty ? "pair_host failed (\(code))" : text))
         }
         guard let data = text.data(using: .utf8), let state = try? JSONDecoder().decode(PairState.self, from: data) else {
+            SideBotDiagLog.log("pairHost: unexpected answer \(oneLine(text))")
             return .failure(SideloaderFailure(message: text))
         }
+        let portText = state.port.map { String($0) } ?? "-"
+        let txtKeys = (state.txt ?? [:]).keys.sorted().joined(separator: ",")
+        SideBotDiagLog.log("pairHost: ok state=\(state.state) port=\(portText) service=\(state.service ?? "-") identifier=\(state.identifier ?? "-") txt=\(txtKeys) error=\(state.error ?? "-")")
         return .success(state)
     }
 
@@ -255,7 +271,9 @@ enum SideloaderClient {
             sideloader_pair_stop(pointer.baseAddress!, Int32(pointer.count))
         }
         guard code == 0, let data = String(cString: buffer).data(using: .utf8) else { return nil }
-        return try? JSONDecoder().decode(PairState.self, from: data)
+        let state = try? JSONDecoder().decode(PairState.self, from: data)
+        SideBotDiagLog.log("pairStop: state=\(state?.state ?? "-") error=\(state?.error ?? "-")")
+        return state
     }
 
     private static var notLinked: String {
