@@ -21,6 +21,16 @@ struct GameBrowserRequest: Identifiable {
     let url: URL
 }
 
+/// What one «re-sign every app» run did: how many apps were signed, which failed and why, and whether there
+/// was no certificate to sign with at all. Returned by `SideBotModel.refreshAll()` so the Telegram bot (and
+/// any other caller) can report the real result instead of parsing the status line.
+struct RefreshOutcome {
+    var signed: Int
+    var failures: [(String, String)]
+    var noCertificate: Bool
+    var total: Int { signed + failures.count }
+}
+
 /// UI state plus the actions the tabs, the deep links and Shortcuts all share.
 @MainActor
 final class SideBotModel: ObservableObject {
@@ -120,6 +130,8 @@ final class SideBotModel: ObservableObject {
         LocalNetworkDiscovery.shared.startBrowsing()
         RomStore.shared.activate(RomStore.shared.current)
         SideBotScheduler.shared.restore()
+        // The optional Telegram bot comes back on its own when it was left on in Settings.
+        TelegramBotEngine.shared.autoStart()
         // Views read `model.keeper.mode`; pass the keeper's changes through so they refresh.
         keeperCancellable = keeper.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
@@ -184,6 +196,7 @@ final class SideBotModel: ObservableObject {
         autoPickupIncomingFiles()
         refreshInstalled()
         Task { self.certificate = await CertificateStore.shared.validate() }
+        TelegramBotEngine.shared.didBecomeActive()
     }
 
     // MARK: File pickers for the embedded UI
@@ -500,12 +513,13 @@ final class SideBotModel: ObservableObject {
 
     // MARK: Refresh all
 
-    func refreshAll() async {
+    @discardableResult
+    func refreshAll() async -> RefreshOutcome {
         busy = true
         defer { busy = false }
         guard CertificateStore.shared.isConfigured else {
             errorMessage = GuestLibraryError.noCertificate.errorDescription
-            return
+            return RefreshOutcome(signed: 0, failures: [], noCertificate: true)
         }
         statusLine = L10n.t("Перепідписую всі додатки…", "Re-signing every app…")
         LiveActivityManager.shared.updateInstall(name: L10n.t("Оновлення додатків", "Updating apps"), pct: 0, eta: nil)
@@ -524,6 +538,7 @@ final class SideBotModel: ObservableObject {
             statusLine = L10n.t("Оновлено \(result.signed), з помилками \(result.failures.count).", "Refreshed \(result.signed), \(result.failures.count) failed.", ru: "Обновлен \(result.signed), с ошибками \(result.failures.count).", de: "\(result.signed) aktualisiert, mit Fehlern in \(result.failures.count).")
             errorMessage = result.failures.map { "\($0.0): \($0.1)" }.joined(separator: "\n")
         }
+        return RefreshOutcome(signed: result.signed, failures: result.failures, noCertificate: false)
     }
 
     // MARK: Keep-alive

@@ -72,6 +72,11 @@ draggable and expands on a tap; the tab editor reorders tabs, hides them and set
   `.mobileconfig` and a settings backup, one-tap **Копіювати лог**, the Bonjour service types (`_utm_server`,
   `_ssh`, `_sftp-ssh`, `_rfb` on top of the device ones), tailcat relay/exit/allow with a QR handshake, and the
   deep-link catalog.
+- **Optional Telegram bot** — long-polls `getUpdates` over `URLSession`, answers only the configured numeric
+  `OWNER_ID`, and takes its `BOT_TOKEN` from the Keychain (never from `UserDefaults`, `SideBotDiagLog` or the
+  repository). Settings pick the bot language (UK/RU/DE/EN), the toggle starts/stops it (auto-start at launch when
+  left on) and «Перевірити токен» calls `getMe`; inline buttons and `/start`, `/menu`, `/status`, `/apps`,
+  `/refresh`, `/diag` drive the native status readouts and the real re-sign engine (`SideBotModel.refreshAll`).
 - **No emoji icons** — every new icon is an SF Symbol or a drawn vector path.
 
 ## Android on the Kernarium runtime

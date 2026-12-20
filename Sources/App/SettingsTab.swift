@@ -18,12 +18,14 @@ struct SettingsTab: View {
     @State private var copied: String?
     @State private var provisionInfo: String?
     @State private var otaReflectorDraft = OTAEndpoint.reflectorSetting()
+    @State private var telegramTokenDraft = ""
 
     @ObservedObject private var scheduler = SideBotScheduler.shared
     @ObservedObject private var ota = OTAStore.shared
     @ObservedObject private var roms = RomStore.shared
     @ObservedObject private var kernarium = KernariumRuntime.shared
     @ObservedObject private var mcp = MCPServer.shared
+    @ObservedObject private var telegram = TelegramBotEngine.shared
     @AppStorage("sidebot.floating.backButton") private var floatingBackButton = true
     /// The same idea for a guest that owns the whole screen: one draggable glass «Назад» instead of a bar.
     @AppStorage("sidebot.fullscreen.backButton") private var fullScreenBackButton = true
@@ -33,6 +35,7 @@ struct SettingsTab: View {
             Form {
                 languageSection
                 localServerSection
+                telegramSection
                 webUpdateSection
                 signingSection
                 AppleIDSettingsView()
@@ -166,6 +169,117 @@ struct SettingsTab: View {
         } footer: {
             Text(L10n.t("Локалка піднімається сама при старті застосунку. Кнопка вище запускає або перезапускає її в один тап — команди в терміналі не потрібні.",
                         "The local server comes up with the app. The button above starts or restarts it in one tap — no terminal commands."))
+        }
+    }
+
+    // MARK: Telegram bot
+
+    private var telegramStatusColor: Color {
+        switch telegram.status {
+        case .running: return .green
+        case .starting: return .orange
+        case .error: return .red
+        case .stopped: return Color.white.opacity(0.35)
+        }
+    }
+
+    private var telegramSection: some View {
+        Section {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(telegramStatusColor)
+                    .frame(width: 9, height: 9)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(telegram.statusLabel)
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let note = telegram.message, !note.isEmpty {
+                        Text(note)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer()
+                if telegram.checking { ProgressView() }
+            }
+
+            Toggle(isOn: Binding(get: { telegram.enabled }, set: { telegram.setEnabled($0) })) {
+                Label(L10n.t("Увімкнути Telegram-бота", "Enable the Telegram bot",
+                             ru: "Включить Telegram-бота", de: "Telegram-Bot aktivieren"),
+                      systemImage: "paperplane.fill")
+            }
+
+            SecureField(telegram.hasToken
+                        ? L10n.t("BOT_TOKEN збережено — вставте новий, щоб замінити",
+                                 "BOT_TOKEN saved — paste a new one to replace it",
+                                 ru: "BOT_TOKEN сохранён — вставьте новый, чтобы заменить",
+                                 de: "BOT_TOKEN gespeichert — fügen Sie ein neues ein, um es zu ersetzen")
+                        : "BOT_TOKEN · 123456:ABC…",
+                        text: $telegramTokenDraft)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .font(.footnote.monospaced())
+
+            Button {
+                let raw = telegramTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !raw.isEmpty else { return }
+                if telegram.setToken(raw) { telegramTokenDraft = "" }
+            } label: {
+                Label(L10n.t("Зберегти токен", "Save the token", ru: "Сохранить токен", de: "Token speichern"),
+                      systemImage: "key.fill")
+            }
+            .disabled(telegramTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+            TextField("OWNER_ID · 123456789", text: Binding(get: { telegram.ownerID }, set: { telegram.setOwnerID($0) }))
+                .keyboardType(.numberPad)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .font(.footnote.monospaced())
+
+            HStack(spacing: 8) {
+                ForEach(TelegramBotLanguage.allCases) { language in
+                    Button {
+                        telegram.setLanguage(language)
+                    } label: {
+                        Text(language.short)
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(RoundedRectangle(cornerRadius: 10)
+                                .fill(telegram.language == language ? Theme.accent.opacity(0.22) : Color.white.opacity(0.05)))
+                            .overlay(RoundedRectangle(cornerRadius: 10)
+                                .stroke(telegram.language == language ? Theme.accent.opacity(0.6) : Color.clear))
+                            .foregroundStyle(telegram.language == language ? Theme.accent : Color.white.opacity(0.7))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Button {
+                Task { await telegram.checkToken() }
+            } label: {
+                Label(L10n.t("Перевірити токен (getMe)", "Check the token (getMe)",
+                             ru: "Проверить токен (getMe)", de: "Token prüfen (getMe)"),
+                      systemImage: "checkmark.shield")
+            }
+            .disabled(telegram.checking)
+
+            if telegram.hasToken {
+                Button(role: .destructive) {
+                    telegram.clearToken()
+                } label: {
+                    Label(L10n.t("Видалити токен", "Remove the token", ru: "Удалить токен", de: "Token entfernen"),
+                          systemImage: "trash")
+                }
+            }
+        } header: {
+            Text("Telegram-бот")
+        } footer: {
+            Text(L10n.t("Створіть бота в @BotFather, вставте його токен і свій числовий Telegram ID (OWNER_ID) — бот відповідає лише вам. Токен лежить у Keychain і не потрапляє в логи. Команди: /start, /menu, /status, /apps, /refresh, /diag. Бот працює, поки запущений SideBot (з увімкненим утриманням фону — і у фоні).",
+                        "Create a bot in @BotFather, paste its token and your numeric Telegram ID (OWNER_ID) — the bot answers only you. The token stays in the Keychain and never reaches the logs. Commands: /start, /menu, /status, /apps, /refresh, /diag. The bot runs while SideBot is running (and in the background with keep-alive on).",
+                        ru: "Создайте бота в @BotFather, вставьте его токен и свой числовой Telegram ID (OWNER_ID) — бот отвечает только вам. Токен хранится в Keychain и не попадает в логи. Команды: /start, /menu, /status, /apps, /refresh, /diag. Бот работает, пока запущен SideBot (с включённым содержанием фона — и в фоне).",
+                        de: "Erstellen Sie einen Bot bei @BotFather, fügen Sie sein Token und Ihre numerische Telegram-ID (OWNER_ID) ein — der Bot antwortet nur Ihnen. Das Token liegt im Schlüsselbund und gelangt nie in die Logs. Befehle: /start, /menu, /status, /apps, /refresh, /diag. Der Bot läuft, solange SideBot läuft (mit aktiviertem Hintergrund auch im Hintergrund)."))
         }
     }
 
@@ -699,6 +813,7 @@ struct SettingsTab: View {
         lines.append("SideBot \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0")")
         lines.append("server: \(kernarium.localStatusText) ready=\(kernarium.localReady)")
         lines.append("mcp: \(mcp.statusText)")
+        lines.append("telegram: \(telegram.statusLabel)")
         lines.append("certificate: \(model.certificateDays) d · \(model.certificate?.teamID ?? "—")")
         lines.append("container: \(model.installed.count) apps · ROM \(roms.current.name)")
         lines.append("device apps: \(DeviceAppsStore.shared.sourceLabel)")
