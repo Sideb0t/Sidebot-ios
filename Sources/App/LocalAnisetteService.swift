@@ -80,13 +80,15 @@ final class LocalAnisetteService: ObservableObject {
         SwiptermBridge.shared.$booted
             .receive(on: RunLoop.main)
             .sink { [weak self] booted in
-                guard let self, !booted, !self.busy, self.running else { return }
-                self.running = false
-                self.healthy = false
-                self.pid = 0
-                self.phase = .idle
-                self.detail = ""
-                self.progress = 0
+                Task { @MainActor in
+                    guard let self, !booted, !self.busy, self.running else { return }
+                    self.running = false
+                    self.healthy = false
+                    self.pid = 0
+                    self.phase = .idle
+                    self.detail = ""
+                    self.progress = 0
+                }
             }
             .store(in: &cancellables)
     }
@@ -348,7 +350,7 @@ final class LocalAnisetteService: ObservableObject {
         detail = L10n.t("Перевіряю Linux-машину SwiptermKit…", "Checking the SwiptermKit Linux machine…",
                         ru: "Проверяю Linux-машину SwiptermKit…", de: "Prüfe die SwiptermKit-Linux-Maschine…")
         stopping = false
-        startTask = Task { [weak self] in
+        startTask = Task { @MainActor [weak self] in
             await self?.runStart()
         }
     }
@@ -421,7 +423,9 @@ final class LocalAnisetteService: ObservableObject {
                             "Building the Linux root image (\(SwiptermBridge.defaultReference))…",
                             ru: "Собираю root-образ Linux (\(SwiptermBridge.defaultReference))…",
                             de: "Baue das Linux-Root-Image (\(SwiptermBridge.defaultReference))…")
-            let installer = Task { await bridge.installImage(reference: SwiptermBridge.defaultReference) }
+            let installer = Task { @MainActor in
+                await bridge.installImage(reference: SwiptermBridge.defaultReference)
+            }
             installLoop: while true {
                 try await Task.sleep(nanoseconds: 300_000_000)
                 if !bridge.imageStatus.isEmpty { detail = bridge.imageStatus }
@@ -454,7 +458,9 @@ final class LocalAnisetteService: ObservableObject {
             progress = 38
             detail = L10n.t("Завантажую Linux-машину SwiptermKit…", "Booting the SwiptermKit Linux machine…",
                             ru: "Загружаю Linux-машину SwiptermKit…", de: "Starte die SwiptermKit-Linux-Maschine…")
-            let booter = Task { await bridge.boot() }
+            let booter = Task { @MainActor in
+                await bridge.boot()
+            }
             var waited = 0.0
             while waited < 240 {
                 try await Task.sleep(nanoseconds: 300_000_000)
