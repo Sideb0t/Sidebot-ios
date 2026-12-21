@@ -1997,9 +1997,24 @@ final class LocalBotServer {
                 let items = pairingItems()
                 return ["ok": true, "text": items.isEmpty ? L10n.t("Файлів парування немає.", "No pairing files.") : "", "items": items]
             case "anisette":
-                // The servers the sign-in can go through, and the one the page picked.
+                // The servers the sign-in can go through, and the one the page picked. The built-in local
+                // Anisette (Minis #119 parity) sits first while it answers or is the active choice.
                 let current = SideBotApple.anisetteURL
-                let items: [[String: Any]] = SideBotApple.servers.enumerated().map { index, url in
+                let local = LocalAnisetteService.shared
+                var items: [[String: Any]] = []
+                if LocalAnisetteService.isLocalURL(current) || local.healthy {
+                    items.append(["name": "127.0.0.1:\(LocalAnisetteService.port)",
+                                  "meta": local.healthy
+                                     ? L10n.t("локальний · працює · натисніть, щоб вибрати", "local · running · tap to use",
+                                             ru: "локальный · работает · нажмите, чтобы выбрать",
+                                             de: "lokal · läuft · tippen zum Auswählen")
+                                     : L10n.t("локальний · натисніть, щоб вибрати", "local · tap to use",
+                                             ru: "локальный · нажмите, чтобы выбрать",
+                                             de: "lokal · tippen zum Auswählen"),
+                                  "anisette_url": LocalAnisetteService.url,
+                                  "active": LocalAnisetteService.isLocalURL(current)])
+                }
+                let remoteItems: [[String: Any]] = SideBotApple.servers.enumerated().map { index, url in
                     ["name": url.replacingOccurrences(of: "https://", with: ""),
                      "meta": index == 0
                         ? L10n.t("швидкий і живий · натисніть, щоб вибрати", "fast and alive · tap to use")
@@ -2007,6 +2022,7 @@ final class LocalBotServer {
                      "anisette_url": url,
                      "active": url == current]
                 }
+                items += remoteItems
                 return ["ok": true,
                         "text": L10n.t("Anisette-сервер видає Apple ідентичність Mac для входу. Зараз: \(current)",
                                        "The Anisette server makes the Mac identity Apple expects. Now: \(current)"),
@@ -2144,7 +2160,24 @@ final class LocalBotServer {
         case "set_update_channel", "toggle_ack", "set_anisette", "set_cell_delay", "set_cell_name":
             if action == "set_update_channel" { WebSettings.set("update_channel", string(body, "channel")) }
             if action == "toggle_ack" { WebSettings.set("ack", flag(body, "value", default: true)) }
-            if action == "set_anisette" { WebSettings.set("anisette", string(body, "url")) }
+            if action == "set_anisette" {
+                let raw = string(body, "url").trimmingCharacters(in: .whitespacesAndNewlines)
+                if raw.isEmpty {
+                    WebSettings.set("anisette", "")
+                    return stateReply(L10n.t("Anisette-сервер скинуто на типовий.",
+                                             "The Anisette server is reset to the default.",
+                                             ru: "Anisette-сервер сброшен на стандартный.",
+                                             de: "Der Anisette-Server wurde auf den Standard zurückgesetzt."))
+                }
+                guard let valid = SideBotApple.normalizeAnisetteURL(raw) else {
+                    return ["ok": false,
+                            "text": L10n.t("Anisette-сервер має бути https://… або http://127.0.0.1:6969.",
+                                           "The Anisette server must be https://… or http://127.0.0.1:6969.",
+                                           ru: "Anisette-сервер должен быть https://… или http://127.0.0.1:6969.",
+                                           de: "Der Anisette-Server muss https://… oder http://127.0.0.1:6969 sein.")]
+                }
+                WebSettings.set("anisette", valid)
+            }
             if action == "set_cell_delay" { WebSettings.set("cell_delays", body) }
             if action == "set_cell_name" { WebSettings.set("cell_names", body) }
             return stateReply(L10n.t("Збережено", "Saved"))
@@ -2359,6 +2392,17 @@ final class LocalBotServer {
         case "tool_tapd", "tool_tapd_ai", "tool_screenshot", "tool_tap", "tool_swipe", "tool_home", "tool_text",
              "tool_agent_run":
             return await performTool(action: action, body: body, model: model)
+
+        // The built-in local (own) Anisette server in the SwiptermKit Linux machine — the same three actions the
+        // Minis #119 page calls, with `local_anisette` in the state carrying the honest phase, error and log tail.
+        case "local_anisette_status":
+            return await LocalAnisetteService.shared.statusAction()
+
+        case "local_anisette_start":
+            return await LocalAnisetteService.shared.startAction()
+
+        case "local_anisette_stop":
+            return await LocalAnisetteService.shared.stopAction()
 
         default:
             return ["ok": false,
@@ -3090,6 +3134,7 @@ final class LocalBotServer {
             "device_udid": savedUDID,
             "apple": appleState,
             "anisette_url": SideBotApple.anisetteURL,
+            "local_anisette": LocalAnisetteService.shared.snapshot(),
             "apple_signin": true,
             "auto": autoDict,
             "cell": WebSettings.bool("cell"),

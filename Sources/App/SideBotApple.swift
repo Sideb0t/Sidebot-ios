@@ -250,10 +250,16 @@ enum SideBotApple {
     }
 
     /// The Anisette server the next sign-in uses: the one picked on the page, else the first that answers best in
-    /// practice.
+    /// practice. The built-in local Anisette (`http://127.0.0.1:6969`) is a valid choice too.
     static var anisetteURL: String {
-        let stored = WebSettings.string("anisette")
-        return stored.isEmpty ? servers[0] : stored
+        let stored = WebSettings.string("anisette").trimmingCharacters(in: .whitespacesAndNewlines)
+        if stored.isEmpty { return servers[0] }
+        return normalizeAnisetteURL(stored) ?? stored
+    }
+
+    /// The URL rule for an Anisette server (kept in `SideloaderClient` beside the other client-side guards).
+    static func normalizeAnisetteURL(_ raw: String) -> String? {
+        SideloaderClient.normalizeAnisetteURL(raw)
     }
 
     static func save(appleID: String, password: String) {

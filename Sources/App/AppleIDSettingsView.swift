@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 
@@ -207,6 +208,9 @@ struct AppleIDSettingsView: View {
             if appleID.isEmpty { appleID = SideBotApple.savedEmail ?? "" }
             if anisette.isEmpty { anisette = SideBotApple.anisetteURL }
             refreshAccount()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .sideBotAnisetteChanged)) { _ in
+            anisette = SideBotApple.anisetteURL
         }
     }
 

@@ -22,8 +22,20 @@ enum AppleIDJobs {
         guard appleID.contains("@"), !password.isEmpty else {
             return ["ok": false, "text": L10n.t("Вкажіть Apple ID і пароль.", "Enter the Apple ID and its password.")]
         }
-        let server = anisetteURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !server.isEmpty { WebSettings.set("anisette", server) }
+        let rawServer = anisetteURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let server: String
+        if rawServer.isEmpty {
+            server = SideBotApple.anisetteURL
+        } else if let valid = SideBotApple.normalizeAnisetteURL(rawServer) {
+            server = valid
+            WebSettings.set("anisette", valid)
+        } else {
+            return ["ok": false,
+                    "text": L10n.t("Anisette-сервер має бути https://… або http://127.0.0.1:6969.",
+                                   "The Anisette server must be https://… or http://127.0.0.1:6969.",
+                                   ru: "Anisette-сервер должен быть https://… или http://127.0.0.1:6969.",
+                                   de: "Der Anisette-Server muss https://… oder http://127.0.0.1:6969 sein.")]
+        }
         if !udid.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { WebSettings.set("udid", udid) }
         let job = MiniappJobs.shared.start(kind: "provision",
                                            label: L10n.t("Вхід в Apple ID…", "Signing in to the Apple ID…")) { id, report in
@@ -239,6 +251,8 @@ enum AppleIDJobs {
     }
 
     private static func host(_ url: String) -> String {
-        url.replacingOccurrences(of: "https://", with: "").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        url.replacingOccurrences(of: "https://", with: "")
+            .replacingOccurrences(of: "http://", with: "")
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
 }

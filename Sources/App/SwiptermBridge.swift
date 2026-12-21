@@ -10,6 +10,33 @@ import Foundation
 /// `debian:bookworm-slim`), builds `Documents/swipterm/root.ext4` with `LinuxRootImageBuilder`, and boots it with
 /// the bundled `SwiptermKernel` (no kernel has to live inside the rootfs). Booting never needs JIT: the VMM's
 /// interpreter runs every instruction; a JIT is only used when a debugger prepared one.
+/// What a script run inside the SwiptermKit guest answered: whether the guest process was started at all, its
+/// exit code (nil when a signal or a timeout ended it) and everything the shell wrote to the terminal.
+struct GuestScriptResult {
+    let launched: Bool
+    let exitCode: Int32?
+    let output: String
+    var ok: Bool { launched && exitCode == 0 }
+}
+
+/// Collects the bytes a guest terminal returns; the terminal streams from its own queue while the script waits.
+private final class GuestOutputBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = ""
+
+    func append(_ text: String) {
+        lock.lock()
+        value += text
+        lock.unlock()
+    }
+
+    var text: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+}
+
 #if canImport(SwiptermKit)
 import SwiptermKit
 #if canImport(SwiptermKernel)
@@ -22,6 +49,10 @@ final class SwiptermBridge: ObservableObject {
 
     /// The default OCI image: a small arm64 Debian rootfs with apt.
     static let defaultReference = "debian:bookworm-slim"
+
+    /// The host port the guest's local Anisette server (anisette-v3-server) listens on; SwiptermKit mirrors the
+    /// guest's listener on 0.0.0.0:6969 to the same port on this phone.
+    static let anisettePort: UInt16 = 6969
 
     enum ImagePhase: Equatable {
         case idle
@@ -195,12 +226,13 @@ final class SwiptermBridge: ObservableObject {
         consoleLines.removeAll()
         lastError = nil
         let port = LinuxPort(.tcp, desktopPort)
+        let anisette = LinuxPort(.tcp, Self.anisettePort)
         let configuration = LinuxRuntime.Configuration(
             root: rootPath,
             initMode: .managed,
             kernel: kernelChoice,
             hostname: "swipterm",
-            forwarding: [port: true, LinuxPort(.tcp, 5900): true],
+            forwarding: [port: true, LinuxPort(.tcp, 5900): true, anisette: true],
             consoleOutput: { data in
                 if let text = String(data: data, encoding: .utf8), !text.isEmpty { console(text) }
             },
@@ -216,6 +248,7 @@ final class SwiptermBridge: ObservableObject {
             runtime = instance
             instance.setForwarding(port, enabled: true)
             instance.setForwarding(LinuxPort(.tcp, 5900), enabled: true)
+            instance.setForwarding(anisette, enabled: true)
             booted = true
             console(L10n.t("Linux (Swipterm) завантажено · ядро без JIT · порт робочого стола \(desktopPort)",
                            "Linux (Swipterm) booted · no-JIT kernel · desktop port \(desktopPort)"))
@@ -479,6 +512,126 @@ final class SwiptermBridge: ObservableObject {
             break
         }
     }
+
+    // MARK: Scripts and files for the local Anisette service
+
+    /// Turns the mirror of the guest's port 6969 on or off without rebooting: the local Anisette service calls this
+    /// before it starts the server and when the machine stays up after a stop.
+    func setAnisetteForwarding(_ enabled: Bool) {
+        runtime?.setForwarding(LinuxPort(.tcp, Self.anisettePort), enabled: enabled)
+    }
+
+    /// Writes a file into the guest's filesystem (creating the parent folder first), returning nil on success or
+    /// the error text. Goes through SwiptermKit's own file API, so it works on the mounted ext4 root as root.
+    func guestWriteFile(_ path: String, contents: Data, permissions: UInt32 = 0o644) async -> String? {
+        guard booted, let runtime else {
+            return L10n.t("Linux-машина не запущена.", "The Linux machine is not running.",
+                          ru: "Linux-машина не запущена.", de: "Die Linux-Maschine läuft nicht.")
+        }
+        do {
+            let parent = (path as NSString).deletingLastPathComponent
+            if !parent.isEmpty, parent != "/" {
+                try await runtime.fileSystem.createDirectory(parent, permissions: 0o755,
+                                                              withIntermediateDirectories: true)
+            }
+            try await runtime.fileSystem.writeFile(path, contents: contents, permissions: permissions)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// Whether a file exists inside the guest (false when the machine is not running).
+    func guestFileExists(_ path: String) async -> Bool {
+        guard booted, let runtime else { return false }
+        return (try? await runtime.fileSystem.stat(path)) != nil
+    }
+
+    /// Runs a shell script inside the guest as root and waits for it to finish. The output is returned as the
+    /// terminal wrote it (with ANSI escape codes, if any) and also handed to `onOutput` line by line so a job can
+    /// show live progress. The same shell-path resolution and login fallback the desktop script uses apply here.
+    func runGuestScript(_ script: String, timeout: TimeInterval = 0,
+                        onOutput: @escaping @MainActor (String) -> Void = { _ in }) async -> GuestScriptResult {
+        guard booted, let runtime else {
+            return GuestScriptResult(launched: false, exitCode: nil,
+                                     output: L10n.t("Linux-машина не запущена.", "The Linux machine is not running.",
+                                                    ru: "Linux-машина не запущена.", de: "Die Linux-Maschine läuft nicht."))
+        }
+        await runSetupCommands(runtime)
+        var shell: String?
+        for _ in 0 ..< 40 {
+            if let found = await shellPath(for: runtime) {
+                shell = found
+                break
+            }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        guard let shell else {
+            return GuestScriptResult(launched: false, exitCode: nil, output: noShell)
+        }
+        guard let terminal = try? runtime.makeTerminal(size: LinuxTerminal.Size(columns: 120, rows: 30)) else {
+            return GuestScriptResult(launched: false, exitCode: nil,
+                                     output: L10n.t("Не вдалося відкрити термінал гостя.", "Could not open a guest terminal."))
+        }
+        let environment = ["PATH": Self.path, "HOME": "/root", "TERM": "xterm", "DEBIAN_FRONTEND": "noninteractive"]
+        let launch = LinuxProcess.Configuration(
+            executablePath: shell,
+            arguments: ["-c", script],
+            environment: environment,
+            workingDirectory: "/",
+            standardInput: .null,
+            standardOutput: .terminal(terminal),
+            standardError: .terminal(terminal)
+        )
+        let process: LinuxProcess
+        do {
+            process = try await runtime.spawn(launch)
+        } catch {
+            SideBotDiagLog.log("guest: spawn \(shell) -c failed: \(error.localizedDescription); trying login")
+            do {
+                process = try await runtime.login(user: "root", on: terminal, workingDirectory: "/",
+                                                  command: script, environment: environment)
+            } catch {
+                terminal.close()
+                return GuestScriptResult(launched: false, exitCode: nil, output: error.localizedDescription)
+            }
+        }
+        let box = GuestOutputBox()
+        let reader = Task { @MainActor in
+            for await chunk in terminal.output {
+                let text = String(decoding: chunk, as: UTF8.self)
+                box.append(text)
+                onOutput(text)
+            }
+        }
+        let termination: LinuxProcess.Termination
+        if timeout > 0 {
+            termination = await withTaskGroup(of: LinuxProcess.Termination?.self) { group in
+                group.addTask { await process.termination }
+                group.addTask {
+                    try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+                    return nil
+                }
+                let first = await group.next() ?? nil
+                group.cancelAll()
+                if let first { return first }
+                try? process.send(.kill)
+                return await process.termination
+            }
+        } else {
+            termination = await process.termination
+        }
+        // Let the reader drain whatever the shell wrote before it exited, then close the terminal to end the stream.
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        terminal.close()
+        reader.cancel()
+        let exitCode: Int32?
+        switch termination {
+        case .exited(let code): exitCode = code
+        case .signaled: exitCode = nil
+        }
+        return GuestScriptResult(launched: true, exitCode: exitCode, output: box.text)
+    }
 }
 #else
 @MainActor
@@ -487,6 +640,7 @@ final class SwiptermBridge: ObservableObject {
     static var isLinked: Bool { false }
     static var hasNativeKernel: Bool { false }
     static let defaultReference = "debian:bookworm-slim"
+    static let anisettePort: UInt16 = 6969
 
     enum ImagePhase: Equatable {
         case idle
@@ -527,5 +681,20 @@ final class SwiptermBridge: ObservableObject {
     func startDesktop() async {}
 
     static func desktopScript(port: UInt16) -> String { "" }
+
+    func setAnisetteForwarding(_ enabled: Bool) {}
+
+    func guestWriteFile(_ path: String, contents: Data, permissions: UInt32 = 0o644) async -> String? {
+        lastError ?? L10n.t("Linux VMM не підключений у цій збірці", "The Linux VMM is not part of this build")
+    }
+
+    func guestFileExists(_ path: String) async -> Bool { false }
+
+    func runGuestScript(_ script: String, timeout: TimeInterval = 0,
+                        onOutput: @escaping @MainActor (String) -> Void = { _ in }) async -> GuestScriptResult {
+        GuestScriptResult(launched: false, exitCode: nil,
+                          output: lastError ?? L10n.t("Linux VMM не підключений у цій збірці",
+                                                      "The Linux VMM is not part of this build"))
+    }
 }
 #endif

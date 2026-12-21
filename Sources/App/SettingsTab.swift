@@ -39,6 +39,7 @@ struct SettingsTab: View {
                 webUpdateSection
                 signingSection
                 AppleIDSettingsView()
+                LocalAnisetteSettingsView()
                 otaSection
                 reminderSection
                 keepAliveSection
@@ -925,5 +926,146 @@ struct SettingsTab: View {
                 if pendingCertificate == nil { pendingCertificate = model.pendingP12URL }
             }
         }
+    }
+}
+
+/// Settings → the compact «Локальний Anisette (SwiptermKit)» block: one tap starts the built-in Anisette server
+/// inside the SwiptermKit Linux machine, one tap stops it, and the status line shows the honest phase and the
+/// error (with the tail of the guest log when the server did not come up).
+struct LocalAnisetteSettingsView: View {
+    @ObservedObject private var service = LocalAnisetteService.shared
+    @ObservedObject private var language = LanguageStore.shared
+
+    private var statusColor: Color {
+        if service.healthy { return .green }
+        if service.busy { return .orange }
+        if service.phase == .failed || !service.error.isEmpty { return .red }
+        return Color.white.opacity(0.35)
+    }
+
+    private var statusLine: String {
+        if service.busy {
+            return L10n.t("Виконується…", "Working…", ru: "Выполняется…", de: "Läuft…")
+        }
+        if service.healthy {
+            return L10n.t("Працює на \(LocalAnisetteService.url)", "Running on \(LocalAnisetteService.url)",
+                          ru: "Работает на \(LocalAnisetteService.url)", de: "Läuft auf \(LocalAnisetteService.url)")
+        }
+        if service.running {
+            return L10n.t("Запущено, ще не відповідає", "Running, not answering yet",
+                          ru: "Запущен, ещё не отвечает", de: "Gestartet, antwortet noch nicht")
+        }
+        return L10n.t("Зупинено", "Stopped", ru: "Остановлен", de: "Gestoppt")
+    }
+
+    private var phaseLine: String {
+        switch service.phase {
+        case .checking:
+            return L10n.t("Перевірка…", "Checking…", ru: "Проверка…", de: "Prüfung…")
+        case .packages:
+            return L10n.t("Залежності гостя…", "Guest dependencies…", ru: "Зависимости гостя…", de: "Gast-Abhängigkeiten…")
+        case .shim:
+            return L10n.t("Шим для Alpine…", "Alpine shim…", ru: "Шим для Alpine…", de: "Alpine-Shim…")
+        case .download:
+            return L10n.t("Завантаження…", "Downloading…", ru: "Загрузка…", de: "Download…")
+        case .start:
+            return L10n.t("Запуск…", "Starting…", ru: "Запуск…", de: "Start…")
+        case .waiting:
+            return L10n.t("Чекаю відповідь сервера…", "Waiting for the server…",
+                          ru: "Жду ответа сервера…", de: "Warte auf den Server…")
+        case .ready:
+            return L10n.t("Готово", "Ready", ru: "Готово", de: "Bereit")
+        case .failed:
+            return L10n.t("Помилка", "Failed", ru: "Ошибка", de: "Fehler")
+        case .idle:
+            return ""
+        }
+    }
+
+    var body: some View {
+        Section {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(statusColor)
+                    .frame(width: 9, height: 9)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(statusLine)
+                        .font(.subheadline.weight(.semibold))
+                    Text(service.busy && !service.detail.isEmpty ? service.detail
+                         : (phaseLine.isEmpty
+                            ? L10n.t("Власний сервер Anisette у Linux-машині SwiptermKit",
+                                     "Own Anisette server in the SwiptermKit Linux machine",
+                                     ru: "Свой Anisette-сервер в Linux-машине SwiptermKit",
+                                     de: "Eigener Anisette-Server in der SwiptermKit-Linux-Maschine")
+                            : phaseLine))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                if service.busy { ProgressView().controlSize(.small) }
+            }
+            if service.busy {
+                ProgressView(value: Double(max(0, min(100, service.progress))), total: 100)
+            }
+            HStack(spacing: 10) {
+                Button {
+                    Task { await service.startFromUI() }
+                } label: {
+                    Label(L10n.t("Запустити", "Start", ru: "Запустить", de: "Starten"),
+                          systemImage: "play.fill")
+                        .font(.footnote.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.accent.opacity(0.16)))
+                        .foregroundStyle(Theme.accent)
+                }
+                .buttonStyle(.plain)
+                .disabled(service.busy || service.healthy || !LocalAnisetteService.supported)
+
+                Button {
+                    Task { await service.stopFromUI() }
+                } label: {
+                    Label(L10n.t("Зупинити", "Stop", ru: "Остановить", de: "Stoppen"),
+                          systemImage: "stop.fill")
+                        .font(.footnote.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+                .disabled(service.busy || !(service.running || service.healthy))
+            }
+            if !service.error.isEmpty {
+                Text(service.error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !service.logTail.isEmpty, !service.healthy {
+                Text(service.logTail)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !LocalAnisetteService.supported {
+                Text(L10n.t("У цій збірці немає SwiptermKit — кнопка недоступна.",
+                            "This build has no SwiptermKit — the button is unavailable.",
+                            ru: "В этой сборке нет SwiptermKit — кнопка недоступна.",
+                            de: "Dieser Build hat kein SwiptermKit – die Schaltfläche ist nicht verfügbar."))
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+        } header: {
+            Text(L10n.t("Локальний Anisette (SwiptermKit)", "Local Anisette (SwiptermKit)",
+                        ru: "Локальный Anisette (SwiptermKit)", de: "Lokaler Anisette (SwiptermKit)"))
+        } footer: {
+            Text(L10n.t("Власний сервер Anisette в Linux-машині SwiptermKit: один тап — SideBot збере root-образ, поставить залежності, завантажить anisette-v3-server з Docker Hub, підніме його на 127.0.0.1:6969 і зробить активним. Перший запуск довгий (root-образ і залежності), далі швидше.",
+                        "Own Anisette server in the SwiptermKit Linux machine: one tap — SideBot builds the root image, installs the dependencies, downloads anisette-v3-server from Docker Hub, starts it on 127.0.0.1:6969 and makes it active. The first run is long (root image and packages), later ones are faster.",
+                        ru: "Свой Anisette-сервер в Linux-машине SwiptermKit: один тап — SideBot соберёт root-образ, поставит зависимости, скачает anisette-v3-server с Docker Hub, поднимет его на 127.0.0.1:6969 и сделает активным. Первый запуск долгий (root-образ и зависимости), дальше быстрее.",
+                        de: "Eigener Anisette-Server in der SwiptermKit-Linux-Maschine: ein Tipp – SideBot baut das Root-Image, installiert die Abhängigkeiten, lädt anisette-v3-server von Docker Hub, startet ihn auf 127.0.0.1:6969 und macht ihn aktiv. Der erste Lauf dauert lange (Root-Image und Pakete), spätere sind schneller."))
+        }
+        .task { await service.refreshFromUI() }
     }
 }

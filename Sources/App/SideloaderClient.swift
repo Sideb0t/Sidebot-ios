@@ -40,6 +40,23 @@ enum SideloaderClient {
 
     static var isReal: Bool { backend == .rust }
 
+    /// The Anisette server URL rule shared by the page, the Apple ID job and the settings screen: an `https://`
+    /// host with a dot, or the loopback address the built-in local Anisette listens on
+    /// (`http://127.0.0.1:6969`). The Rust client takes whatever URL it is handed, so the rule lives here where
+    /// every Swift caller reaches it.
+    static func normalizeAnisetteURL(_ raw: String) -> String? {
+        var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        while value.hasSuffix("/") { value.removeLast() }
+        guard !value.isEmpty, !value.contains(" ") else { return nil }
+        if value.hasPrefix("https://"), value.contains(".") { return value }
+        let pattern = #"^http://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]{1,5})?$"#
+        if let range = value.range(of: pattern, options: .regularExpression),
+           range.lowerBound == value.startIndex, range.upperBound == value.endIndex {
+            return value
+        }
+        return nil
+    }
+
     struct Identity: Codable, Equatable {
         var udid: String
         var name: String

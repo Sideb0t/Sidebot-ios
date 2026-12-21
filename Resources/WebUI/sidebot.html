@@ -559,6 +559,17 @@ html[data-storeview] #browseChrome{display:none!important}
     border: none;
     box-shadow: none;
   }
+  /* #119: built-in local Anisette (own anisette-v3-server in the SwiptermKit Linux machine). */
+  .sbLocalAniCard{ padding:14px; margin:8px 0 0; border-radius:18px; }
+  .sbLocalAniCard.hidden{ display:none !important; }
+  .sbLocalAniUrl{ display:flex; align-items:center; gap:6px; margin:0 0 10px; padding:6px 10px;
+    border-radius:12px; background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.14);
+    font:12px/1.25 ui-monospace,SFMono-Regular,Menlo,monospace; color:#bae6fd;
+    min-width:0; max-width:100%; box-sizing:border-box; overflow-wrap:anywhere; }
+  .sbLocalAniUrl svg{ width:14px; height:14px; flex:0 0 14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .sbLocalAniUrl span{ min-width:0; overflow-wrap:anywhere; }
+  .sbLocalAniCard .note.ok{ color:#86efac; }
+  .sbLocalAniCard .note.err{ color:#fca5a5; }
 </style>
 </head>
 <body>
@@ -704,6 +715,21 @@ html[data-storeview] #browseChrome{display:none!important}
         <div id="beCard2"></div>
         <div id="sign63Card" style="margin-top:8px"></div>
         <button class="row" id="anisetteQuickRow" style="margin-top:8px"><span style="display:inline-flex;align-items:center;gap:10px"><svg class="sb-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>Anisette<br><span class="meta" id="anisetteQuickVal">—</span></span></span><span>›</span></button>
+        <!-- #119: built-in local (own) Anisette server in the SwiptermKit Linux machine -->
+        <div class="card sbLocalAniCard hidden" id="sbLocalAniCard">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0">
+            <svg class="sb-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><circle cx="7" cy="7.5" r="1"/><circle cx="7" cy="16.5" r="1"/></svg>
+            <span style="flex:1;min-width:0;font-weight:700;font-size:14px" data-i18n="localAniTitle">Локальний Anisette</span>
+            <span class="pill" id="sbLocalAniPill" data-status="">Зупинено</span>
+          </div>
+          <div class="meta" style="margin-top:6px" data-i18n="localAniDesc">Власний сервер Anisette прямо в SideBot.ipa: один тап — SideBot сам підготує Linux-машину SwiptermKit, завантажить anisette-v3-server з Docker Hub, підніме його на 127.0.0.1:6969 і зробить активним.</div>
+          <div class="sbLocalAniUrl"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span id="sbLocalAniUrl">http://127.0.0.1:6969</span></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" id="sbLocalAniStartBtn" type="button" style="flex:1;min-width:120px;margin:0"><span id="sbLocalAniStartLbl" data-i18n="localAniStart">Запустити власний Anisette</span></button>
+            <button class="btn ghost hidden" id="sbLocalAniStopBtn" type="button" style="flex:1;min-width:120px;margin:0"><span id="sbLocalAniStopLbl" data-i18n="localAniStop">Зупинити</span></button>
+          </div>
+          <div class="note hidden" id="sbLocalAniStatus" role="status" aria-live="polite" style="margin-top:8px"></div>
+        </div>
       </div>
     </details>
 
@@ -2223,6 +2249,47 @@ de: {
     for (var k in X[l]) { if (I18N[l][k] == null) I18N[l][k] = X[l][k]; }
   }
 })();
+/* #119 strings: built-in local Anisette card (same keys as Minis). */
+(function(){
+  var X = {
+    uk: {
+      localAniTitle:"Локальний Anisette", localAniDesc:"Власний сервер Anisette прямо в SideBot.ipa: один тап — SideBot сам підготує Linux-машину SwiptermKit, завантажить anisette-v3-server з Docker Hub, підніме його на 127.0.0.1:6969 і зробить активним.",
+      localAniStart:"Запустити власний Anisette", localAniStarting:"Запускаю…", localAniInstalling:"Встановлення…",
+      localAniStop:"Зупинити", localAniStopping:"Зупиняю…", localAniRunning:"Запущено", localAniStopped:"Зупинено",
+      localAniWaitHint:"Перший запуск: root-образ Linux, залежності, завантаження anisette-v3-server з Docker Hub і старт — кілька хвилин.",
+      localAniOk:"Локальний Anisette працює на http://127.0.0.1:6969", localAniStoppedOk:"Локальний Anisette зупинено",
+      localAniFailed:"Не вдалося запустити локальний Anisette"
+    },
+    ru: {
+      localAniTitle:"Локальный Anisette", localAniDesc:"Свой сервер Anisette прямо в SideBot.ipa: один тап — SideBot сам подготовит Linux-машину SwiptermKit, скачает anisette-v3-server с Docker Hub, поднимет его на 127.0.0.1:6969 и сделает активным.",
+      localAniStart:"Запустить свой Anisette", localAniStarting:"Запускаю…", localAniInstalling:"Установка…",
+      localAniStop:"Остановить", localAniStopping:"Останавливаю…", localAniRunning:"Запущен", localAniStopped:"Остановлен",
+      localAniWaitHint:"Первый запуск: root-образ Linux, зависимости, скачивание anisette-v3-server с Docker Hub и старт — несколько минут.",
+      localAniOk:"Локальный Anisette работает на http://127.0.0.1:6969", localAniStoppedOk:"Локальный Anisette остановлен",
+      localAniFailed:"Не удалось запустить локальный Anisette"
+    },
+    en: {
+      localAniTitle:"Local Anisette", localAniDesc:"Your own Anisette server right inside SideBot.ipa: one tap — SideBot prepares the SwiptermKit Linux machine, downloads anisette-v3-server from Docker Hub, starts it on 127.0.0.1:6969 and makes it active.",
+      localAniStart:"Start own Anisette", localAniStarting:"Starting…", localAniInstalling:"Installing…",
+      localAniStop:"Stop", localAniStopping:"Stopping…", localAniRunning:"Running", localAniStopped:"Stopped",
+      localAniWaitHint:"First run: the Linux root image, dependencies, downloading anisette-v3-server from Docker Hub and starting it — a few minutes.",
+      localAniOk:"Local Anisette is running on http://127.0.0.1:6969", localAniStoppedOk:"Local Anisette stopped",
+      localAniFailed:"Could not start the local Anisette"
+    },
+    de: {
+      localAniTitle:"Lokaler Anisette", localAniDesc:"Eigener Anisette-Server direkt in SideBot.ipa: ein Tipp — SideBot bereitet die SwiptermKit-Linux-Maschine vor, lädt anisette-v3-server von Docker Hub, startet ihn auf 127.0.0.1:6969 und macht ihn aktiv.",
+      localAniStart:"Eigenen Anisette starten", localAniStarting:"Starte…", localAniInstalling:"Installiere…",
+      localAniStop:"Stoppen", localAniStopping:"Stoppe…", localAniRunning:"Läuft", localAniStopped:"Gestoppt",
+      localAniWaitHint:"Erster Lauf: Linux-Root-Image, Abhängigkeiten, Download von anisette-v3-server von Docker Hub und Start — einige Minuten.",
+      localAniOk:"Lokaler Anisette läuft auf http://127.0.0.1:6969", localAniStoppedOk:"Lokaler Anisette gestoppt",
+      localAniFailed:"Lokaler Anisette konnte nicht gestartet werden"
+    }
+  };
+  for (var l in X) {
+    if (!I18N[l]) I18N[l] = {};
+    for (var k in X[l]) { if (I18N[l][k] == null) I18N[l][k] = X[l][k]; }
+  }
+})();
 try{
   var _cs = localStorage.getItem('sidebot_cached_state');
   if(_cs){ var _cp = JSON.parse(_cs); if(_cp && typeof _cp === 'object'){ for(var _ck in _cp){ S[_ck] = _cp[_ck]; } } }
@@ -2253,6 +2320,7 @@ function applyI18n(){
   document.querySelectorAll('[data-i18n-ph]').forEach(function(n){
     n.setAttribute('placeholder', T(n.getAttribute('data-i18n-ph')));
   });
+  try{ if(typeof window.sbLocalAniRender === 'function') window.sbLocalAniRender(); }catch(e){}
   if(window._sbSyncPill) requestAnimationFrame(window._sbSyncPill);
 }
 function setLang(l){
@@ -2472,6 +2540,9 @@ function applyState(st){
   }
   if(typeof st.anisette_url === 'string') S.anisette_url = st.anisette_url;
   if(st.anisette_probe && typeof st.anisette_probe === 'object') S.anisette_probe = st.anisette_probe;
+  /* #119: built-in local Anisette status (the .ipa reports it; rootshell has none) */
+  if(st.local_anisette && typeof st.local_anisette === 'object') S.local_anisette = st.local_anisette;
+  else if(st.minis === false) S.local_anisette = null;
   if(Array.isArray(st.jit_scripts)) S.jit_scripts = st.jit_scripts;
   if(Array.isArray(st.sbs)) S.sbs = st.sbs;
   if(typeof st.cert_mode === 'string') S.cert_mode = st.cert_mode;
@@ -6624,7 +6695,127 @@ function setTheme(th){
   try{ localStorage.setItem('sidebot_theme', v); }catch(e){}
 }
 setTheme(getTheme());
+/* #119: built-in local Anisette card — one tap builds the SwiptermKit Linux machine, installs
+   dadoum/anisette-v3-server from Docker Hub, starts it on 127.0.0.1:6969 and makes it active. */
+var SB_LA_PHASES = ['checking', 'packages', 'shim', 'download', 'start', 'waiting'];
+function sbLocalAniBusy(la){
+  la = la || {};
+  return !!(la.busy || SB_LA_PHASES.indexOf(String(la.phase || '')) >= 0);
+}
+function renderLocalAniCard(){
+  var card = el('sbLocalAniCard');
+  if(!card) return;
+  var la = S.local_anisette;
+  var show = (S.minis !== false) && la && (typeof la === 'object') && (la.supported !== false);
+  card.classList.toggle('hidden', !show);
+  if(!show) return;
+  var running = !!(la.running || la.healthy);
+  var busy = sbLocalAniBusy(la);
+  var healthy = !!la.healthy;
+  var pill = el('sbLocalAniPill');
+  var st = el('sbLocalAniStatus');
+  var startBtn = el('sbLocalAniStartBtn');
+  var stopBtn = el('sbLocalAniStopBtn');
+  var phase = String(la.phase || '');
+  var startPhase = (phase === 'start' || phase === 'waiting');
+  var lblKey = busy ? (startPhase ? 'localAniStarting' : 'localAniInstalling')
+             : (healthy ? 'localAniRunning' : (running ? 'localAniStarting' : 'localAniStopped'));
+  if(pill){
+    pill.textContent = T(lblKey);
+    pill.className = 'pill' + (healthy ? ' on' : '');
+    pill.setAttribute('data-status', healthy ? 'ok' : (busy ? 'warn' : (la.error ? 'fail' : '')));
+  }
+  if(el('sbLocalAniUrl')) el('sbLocalAniUrl').textContent = String(la.url || 'http://127.0.0.1:6969');
+  if(startBtn){
+    startBtn.classList.toggle('hidden', running || busy);
+    startBtn.disabled = busy || !!S.localAniStarting;
+    var sl = el('sbLocalAniStartLbl');
+    if(sl) sl.textContent = busy ? T(lblKey) : T('localAniStart');
+  }
+  if(stopBtn){
+    stopBtn.classList.toggle('hidden', !(running || busy));
+    stopBtn.disabled = !!S.localAniStopping || !!busy;
+    var stl = el('sbLocalAniStopLbl');
+    if(stl) stl.textContent = S.localAniStopping ? T('localAniStopping') : T('localAniStop');
+  }
+  if(st){
+    st.className = 'note';
+    var msg = '';
+    if(busy){ msg = (la.detail && String(la.detail)) ? String(la.detail) : T('localAniWaitHint'); }
+    else if(healthy){ msg = T('localAniOk'); st.classList.add('ok'); }
+    else if(running){ msg = T('localAniStarting'); }
+    else if(la.error){ msg = T('localAniFailed') + ': ' + String(la.error); st.classList.add('err'); }
+    if(msg){ st.textContent = msg; st.classList.remove('hidden'); }
+    else { st.textContent = ''; st.classList.add('hidden'); }
+  }
+}
+window.sbLocalAniRender = renderLocalAniCard;
+function localAniPoll(maxTries){
+  var tries = maxTries || 0;
+  if(S._localAniPollTimer || tries > 450) return;
+  S._localAniPollTimer = setTimeout(function(){
+    S._localAniPollTimer = null;
+    apiCmd({action:'local_anisette_status'}, 15000).then(function(r){
+      if(r && r.local_anisette){
+        S.local_anisette = r.local_anisette;
+        if(r.state) applyState(r.state); else renderLocalAniCard();
+      }
+      var la = S.local_anisette || {};
+      if(sbLocalAniBusy(la)){ localAniPoll(tries + 1); return; }
+      if(la.healthy) toast(T('localAniOk'));
+      else if(la.error) toast(T('localAniFailed') + ': ' + String(la.error), true);
+    }).catch(function(){ localAniPoll(tries + 1); });
+  }, 1400);
+}
+(function(){
+  var sb = el('sbLocalAniStartBtn');
+  if(sb && !sb.dataset.bound){
+    sb.dataset.bound = '1';
+    sb.addEventListener('click', function(){
+      if(sb.disabled) return;
+      S.localAniStarting = true;
+      S.local_anisette = Object.assign({}, S.local_anisette || {}, {busy:true, phase:'checking', error:''});
+      renderLocalAniCard();
+      toast(T('localAniInstalling'));
+      apiCmd({action:'local_anisette_start'}, 20000).then(function(r){
+        S.localAniStarting = false;
+        if(r && r.local_anisette) S.local_anisette = r.local_anisette;
+        if(r && r.state) applyState(r.state); else renderLocalAniCard();
+        if(!r || r.ok === false){ toast((r && (r.text || r.error)) || T('localAniFailed'), true); return; }
+        var la = S.local_anisette || {};
+        if(sbLocalAniBusy(la)){ localAniPoll(0); }
+        else if(la.healthy){ toast(T('localAniOk')); }
+      }).catch(function(){
+        S.localAniStarting = false;
+        S.local_anisette = Object.assign({}, S.local_anisette || {}, {busy:false});
+        renderLocalAniCard();
+        toast(T('noConnection'), true);
+      });
+    });
+  }
+  var stp = el('sbLocalAniStopBtn');
+  if(stp && !stp.dataset.bound){
+    stp.dataset.bound = '1';
+    stp.addEventListener('click', function(){
+      if(stp.disabled) return;
+      S.localAniStopping = true;
+      renderLocalAniCard();
+      apiCmd({action:'local_anisette_stop'}, 30000).then(function(r){
+        S.localAniStopping = false;
+        if(r && r.local_anisette) S.local_anisette = r.local_anisette;
+        if(r && r.state) applyState(r.state); else renderLocalAniCard();
+        if(r && r.ok === false){ toast((r.text || r.error) || T('localAniFailed'), true); return; }
+        toast((r && r.text) || T('localAniStoppedOk'));
+      }).catch(function(){
+        S.localAniStopping = false;
+        renderLocalAniCard();
+        toast(T('noConnection'), true);
+      });
+    });
+  }
+})();
 function renderSettings(){
+  try{ renderLocalAniCard(); }catch(e){}
   renderBackend(el('beCard2'));
   /* Language (2026-11-16): persisted in miniapp_settings.json by the
      bot; the change re-renders every string on this page at once. */
