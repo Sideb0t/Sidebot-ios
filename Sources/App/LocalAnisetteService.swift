@@ -377,15 +377,17 @@ final class LocalAnisetteService: ObservableObject {
                 busy = false
                 return
             }
-            let message = Self.trim((error as? LocalAnisetteError)?.message ?? error.localizedDescription)
+            let caught = error
+            let message = Self.trim((caught as? LocalAnisetteError)?.message ?? caught.localizedDescription)
             busy = false
             phase = .failed
-            error = message.isEmpty ? "?" : message
+            let finalMessage = message.isEmpty ? "?" : message
+            self.error = finalMessage
             healthy = false
             running = false
             pid = 0
-            detail = error
-            SideBotDiagLog.log("local anisette: failed: \(error)")
+            detail = finalMessage
+            SideBotDiagLog.log("local anisette: failed: \(finalMessage)")
             let bridge = SwiptermBridge.shared
             if bridge.booted {
                 _ = await bridge.runGuestScript(Self.stopScript, timeout: 15)
@@ -567,7 +569,7 @@ final class LocalAnisetteService: ObservableObject {
                                 ru: "Жду ответа \(Self.url)/v3/client_info… (\(Int(elapsed)) с)",
                                 de: "Warte auf \(Self.url)/v3/client_info… (\(Int(elapsed)) s)")
                 progress = min(99, 85 + Int(elapsed / 420 * 14))
-                let (ok, why) = await probeHealth(timeout: 1.5)
+                let (ok, _) = await probeHealth(timeout: 1.5)
                 if ok {
                     healthy = true
                     running = true
