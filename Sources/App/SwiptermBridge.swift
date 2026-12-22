@@ -332,7 +332,7 @@ final class SwiptermBridge: ObservableObject {
             appendDesktopLog("could not write /root/sidebot-desktop.sh: \(error.localizedDescription)")
             SideBotDiagLog.log("desktop: writeFile /root/sidebot-desktop.sh failed: \(error.localizedDescription)")
         }
-        guard let terminal = try? runtime.makeTerminal(size: LinuxTerminal.Size(columns: 110, rows: 30)) else {
+        guard let terminal = try? runtime.makeTerminal(size: TerminalSize(columns: 110, rows: 30)) else {
             lastError = L10n.t("Не вдалося відкрити термінал гостя.", "Could not open a guest terminal.")
             return
         }
@@ -496,7 +496,7 @@ final class SwiptermBridge: ObservableObject {
         if desktopLog.count > 200 { desktopLog.removeFirst(desktopLog.count - 200) }
     }
 
-    private func desktopExited(_ termination: LinuxProcess.Termination) {
+    private func desktopExited(_ termination: ProcessTermination) {
         desktopRunning = false
         desktopProcess = nil
         desktopTerminal = nil
@@ -569,7 +569,7 @@ final class SwiptermBridge: ObservableObject {
         guard let shell else {
             return GuestScriptResult(launched: false, exitCode: nil, output: noShell)
         }
-        guard let terminal = try? runtime.makeTerminal(size: LinuxTerminal.Size(columns: 120, rows: 30)) else {
+        guard let terminal = try? runtime.makeTerminal(size: TerminalSize(columns: 120, rows: 30)) else {
             return GuestScriptResult(launched: false, exitCode: nil,
                                      output: L10n.t("Не вдалося відкрити термінал гостя.", "Could not open a guest terminal."))
         }
@@ -604,9 +604,9 @@ final class SwiptermBridge: ObservableObject {
                 onOutput(text)
             }
         }
-        let termination: LinuxProcess.Termination
+        let termination: ProcessTermination
         if timeout > 0 {
-            termination = await withTaskGroup(of: LinuxProcess.Termination?.self) { group in
+            termination = await withTaskGroup(of: ProcessTermination?.self) { group in
                 group.addTask { await process.termination }
                 group.addTask {
                     try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
