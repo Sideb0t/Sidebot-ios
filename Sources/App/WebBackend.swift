@@ -77,6 +77,10 @@ final class MiniappJobs {
         /// Seconds left and MB/s reported by the streaming download (nil outside the download phase).
         var eta: Double?
         var speed: Double?
+        /// #126: an expired / revoked Apple ID session seen in a failed job (`credentials`, `login`, `expired`).
+        var reauth: String = ""
+        /// #126: one compact mobile-data hint (kind `vpn` / `blocked`, localized text) for a failed job.
+        var cellHint: [String: String]?
     }
 
     private var jobs: [String: Job] = [:]
@@ -143,6 +147,20 @@ final class MiniappJobs {
                 finished.eta = nil
                 finished.speed = nil
                 finished.logs.append(result.1)
+                // #126: a failed job is where an expired Apple ID session and a mobile-data tunnel
+                // failure are recognised. The persisted flag is never set by a fresh profile-add
+                // (kind `provision`): a mistyped password there stays the form's own error.
+                if !result.0, let current = self.jobs[id] {
+                    let full = result.1.isEmpty ? (current.logs.last ?? "") : result.1
+                    let why = appleReauthReason(for: full)
+                    if !why.isEmpty {
+                        finished.reauth = why
+                        AppleReauth.note(full, profile: String((SideBotApple.savedEmail ?? "").prefix(30)),
+                                         sourceKind: finished.kind)
+                    }
+                    let hint = AppleReauth.cellGuidance(for: full)
+                    if !hint.isEmpty { finished.cellHint = hint }
+                }
                 self.jobs[id] = finished
                 if Self.isInstallKind(finished.kind) {
                     LiveActivityManager.shared.clearInstall()
@@ -174,6 +192,9 @@ final class MiniappJobs {
                                       "display": job.display]
         if let eta = job.eta { payload["eta"] = eta }
         if let speed = job.speed { payload["speed"] = speed }
+        // #126: the page's progress card shows the reauth / mobile-data hint rows from these two fields.
+        if !job.reauth.isEmpty { payload["reauth"] = job.reauth }
+        if let hint = job.cellHint { payload["cell_hint"] = hint }
         return payload
     }
 

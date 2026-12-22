@@ -18,6 +18,41 @@ enum AppleIDJobs {
     /// signing key in `Documents/AppleID`, and the certificate Apple holds for that key in the app's Keychain, where
     /// ZSign uses it for container guests and re-signs.
     static func signIn(label: String, appleID: String, password: String, anisetteURL: String, udid: String) -> [String: Any] {
+        startSignIn(kind: "provision", label: label, appleID: appleID, password: password,
+                    anisetteURL: anisetteURL, udid: udid, reauth: false)
+    }
+
+    /// #126: one-tap sign-in again after the saved Apple ID session expired or was revoked (BariStore
+    /// 1.6.2 idea). Uses the password kept in the Keychain when there is one; otherwise answers
+    /// `need_password: true` so the page asks only for the password. A rejected password keeps the flag
+    /// and the card; a successful sign-in clears it.
+    static func reauthenticate(label: String = "", password: String = "", udid: String = "") -> [String: Any] {
+        let appleID = (SideBotApple.savedEmail ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !appleID.isEmpty, appleID.contains("@") else {
+            return ["ok": false, "need_password": true,
+                    "text": L10n.t("Профіль не знайдено — додай Apple ID у Профілях.",
+                                   "Profile not found — add the Apple ID in Profiles.",
+                                   ru: "Профиль не найден — добавь Apple ID в Профилях.",
+                                   de: "Profil nicht gefunden — füge die Apple-ID unter Profile hinzu.")]
+        }
+        var secret = password
+        if secret.isEmpty, let stored = SideBotApple.savedPassword, !stored.isEmpty { secret = stored }
+        if secret.isEmpty {
+            return ["ok": false, "need_password": true,
+                    "text": L10n.t("Сесія Apple ID прострочена. Введи пароль Apple ID, щоб увійти знову.",
+                                   "The Apple ID session expired. Enter the Apple ID password to sign in again.",
+                                   ru: "Сессия Apple ID истекла. Введи пароль Apple ID, чтобы войти снова.",
+                                   de: "Die Apple-ID-Sitzung ist abgelaufen. Gib das Apple-ID-Passwort ein, um dich erneut anzumelden.")]
+        }
+        let savedUDID = WebSettings.string("udid")
+        return startSignIn(kind: "reauth", label: label, appleID: appleID, password: secret,
+                           anisetteURL: SideBotApple.anisetteURL,
+                           udid: udid.isEmpty ? savedUDID : udid, reauth: true)
+    }
+
+    /// The shared sign-in job: `provision` for the Apple ID form and `reauth` for #126.
+    private static func startSignIn(kind: String, label: String, appleID: String, password: String,
+                                    anisetteURL: String, udid: String, reauth: Bool) -> [String: Any] {
         let appleID = appleID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard appleID.contains("@"), !password.isEmpty else {
             return ["ok": false, "text": L10n.t("Вкажіть Apple ID і пароль.", "Enter the Apple ID and its password.")]
@@ -37,8 +72,14 @@ enum AppleIDJobs {
                                    de: "Der Anisette-Server muss https://… oder http://127.0.0.1:6969 sein.")]
         }
         if !udid.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { WebSettings.set("udid", udid) }
-        let job = MiniappJobs.shared.start(kind: "provision",
-                                           label: L10n.t("Вхід в Apple ID…", "Signing in to the Apple ID…")) { id, report in
+        let jobLabel = reauth
+            ? "Apple ID: \(label.isEmpty ? appleID : label)"
+            : L10n.t("Вхід в Apple ID…", "Signing in to the Apple ID…")
+        let started = reauth
+            ? L10n.t("Входжу в Apple ID…", "Signing in to Apple ID…",
+                     ru: "Вхожу в Apple ID…", de: "Melde mich bei der Apple-ID an…")
+            : L10n.t("Вхід в Apple ID…", "Signing in to the Apple ID…")
+        let job = MiniappJobs.shared.start(kind: kind, label: jobLabel) { id, report in
             report(L10n.t("Звертаюсь до Apple через \(host(server))…", "Asking Apple through \(host(server))…"), 10)
             let watcher = watch(id)
             let result = await blocking { SideBotApple.signIn(appleID: appleID, password: password,
@@ -47,6 +88,14 @@ enum AppleIDJobs {
             MiniappJobs.shared.setNeed(id, "")
             switch result {
             case .failure(let failure):
+                if reauth, appleReauthReason(for: failure.message) == "credentials" {
+                    // A wrong password keeps the reauth flag and asks for the password again (never
+                    // loops on the saved one); the text is honest in all four languages.
+                    return (false, L10n.t("Apple не прийняв пароль Apple ID. Перевір пароль і спробуй ще раз.",
+                                          "Apple did not accept the Apple ID password. Check it and try again.",
+                                          ru: "Apple не принял пароль Apple ID. Проверь пароль и попробуй ещё раз.",
+                                          de: "Apple hat das Apple-ID-Passwort nicht akzeptiert. Prüfe es und versuche es erneut."))
+                }
                 return (false, failure.message)
             case .success(let account):
                 SideBotApple.save(appleID: account.appleID, password: password)
@@ -61,12 +110,20 @@ enum AppleIDJobs {
                     }
                 }
                 SideBotModel.shared.refreshCertificateState()
+                // #126: any successful sign-in — the form, one-tap reauth or an automatic renewal —
+                // means Apple accepts the saved sign-in again.
+                AppleReauth.clear()
+                if reauth {
+                    return (true, L10n.t("✅ Сесію Apple ID відновлено — можна підписувати й оновлювати додатки.",
+                                         "✅ Apple ID session restored — signing and refreshing apps works again.",
+                                         ru: "✅ Сессия Apple ID восстановлена — можно подписывать и обновлять приложения.",
+                                         de: "✅ Apple-ID-Sitzung wiederhergestellt — Apps können wieder signiert und aktualisiert werden."))
+                }
                 return (true, L10n.t("✅ Apple ID \(account.appleID) · \(account.team)",
                                      "✅ Apple ID \(account.appleID) · \(account.team)"))
             }
         }
-        return ["ok": true, "job": job, "status": "started",
-                "text": L10n.t("Вхід в Apple ID…", "Signing in to the Apple ID…")]
+        return ["ok": true, "job": job, "status": "started", "text": started]
     }
 
     /// Signs an `.ipa` with the account's own App ID and profile, then installs it on this iPhone. Two routes:
@@ -176,6 +233,8 @@ enum AppleIDJobs {
                 if let p12 = fresh.p12 {
                     _ = await SideBotApple.adoptCertificate(p12, password: fresh.p12Password ?? "")
                 }
+                // #126: Apple accepts the saved sign-in again after an automatic renewal too.
+                AppleReauth.clear()
             }
         }
         return await body(account)

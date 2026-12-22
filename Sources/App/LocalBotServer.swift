@@ -2319,9 +2319,25 @@ final class LocalBotServer {
 
         case "logout_profile", "delete_profile":
             let result = SideBotApple.signOut()
+            // #126: signing out ends the saved session, so its expired-session notice no longer applies.
+            AppleReauth.clear()
             model.refreshCertificateState()
             return stateReply(L10n.t("Вийшли з Apple ID: \(result)", "Signed out of the Apple ID: \(result)"),
-                              extra: ["profiles": []])
+                              extra: ["profiles": [], "apple_reauth": AppleReauth.load().dictionary])
+
+        case "apple_reauth":
+            // #126: one-tap sign-in again after the saved Apple ID session expired / was revoked.
+            // Uses the Keychain password when there is one; otherwise answers need_password: true.
+            return AppleIDJobs.reauthenticate(label: string(body, "label"),
+                                              password: string(body, "password"),
+                                              udid: string(body, "udid"))
+
+        case "apple_reauth_clear":
+            // #126: the page's «Приховати» dismisses the expired-session card.
+            AppleReauth.clear()
+            return stateReply(L10n.t("Позначку сесії прибрано", "Session notice dismissed",
+                                     ru: "Пометка сессии убрана", de: "Sitzungshinweis ausgeblendet"),
+                              extra: ["apple_reauth": AppleReauth.load().dictionary])
 
         case "edit_profile", "set_profile":
             // One account per phone: the Apple ID is the session, not a list of profiles.
@@ -3308,7 +3324,8 @@ final class LocalBotServer {
                                       "expired": appleAccount.expired,
                                       "email": SideBotApple.savedEmail ?? "",
                                       "team": appleAccount.team,
-                                      "team_id": appleAccount.teamID]
+                                      "team_id": appleAccount.teamID,
+                                      "has_password": SideBotApple.savedPassword != nil]
             if let expires = appleAccount.expires { row["expires"] = formatter.string(from: expires) }
             return row
         }()
@@ -3337,6 +3354,8 @@ final class LocalBotServer {
             "current_profile": currentProfile,
             "device_udid": savedUDID,
             "apple": appleState,
+            // #126: expired / revoked Apple ID session (persisted in apple_reauth.json, no secrets).
+            "apple_reauth": AppleReauth.load().dictionary,
             "anisette_url": SideBotApple.anisetteURL,
             "local_anisette": LocalAnisetteService.shared.snapshot(),
             "apple_signin": true,
