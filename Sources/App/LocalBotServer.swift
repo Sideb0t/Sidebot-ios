@@ -114,6 +114,13 @@ final class LocalBotServer {
             return
         }
 
+        // The App Store library's .ipa download: `GET /appstore-api/ipa?file=<name>` answers with the file itself
+        // (Range supported, so the OTA installer and LiveContainer stream it too), never the JSON action router.
+        if request.path == "/appstore-api/ipa" {
+            appstoreIpaRespond(request, on: connection)
+            return
+        }
+
         // API first: /api/…, the /miniapp-* endpoints the real sidebot.html and agent.html call, app icons, and the
         // notification endpoints scripts in Alpine use. /bonjour/* is the minis-bonjour bridge for the guest.
         if request.path.hasPrefix("/api/") || request.path.hasPrefix("/miniapp-")
@@ -208,6 +215,46 @@ final class LocalBotServer {
         case "wav": return "audio/wav"
         case "woff2": return "font/woff2"
         default: return "application/octet-stream"
+        }
+    }
+
+    // MARK: App Store library download
+
+    /// `GET /appstore-api/ipa?file=<name>`: streams a `.ipa` from the App Store library — the download button, the
+    /// share sheet, `livecontainer://install` and OTA all read it. Only a bare file name inside the library folders
+    /// is served; anything pointing outside is refused with `400`, a missing file with `404`.
+    private func appstoreIpaRespond(_ request: HTTPRequest, on connection: NWConnection) {
+        guard request.method == "GET" || request.method == "HEAD" else {
+            send(status: 405, type: "text/plain; charset=utf-8", body: Data("method not allowed\n".utf8), on: connection)
+            return
+        }
+        let headOnly = request.method == "HEAD"
+        let raw = request.query["file"] ?? ""
+        let folder = request.query["folder"] ?? ""
+        Task { @MainActor in
+            switch AppStoreBackend.ipaDownloadURL(name: raw, folder: folder) {
+            case .file(let file):
+                let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+                SideBotDiagLog.log("appstore-api/ipa: \(file.lastPathComponent) \(size) bytes")
+                self.serveFile(request, file: file, contentType: "application/octet-stream", headOnly: headOnly,
+                               disposition: "attachment", on: connection)
+            case .invalid:
+                SideBotDiagLog.log("appstore-api/ipa 400: invalid path")
+                self.send(status: 400, type: "application/json; charset=utf-8",
+                          body: Self.jsonData(["ok": false,
+                                               "error": L10n.t("Невалідний шлях до .ipa.", "Invalid .ipa path.",
+                                                               ru: "Неверный путь к .ipa.", de: "Ungültiger .ipa-Pfad.")]),
+                          on: connection)
+            case .missing:
+                SideBotDiagLog.log("appstore-api/ipa 404: \(raw)")
+                self.send(status: 404, type: "application/json; charset=utf-8",
+                          body: Self.jsonData(["ok": false,
+                                               "error": L10n.t("Файл .ipa не знайдено в бібліотеці.",
+                                                              "No such .ipa in the library.",
+                                                              ru: "Файл .ipa не найден в библиотеке.",
+                                                              de: "Keine solche .ipa in der Bibliothek.")]),
+                          on: connection)
+            }
         }
     }
 
@@ -330,7 +377,8 @@ final class LocalBotServer {
     }
 
     /// A file on loopback with `Range` support and a streamed body (an .ipa can be hundreds of megabytes).
-    private func serveFile(_ request: HTTPRequest, file: URL, contentType: String, headOnly: Bool, on connection: NWConnection) {
+    private func serveFile(_ request: HTTPRequest, file: URL, contentType: String, headOnly: Bool,
+                           disposition: String = "inline", on connection: NWConnection) {
         guard let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize else {
             send(status: 404, type: "text/plain; charset=utf-8", body: Data("not found\n".utf8), on: connection)
             return
@@ -371,12 +419,17 @@ final class LocalBotServer {
             }
         }
         let length = size > 0 ? end - start + 1 : 0
+        let safeName = file.lastPathComponent
+            .replacingOccurrences(of: "\"", with: "")
+            .replacingOccurrences(of: "\r", with: "")
+            .replacingOccurrences(of: "\n", with: "")
         var headers: [String: String] = [
             "Content-Type": contentType,
             "Content-Length": "\(length)",
             "Accept-Ranges": "bytes",
             "Cache-Control": "no-store",
-            "Content-Disposition": "inline; filename=\"\(file.lastPathComponent)\"",
+            "Access-Control-Allow-Origin": "*",
+            "Content-Disposition": "\(disposition.isEmpty ? "attachment" : disposition); filename=\"\(safeName)\"",
         ]
         if let contentRange { headers["Content-Range"] = contentRange }
         if headOnly || length == 0 {

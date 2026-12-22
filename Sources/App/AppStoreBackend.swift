@@ -405,6 +405,54 @@ enum AppStoreBackend {
         return nil
     }
 
+    // MARK: Downloading a library .ipa
+
+    /// What `GET /appstore-api/ipa?file=…` resolved to: a real file inside the library, a name that tries to leave
+    /// it (`invalid` → 400), or no such file in it (`missing` → 404).
+    enum IPADownloadLookup {
+        case file(URL)
+        case invalid
+        case missing
+    }
+
+    /// Resolves a library `.ipa` for the download endpoint. Only a bare `.ipa` name inside one of the library
+    /// folders is accepted (`folder` may narrow it to one folder id): slashes, `..`, control characters, an absolute
+    /// path and a symlink that resolves outside its folder all answer `invalid`, and a name that is simply not there
+    /// answers `missing`.
+    static func ipaDownloadURL(name raw: String, folder: String = "") -> IPADownloadLookup {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let badControl = name.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
+        guard !name.isEmpty, name.count <= 255, !name.contains("/"), !name.contains("\\"),
+              !name.contains(".."), !badControl, name.lowercased().hasSuffix(".ipa"),
+              name.lowercased() != ".ipa" else { return .invalid }
+        let folders = libraryFolders()
+        let allowed: [(id: String, url: URL)]
+        if folder.isEmpty {
+            allowed = folders
+        } else if let chosen = folders.first(where: { $0.id == folder }) {
+            allowed = [chosen]
+        } else {
+            return .invalid
+        }
+        let fm = FileManager.default
+        for entry in allowed {
+            let root = entry.url.standardizedFileURL.resolvingSymlinksInPath()
+            let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
+            let candidate = entry.url.appendingPathComponent(name).standardizedFileURL
+            let resolved = candidate.resolvingSymlinksInPath()
+            if !resolved.path.hasPrefix(rootPath) {
+                // A symlink (or a path) that leads out of the folder is refused, never followed.
+                if fm.fileExists(atPath: candidate.path) || fm.fileExists(atPath: resolved.path) { return .invalid }
+                continue
+            }
+            var isDirectory: ObjCBool = false
+            guard fm.fileExists(atPath: resolved.path, isDirectory: &isDirectory) else { continue }
+            guard !isDirectory.boolValue, resolved.pathExtension.lowercased() == "ipa" else { return .invalid }
+            return .file(resolved)
+        }
+        return .missing
+    }
+
     /// The bundle and version inside an `.ipa`, read from `Payload/*.app/Info.plist` without unpacking the archive.
     private static func ipaFacts(_ url: URL) -> (bundle: String, name: String, version: String, build: String) {
         guard let archive = Archive(url: url, accessMode: .read) else { return ("", "", "", "") }
