@@ -4,10 +4,11 @@ import UIKit
 
 /// The Live Activity / Dynamic Island that shows SideBot's state on the Lock Screen and in the Dynamic Island.
 ///
-/// Two modes:
+/// Three modes:
 /// - **Installing / updating** — the app's name, a progress bar, the percentage and the ETA (`64% · ~42 с`);
-/// - **Idle** — how many days the signing certificate has left (`6 дн.`) and an «Оновити всі» button that runs
-///   `refresh_all` through `RefreshAllFromActivityIntent`.
+/// - **Pairing** — the six-digit code of a Wi-Fi self-pairing run (`XXX XXX`), cleared when the run ends;
+/// - **Idle** — how many days the signing certificate has left (`6 дн.`), an honest expired/missing warning, and an
+///   «Оновити всі» button that runs `refresh_all` through `RefreshAllFromActivityIntent`.
 ///
 /// Off by default; the Settings switch and `sidebot://keep-alive`/Shortcuts can start or stop it.
 final class LiveActivityManager {
@@ -40,7 +41,32 @@ final class LiveActivityManager {
         state.status = status
         state.detail = detail
         state.certificateDays = certificateDays
-        if let expiresAt { state.expiresAt = expiresAt }
+        state.expiresAt = expiresAt
+        if !PairingHost.shared.running { state.pairingCode = nil }
+        state.updatedAt = Date()
+        push(state)
+    }
+
+    /// Shows the six-digit code of a Wi-Fi self-pairing run (`PairingHost`) as `XXX XXX` on the Lock Screen and in
+    /// the Dynamic Island. Called on every pairing poll while the code is known, so it is a no-op when the activity
+    /// already shows the same digits. The install fields and the certificate days stay as they were.
+    func updatePairingCode(_ code: String) {
+        guard isEnabled else { return }
+        guard #available(iOS 16.2, *) else { return }
+        let digits = code.filter { $0.isNumber }
+        guard !digits.isEmpty else { clearPairingCode(); return }
+        var state = currentState() ?? defaultState()
+        if activity != nil, state.pairingCode == digits { return }
+        state.pairingCode = digits
+        state.updatedAt = Date()
+        push(state)
+    }
+
+    /// Back from the pairing code to the certificate state, when the pairing run finished, failed or was stopped.
+    func clearPairingCode() {
+        guard #available(iOS 16.2, *) else { return }
+        guard var state = currentState(), state.pairingCode != nil else { return }
+        state.pairingCode = nil
         state.updatedAt = Date()
         push(state)
     }
@@ -52,6 +78,7 @@ final class LiveActivityManager {
         var state = currentState() ?? defaultState()
         state.liveText = text.isEmpty ? nil : text
         if let pct { state.livePct = max(0, min(100, pct)) }
+        if !PairingHost.shared.running { state.pairingCode = nil }
         state.updatedAt = Date()
         push(state)
     }
@@ -64,6 +91,7 @@ final class LiveActivityManager {
         state.installName = name
         state.installPct = max(0, min(100, pct))
         if let eta { state.installEta = max(0, eta) } else if pct >= 100 { state.installEta = 0 }
+        if !PairingHost.shared.running { state.pairingCode = nil }
         state.updatedAt = Date()
         push(state)
     }
@@ -81,15 +109,18 @@ final class LiveActivityManager {
     }
 
     private func defaultState() -> SideBotActivityAttributes.ContentState {
+        // The profile the app itself was signed with (bundle, then Documents/Profiles) says how long the 7-day
+        // signature lasts; the shared snapshot is the last resort when the widget reads its own container.
+        let provision = ProvisioningProfile.embedded()
         let expiry = ProfileExpiry.current()
         let shared = SideBotSharedState.read()
-        let days = expiry?.days ?? shared.certificateDays
+        let days = provision?.daysRemaining ?? expiry?.days ?? shared.certificateDays
         return SideBotActivityAttributes.ContentState(
             status: L10n.t("SideBot працює", "SideBot is running"),
             detail: "",
             certificateDays: days,
             updatedAt: Date(),
-            expiresAt: expiry?.expiresAt ?? shared.expiresAt)
+            expiresAt: provision?.expiresAt ?? expiry?.expiresAt ?? shared.expiresAt)
     }
 
     private func currentState() -> SideBotActivityAttributes.ContentState? {

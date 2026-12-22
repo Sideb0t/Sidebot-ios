@@ -19,23 +19,42 @@ struct SideBotActivityWidget: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    if context.state.isInstalling {
+                    if context.state.isPairing {
+                        Text(context.state.formattedPairingCode)
+                            .font(.caption.monospacedDigit().weight(.bold))
+                            .foregroundStyle(.cyan)
+                            .lineLimit(1)
+                    } else if context.state.isInstalling {
                         Text("\(context.state.installPct ?? 0)%")
                             .font(.caption.monospacedDigit().weight(.bold))
                             .foregroundStyle(.cyan)
                     } else {
-                        ExpiryBadge(days: context.state.certificateDays)
+                        ExpiryBadge(days: context.state.effectiveCertificateDays ?? -1,
+                                    expired: context.state.isSignatureExpired)
                     }
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(context.state.isInstalling ? (context.state.installName ?? context.state.status) : context.state.status)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                        Text(context.state.isInstalling ? progressLine(context.state) : context.state.detail)
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(context.state.isInstalling ? .cyan : .secondary)
-                            .lineLimit(1)
+                        if context.state.isPairing {
+                            Text(L10n.t("Код спарювання", "Pairing code", ru: "Код спаривания", de: "Kopplungscode"))
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                            Text(L10n.t("Параметри → Режим розробника → Pair with SideBot",
+                                        "Settings → Developer Mode → Pair with SideBot",
+                                        ru: "Настройки → Режим разработчика → Pair with SideBot",
+                                        de: "Einstellungen → Entwicklermodus → Pair with SideBot"))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        } else {
+                            Text(context.state.isInstalling ? (context.state.installName ?? context.state.status) : context.state.status)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                            Text(context.state.isInstalling ? progressLine(context.state) : context.state.detail)
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(context.state.isInstalling ? .cyan : .secondary)
+                                .lineLimit(1)
+                        }
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
@@ -58,12 +77,26 @@ struct SideBotActivityWidget: Widget {
                             }
                         }
                         .padding(.top, 2)
+                    } else if context.state.isPairing {
+                        HStack(spacing: 6) {
+                            Image(systemName: "key.fill")
+                                .font(.caption2)
+                                .foregroundStyle(.cyan)
+                            Text(L10n.t("Введіть цей код у Параметрах", "Type this code in Settings",
+                                        ru: "Введите этот код в Настройках", de: "Gib diesen Code in den Einstellungen ein"))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.top, 2)
                     } else {
                         HStack(alignment: .center, spacing: 10) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(daysLine(context.state))
                                     .font(.caption.monospacedDigit().weight(.semibold))
-                                    .foregroundStyle(ExpiryBadge.color(for: context.state.certificateDays))
+                                    .foregroundStyle(ExpiryBadge.color(for: context.state.effectiveCertificateDays ?? -1,
+                                                                         expired: context.state.isSignatureExpired))
                                 if let live = context.state.liveText, !live.isEmpty {
                                     Text(live).font(.caption2).foregroundStyle(.cyan).lineLimit(1)
                                 }
@@ -84,17 +117,25 @@ struct SideBotActivityWidget: Widget {
             } compactLeading: {
                 BittenApple(size: 16)
             } compactTrailing: {
-                if context.state.isInstalling {
+                if context.state.isPairing {
+                    Text(context.state.formattedPairingCode)
+                        .font(.caption2.monospacedDigit().weight(.bold))
+                        .foregroundStyle(.cyan)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                } else if context.state.isInstalling {
                     Text("\(context.state.installPct ?? 0)%")
                         .font(.caption2.monospacedDigit().weight(.bold))
                         .foregroundStyle(.cyan)
                 } else {
-                    ExpiryBadge(days: context.state.certificateDays, compact: true)
+                    ExpiryBadge(days: context.state.effectiveCertificateDays ?? -1,
+                                expired: context.state.isSignatureExpired, compact: true)
                 }
             } minimal: {
                 BittenApple(size: 16)
             }
-            .widgetURL(URL(string: context.state.isInstalling ? "sidebot://open?tab=apps" : "sidebot://open?tab=container"))
+            .widgetURL(URL(string: context.state.isPairing ? "sidebot://open?tab=settings"
+                                      : (context.state.isInstalling ? "sidebot://open?tab=apps" : "sidebot://open?tab=container")))
         }
     }
 }
@@ -115,10 +156,19 @@ private func etaText(_ seconds: Int) -> String {
 }
 
 private func daysLine(_ state: SideBotActivityAttributes.ContentState) -> String {
-    let days = state.certificateDays
-    if days < 0 { return L10n.t("Підпис: невідомо", "Signature: unknown") }
-    if days == 0 { return L10n.t("Підпис: сьогодні", "Signature: today") }
-    return L10n.t("Залишилось \(days) дн. підпису", "\(days) d left on the signature")
+    if state.isSignatureExpired {
+        return L10n.t("Сертифікат прострочено", "Certificate expired",
+                      ru: "Сертификат истёк", de: "Zertifikat abgelaufen")
+    }
+    if state.isSignatureMissing {
+        return L10n.t("Сертифікат відсутній", "No signing certificate",
+                      ru: "Сертификат отсутствует", de: "Kein Signaturzertifikat")
+    }
+    let days = state.effectiveCertificateDays ?? -1
+    if days < 0 { return L10n.t("Підпис: невідомо", "Signature: unknown", ru: "Подпись: неизвестно", de: "Signatur: unbekannt") }
+    if days == 0 { return L10n.t("Підпис: сьогодні", "Signature: today", ru: "Подпись: сегодня", de: "Signatur: heute") }
+    return L10n.t("Залишилось \(days) дн. підпису", "\(days) d left on the signature",
+                  ru: "Осталось \(days) дн. подписи", de: "Noch \(days) T. Signatur")
 }
 
 private struct LockScreenView: View {
@@ -126,7 +176,44 @@ private struct LockScreenView: View {
     let startedAt: Date
 
     var body: some View {
-        if state.isInstalling { installBody } else { idleBody }
+        if state.isPairing { pairingBody } else if state.isInstalling { installBody } else { idleBody }
+    }
+
+    /// The Wi-Fi self-pairing code, big enough to read on top of the Settings screen it has to be typed into.
+    private var pairingBody: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                BittenApple(size: 20)
+                Text("SideBot").font(.headline)
+                Spacer()
+                ExpiryBadge(days: state.effectiveCertificateDays ?? -1,
+                            expired: state.isSignatureExpired)
+            }
+            HStack(spacing: 10) {
+                Image(systemName: "key.fill")
+                    .font(.title3)
+                    .foregroundStyle(.cyan)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.t("Код спарювання", "Pairing code", ru: "Код спаривания", de: "Kopplungscode"))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Text(state.formattedPairingCode)
+                        .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.cyan)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                Spacer(minLength: 0)
+            }
+            Text(L10n.t("Введіть у Параметрах: Конфіденційність і безпека → Режим розробника → Pair with SideBot.",
+                        "Enter in Settings: Privacy & Security → Developer Mode → Pair with SideBot.",
+                        ru: "Введите в Настройках: Конфиденциальность и безопасность → Режим разработчика → Pair with SideBot.",
+                        de: "Gib ihn in den Einstellungen ein: Datenschutz & Sicherheit → Entwicklermodus → Pair with SideBot."))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+        }
+        .padding()
     }
 
     private var installBody: some View {
@@ -168,7 +255,8 @@ private struct LockScreenView: View {
                 BittenApple(size: 20)
                 Text("SideBot").font(.headline)
                 Spacer()
-                ExpiryBadge(days: state.certificateDays)
+                ExpiryBadge(days: state.effectiveCertificateDays ?? -1,
+                            expired: state.isSignatureExpired)
                 Button(intent: RefreshAllFromActivityIntent()) {
                     Label(L10n.t("Оновити всі", "Refresh all"), systemImage: "arrow.triangle.2.circlepath")
                         .font(.caption2.weight(.semibold))
@@ -197,23 +285,46 @@ private struct LockScreenView: View {
 
     @ViewBuilder
     private var expiryLine: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "calendar.badge.clock").font(.caption2).foregroundStyle(.orange)
-            if let expires = state.expiresAt {
-                Text(L10n.t("Зліт підпису:", "Signature lift-off:"))
+        if state.isSignatureExpired {
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(.red)
+                Text(L10n.t("Сертифікат прострочено — потрібен новий профіль",
+                            "Certificate expired — a new profile is needed",
+                            ru: "Сертификат истёк — нужен новый профиль",
+                            de: "Zertifikat abgelaufen — ein neues Profil ist nötig"))
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
-                Text(expires, style: .timer)
-                    .font(.caption.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(.red)
+            }
+        } else if state.isSignatureMissing {
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.triangle").font(.caption2).foregroundStyle(.orange)
+                Text(L10n.t("Сертифікат відсутній — імпортуйте .p12 або профіль",
+                            "No certificate — import a .p12 or a profile",
+                            ru: "Сертификат отсутствует — импортируйте .p12 или профиль",
+                            de: "Kein Zertifikat — importiere eine .p12 oder ein Profil"))
+                    .font(.caption2)
                     .foregroundStyle(.orange)
-            } else if state.certificateDays >= 0 {
-                Text(L10n.t("До кінця підпису \(state.certificateDays) дн.", "\(state.certificateDays) d until the signature ends."))
-                    .font(.caption2)
-                    .foregroundStyle(.orange)
-            } else {
-                Text(L10n.t("Підпис: невідомо", "Signature: unknown"))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+            }
+        } else {
+            HStack(spacing: 6) {
+                Image(systemName: "calendar.badge.clock").font(.caption2).foregroundStyle(.orange)
+                if let expires = state.expiresAt {
+                    Text(L10n.t("Зліт підпису:", "Signature lift-off:"))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Text(expires, style: .timer)
+                        .font(.caption.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(.orange)
+                } else if let days = state.effectiveCertificateDays {
+                    Text(L10n.t("До кінця підпису \(days) дн.", "\(days) d until the signature ends.",
+                                ru: "До конца подписи \(days) дн.", de: "Noch \(days) T. bis zum Ende der Signatur."))
+                        .font(.caption2)
+                        .foregroundStyle(.orange)
+                } else {
+                    Text(L10n.t("Підпис: невідомо", "Signature: unknown", ru: "Подпись: неизвестно", de: "Signatur: unbekannt"))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -269,9 +380,11 @@ struct BittenApple: View {
 
 private struct ExpiryBadge: View {
     let days: Int
+    var expired: Bool = false
     var compact: Bool = false
 
-    static func color(for days: Int) -> Color {
+    static func color(for days: Int, expired: Bool = false) -> Color {
+        if expired { return .red }
         guard days >= 0 else { return .secondary }
         if days <= 3 { return .red }
         if days <= 7 { return .orange }
@@ -280,13 +393,22 @@ private struct ExpiryBadge: View {
 
     var body: some View {
         let text: String = {
+            if expired {
+                return compact ? L10n.t("0 дн.", "0 d", ru: "0 дн.", de: "0 T.")
+                               : L10n.t("прострочено", "expired", ru: "истёк", de: "abgelaufen")
+            }
             if days < 0 { return "—" }
-            if days == 0 { return L10n.t("сьогодні", "today") }
+            if days == 0 {
+                return compact ? L10n.t("0 дн.", "0 d", ru: "0 дн.", de: "0 T.")
+                               : L10n.t("сьогодні", "today", ru: "сегодня", de: "heute")
+            }
             return "\(days)" + L10n.t(" дн.", " d", ru: " дн.", de: " T.")
         }()
         Text(text)
             .font(compact ? .caption2.monospacedDigit().weight(.semibold) : .caption.monospacedDigit().weight(.semibold))
-            .foregroundStyle(Self.color(for: days))
+            .foregroundStyle(Self.color(for: days, expired: expired))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
     }
 }
 

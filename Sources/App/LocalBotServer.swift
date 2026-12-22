@@ -2225,7 +2225,10 @@ final class LocalBotServer {
                 let label = L10n.t("Готую парування з самим собою…", "Preparing to pair with itself…",
                                    ru: "Готовлю спаривание с самим собой…", de: "Bereite die Kopplung mit sich selbst vor…")
                 let job = MiniappJobs.shared.start(kind: "pair_self", label: label) { report in
-                    await PairingHost.shared.run(report: report)
+                    let result = await PairingHost.shared.run(report: report)
+                    // Safety net: whatever ended the run, the Live Activity returns to the certificate state.
+                    LiveActivityManager.shared.clearPairingCode()
+                    return result
                 }
                 return ["ok": true, "job": job, "status": "started", "kind": "pair_self", "text": label]
             }

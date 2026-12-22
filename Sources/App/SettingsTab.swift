@@ -742,8 +742,10 @@ struct SettingsTab: View {
                 Label(L10n.t("Live Activity / Dynamic Island", "Live Activity / Dynamic Island"), systemImage: "bolt.badge.clock.fill")
             }
         } footer: {
-            Text(L10n.t("Показує на екрані блокування та в Dynamic Island: під час встановлення чи оновлення — назву додатка, прогрес-бар, відсоток і ETA; у звичайному режимі — скільки днів залишилось сертифікату й кнопку «Оновити всі».",
-                        "Shows on the Lock Screen and in the Dynamic Island: while an install or update runs — the app's name, a progress bar, the percentage and the ETA; otherwise — the days left on the certificate and an “Refresh all” button."))
+            Text(L10n.t("Показує на екрані блокування та в Dynamic Island: під час встановлення чи оновлення — назву додатка, прогрес-бар, відсоток і ETA; під час парування — 6-значний код; у звичайному режимі — скільки днів залишилось сертифікату й кнопку «Оновити всі».",
+                        "Shows on the Lock Screen and in the Dynamic Island: while an install or update runs — the app's name, a progress bar, the percentage and the ETA; while pairing — the six-digit code; otherwise — the days left on the certificate and an “Refresh all” button.",
+                        ru: "Показывает на экране блокировки и в Dynamic Island: во время установки или обновления — название приложения, прогресс-бар, процент и ETA; во время спаривания — 6-значный код; в обычном режиме — сколько дней осталось сертификату и кнопку «Обновить все».",
+                        de: "Zeigt auf dem Sperrbildschirm und in der Dynamic Island: während Installation oder Update — den App-Namen, Fortschrittsbalken, Prozent und ETA; während der Kopplung — den sechsstelligen Code; sonst — die verbleibenden Zertifikatstage und den Knopf „Alle aktualisieren“."))
         }
     }
 

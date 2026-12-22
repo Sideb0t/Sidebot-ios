@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Network
 
@@ -23,12 +24,50 @@ final class MCPServer: ObservableObject {
     /// `nonisolated`: it reads the interfaces and nothing of the server's state, so a request handler on any thread
     /// can ask for it.
     nonisolated static var lanEndpoint: String? {
-        for line in LocalNetworkDiscovery.interfaceAddresses() where line.hasPrefix("en0 · ") {
-            let address = line.replacingOccurrences(of: "en0 · ", with: "")
-            if address.contains(":") { continue }   // an IPv6 literal needs brackets; the IPv4 one is the simple case
-            return "http://\(address):8787/mcp"
+        guard let address = wifiIPv4() else { return nil }
+        return "http://\(address):8787/mcp"
+    }
+
+    /// The phone's own IPv4 on the local network, read straight from the kernel with `getifaddrs`: `en0` (Wi-Fi)
+    /// first, then the first other up, non-loopback private IPv4 when `en0` has none (for example a Personal
+    /// Hotspot on `bridge100`). No external request is made.
+    nonisolated static func wifiIPv4() -> String? {
+        var pointer: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&pointer) == 0, let first = pointer else { return nil }
+        defer { freeifaddrs(pointer) }
+        var fallback: String?
+        var cursor: UnsafeMutablePointer<ifaddrs>? = first
+        while let entry = cursor {
+            defer { cursor = entry.pointee.ifa_next }
+            guard let address = entry.pointee.ifa_addr, address.pointee.sa_family == UInt8(AF_INET) else { continue }
+            let flags = Int32(entry.pointee.ifa_flags)
+            guard (flags & IFF_UP) == IFF_UP, (flags & IFF_LOOPBACK) == 0 else { continue }
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(address, socklen_t(MemoryLayout<sockaddr_in>.size),
+                              &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
+            let value = String(cString: host)
+            let name = String(cString: entry.pointee.ifa_name)
+            if name == "en0" {
+                // The real Wi-Fi address, whatever range the network hands out.
+                return value
+            }
+            if fallback == nil, isPrivateIPv4(value) {
+                fallback = value
+            }
         }
-        return nil
+        return fallback
+    }
+
+    /// RFC 1918 private ranges plus the link-local (`169.254/16`) and carrier-grade NAT (`100.64/10`) blocks.
+    nonisolated static func isPrivateIPv4(_ address: String) -> Bool {
+        let parts = address.split(separator: ".").compactMap { Int($0) }
+        guard parts.count == 4, parts.allSatisfy({ (0...255).contains($0) }) else { return false }
+        if parts[0] == 10 { return true }
+        if parts[0] == 172, (16...31).contains(parts[1]) { return true }
+        if parts[0] == 192, parts[1] == 168 { return true }
+        if parts[0] == 169, parts[1] == 254 { return true }
+        if parts[0] == 100, (64...127).contains(parts[1]) { return true }
+        return false
     }
 
     @Published private(set) var running = false
@@ -146,12 +185,15 @@ final class MCPServer: ObservableObject {
     }
 
     var statusPayload: [String: Any] {
-        ["ok": true,
-         "enabled": enabled,
-         "running": running,
-         "endpoint": Self.endpoint,
-         "requests": requests,
-         "error": lastError ?? ""]
+        let wifi = Self.wifiIPv4() ?? ""
+        return ["ok": true,
+                "enabled": enabled,
+                "running": running,
+                "endpoint": Self.endpoint,
+                "wifi_ip": wifi,
+                "lan_endpoint": wifi.isEmpty ? "" : "http://\(wifi):\(Self.defaultPort)/mcp",
+                "requests": requests,
+                "error": lastError ?? ""]
     }
 
     /// How many tools `tools/list` offers, for the Autoclicker's MCP row.

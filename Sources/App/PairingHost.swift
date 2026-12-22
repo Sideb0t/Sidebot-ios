@@ -137,6 +137,8 @@ final class PairingHost: NSObject, NetServiceDelegate {
         DispatchQueue.main.async { [weak self] in
             self?.withdraw()
             self?.releaseBackground()
+            // The Live Activity goes back to the certificate state as soon as the run is over.
+            LiveActivityManager.shared.clearPairingCode()
         }
     }
 
@@ -179,6 +181,8 @@ final class PairingHost: NSObject, NetServiceDelegate {
                 switch state.state {
                 case "code":
                     let pin = state.pin ?? ""
+                    // The code also goes to the Live Activity / Dynamic Island, where Settings covers the app.
+                    if !pin.isEmpty { await MainActor.run { LiveActivityManager.shared.updatePairingCode(pin) } }
                     if !pin.isEmpty, pin != self.publishedPin {
                         self.publishedPin = pin
                         SideBotDiagLog.log("pairing: code received (6 digits shown to the person)")
@@ -207,6 +211,7 @@ final class PairingHost: NSObject, NetServiceDelegate {
                     let file = state.file.map { ($0 as NSString).lastPathComponent }
                         ?? "ALTPairingFile.mobiledevicepairing"
                     SideBotDiagLog.log("pairing: paired peer=\(peer) file=\(file)")
+                    await MainActor.run { LiveActivityManager.shared.clearPairingCode() }
                     await MainActor.run { [weak self] in self?.withdraw() }
                     await MainActor.run { [weak self] in self?.releaseBackground() }
                     self.running = false
@@ -229,6 +234,7 @@ final class PairingHost: NSObject, NetServiceDelegate {
                     return
                 case "stopped":
                     SideBotDiagLog.log("pairing: listener stopped")
+                    await MainActor.run { LiveActivityManager.shared.clearPairingCode() }
                     return
                 default:
                     // A mistyped code or a connection that closed before the code was asked puts the library back

@@ -321,7 +321,7 @@ final class SideBotModel: ObservableObject {
         case .starting(let name): detail = L10n.t("Запуск: \(name)", "Starting: \(name)", ru: "Запуск: \(name)", de: "Start: \(name)")
         default: detail = "\(serverURL) · \(keeper.mode.title)"
         }
-        let expiry = certificate?.expiresAt ?? ProfileExpiry.current()?.expiresAt
+        let expiry = certificate?.expiresAt ?? ProvisioningProfile.embedded()?.expiresAt ?? ProfileExpiry.current()?.expiresAt
         LiveActivityManager.shared.update(status: L10n.t("SideBot працює", "SideBot is running"),
                                           detail: detail,
                                           certificateDays: certificateDays,
@@ -532,6 +532,8 @@ final class SideBotModel: ObservableObject {
         }
         refreshInstalled()
         LiveActivityManager.shared.clearInstall()
+        // The certificate days and expiry were just re-read by the signer: push them back into the activity.
+        updateLiveActivity()
         if result.failures.isEmpty {
             statusLine = L10n.t("Оновлено \(result.signed) додатків.", "Refreshed \(result.signed) app(s).", ru: "Обновлены \(result.signed) приложений.", de: "\(result.signed) der Anhänge aktualisiert.")
         } else {
