@@ -228,7 +228,9 @@ enum AppleIDJobs {
             progress(L10n.t("Сесія Apple спливла — входжу знову…", "The Apple session expired — signing in again…"))
             // #127: the same Mac-ADI-first failover when Apple rejects a host's provisioning with 401.
             let outcome = await signInWithFailover(appleID: email, password: password,
-                                                   server: SideBotApple.effectiveAnisetteURL)
+                                                   server: SideBotApple.effectiveAnisetteURL) { line in
+                progress(line)
+            }
             switch outcome.result {
             case .failure(let failure):
                 return .failure(JobFailure(message: failure.message))
