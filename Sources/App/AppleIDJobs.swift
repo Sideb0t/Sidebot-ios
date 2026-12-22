@@ -46,7 +46,7 @@ enum AppleIDJobs {
         }
         let savedUDID = WebSettings.string("udid")
         return startSignIn(kind: "reauth", label: label, appleID: appleID, password: secret,
-                           anisetteURL: SideBotApple.anisetteURL,
+                           anisetteURL: SideBotApple.effectiveAnisetteURL,
                            udid: udid.isEmpty ? savedUDID : udid, reauth: true)
     }
 
@@ -60,7 +60,7 @@ enum AppleIDJobs {
         let rawServer = anisetteURL.trimmingCharacters(in: .whitespacesAndNewlines)
         let server: String
         if rawServer.isEmpty {
-            server = SideBotApple.anisetteURL
+            server = SideBotApple.effectiveAnisetteURL
         } else if let valid = SideBotApple.normalizeAnisetteURL(rawServer) {
             server = valid
             WebSettings.set("anisette", valid)
@@ -80,13 +80,15 @@ enum AppleIDJobs {
                      ru: "Вхожу в Apple ID…", de: "Melde mich bei der Apple-ID an…")
             : L10n.t("Вхід в Apple ID…", "Signing in to the Apple ID…")
         let job = MiniappJobs.shared.start(kind: kind, label: jobLabel) { id, report in
-            report(L10n.t("Звертаюсь до Apple через \(host(server))…", "Asking Apple through \(host(server))…"), 10)
             let watcher = watch(id)
-            let result = await blocking { SideBotApple.signIn(appleID: appleID, password: password,
-                                                             anisetteURL: server) }
+            // #127: try the picked server first, then the next candidate in the Mac-ADI-first order
+            // whenever Apple rejects the host's machine provisioning with 401.
+            let outcome = await signInWithFailover(appleID: appleID, password: password, server: server) { line in
+                report(line, 10)
+            }
             watcher.cancel()
             MiniappJobs.shared.setNeed(id, "")
-            switch result {
+            switch outcome.result {
             case .failure(let failure):
                 if reauth, appleReauthReason(for: failure.message) == "credentials" {
                     // A wrong password keeps the reauth flag and asks for the password again (never
@@ -98,6 +100,7 @@ enum AppleIDJobs {
                 }
                 return (false, failure.message)
             case .success(let account):
+                SideBotApple.clearFailure(url: outcome.server)
                 SideBotApple.save(appleID: account.appleID, password: password)
                 report(L10n.t("Вхід схвалено: \(account.team)", "Signed in: \(account.team)"), 70)
                 if let p12 = account.p12 {
@@ -223,9 +226,10 @@ enum AppleIDJobs {
                                                            "Sign in to the Apple ID first: nothing can be signed without it.")))
             }
             progress(L10n.t("Сесія Apple спливла — входжу знову…", "The Apple session expired — signing in again…"))
-            let result = await blocking { SideBotApple.signIn(appleID: email, password: password,
-                                                             anisetteURL: SideBotApple.anisetteURL) }
-            switch result {
+            // #127: the same Mac-ADI-first failover when Apple rejects a host's provisioning with 401.
+            let outcome = await signInWithFailover(appleID: email, password: password,
+                                                   server: SideBotApple.effectiveAnisetteURL)
+            switch outcome.result {
             case .failure(let failure):
                 return .failure(JobFailure(message: failure.message))
             case .success(let fresh):
@@ -238,6 +242,47 @@ enum AppleIDJobs {
             }
         }
         return await body(account)
+    }
+
+    /// #127: signs in with the picked server and, when Apple rejects its machine provisioning with `401`,
+    /// notes the 30-minute cooldown and tries the next candidate in the Mac-ADI-first order (up to 5 hosts).
+    /// The server that worked becomes the active Anisette choice.
+    @MainActor
+    private static func signInWithFailover(appleID: String, password: String, server: String,
+                                           report: (String) -> Void) async -> (server: String, result: Result<SideBotApple.Account, SideBotApple.Failure>) {
+        var attemptServer = server
+        var tried: [String] = []
+        var result: Result<SideBotApple.Account, SideBotApple.Failure> =
+            .failure(SideBotApple.Failure(message: "Apple ID sign-in failed"))
+        for attempt in 0 ..< 5 {
+            let key = SideBotApple.normalizeAnisetteKey(attemptServer)
+            if !tried.contains(key) { tried.append(key) }
+            if attempt == 0 {
+                report(L10n.t("Звертаюсь до Apple через \(host(attemptServer))…",
+                              "Asking Apple through \(host(attemptServer))…",
+                              ru: "Обращаюсь к Apple через \(host(attemptServer))…",
+                              de: "Frage Apple über \(host(attemptServer)) an…"))
+            } else {
+                report(L10n.t("Сервер \(host(attemptServer)) відхилено Apple (401) — пробую наступний…",
+                              "Apple rejected \(host(attemptServer)) (401) — trying the next server…",
+                              ru: "Сервер \(host(attemptServer)) отклонён Apple (401) — пробую следующий…",
+                              de: "\(host(attemptServer)) wurde von Apple abgelehnt (401) — versuche den nächsten Server…"))
+            }
+            result = await blocking { SideBotApple.signIn(appleID: appleID, password: password,
+                                                         anisetteURL: attemptServer) }
+            guard case .failure(let failure) = result, SideBotApple.isProvision401(failure.message) else { break }
+            SideBotApple.noteFailure(url: attemptServer, reason: "401")
+            guard let next = SideBotApple.nextAnisetteCandidate(after: tried), next != attemptServer else { break }
+            attemptServer = next
+        }
+        if case .success = result {
+            SideBotApple.clearFailure(url: attemptServer)
+            if SideBotApple.normalizeAnisetteKey(attemptServer) != SideBotApple.normalizeAnisetteKey(server) {
+                WebSettings.set("anisette", attemptServer)
+                NotificationCenter.default.post(name: .sideBotAnisetteChanged, object: nil)
+            }
+        }
+        return (attemptServer, result)
     }
 
     /// The device the profile has to cover: the UDID saved on the page, else the iPhone found over the pairing file.

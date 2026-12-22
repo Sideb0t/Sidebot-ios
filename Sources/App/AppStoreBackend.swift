@@ -914,7 +914,7 @@ final class AppStoreAuth {
         email = appleID
         stage = "running"
         hint = ""
-        let server = SideBotApple.anisetteURL
+        let server = SideBotApple.effectiveAnisetteURL
         watcher = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 800_000_000)

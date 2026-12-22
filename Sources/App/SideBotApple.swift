@@ -54,12 +54,30 @@ enum SideBotApple {
         var expires: Date?
     }
 
-    /// The live Anisette servers with the short names the Settings check shows — the same list and order as
-    /// Minis (`ANISETTE_PRESETS`, #118/#124): the broken hosts are gone and the fly.dev reserve stays last.
-    static let anisettePresets: [(name: String, url: String)] = [
-        ("sidestore-new", "https://new.ani.sidestore.io"),
-        ("mac-ani", "https://mac-ani.jkcoxson.com"),
+    /// The four Mac-ADI servers Apple accepts today (Minis #127 / rootshell #120, 22.12.2026): Apple compares
+    /// the CoreADI platform with `X-Mme-Client-Info`, and the Android-ADI hosts get `401` on
+    /// `finishMachineProvisioning` or `-80045` on the SRP init. These four always rank first, in this order.
+    static let macADIServers: [(name: String, url: String)] = [
         ("iloader", "https://ani.iloader.app"),
+        ("mac-ani", "https://mac-ani.jkcoxson.com"),
+        ("sidestore-new", "https://new.ani.sidestore.io"),
+        ("stikstore", "https://ani3.stikstore.app"),
+    ]
+    static let macADIURLs: [String] = macADIServers.map { $0.url }
+
+    /// The last-resort reserve: always ranked after every other server, even when it pings fast.
+    static let reserveServers: [(name: String, url: String)] = [
+        ("pythonplayer123", "https://ani3server.fly.dev"),
+    ]
+    static let reserveURLs: [String] = reserveServers.map { $0.url }
+
+    /// The live Anisette servers with the short names the Settings check shows — the same list and order as
+    /// Minis (`ANISETTE_PRESETS`, #118/#124/#127): the four Mac-ADI hosts first (iloader, mac-ani,
+    /// sidestore-new, stikstore), the other hosts after them and `ani3server.fly.dev` always last.
+    static let anisettePresets: [(name: String, url: String)] = [
+        ("iloader", "https://ani.iloader.app"),
+        ("mac-ani", "https://mac-ani.jkcoxson.com"),
+        ("sidestore-new", "https://new.ani.sidestore.io"),
         ("stikstore", "https://ani3.stikstore.app"),
         ("stikstore2", "https://ani2.stikstore.app"),
         ("ani", "https://ani.jkcoxson.com"),
@@ -151,14 +169,18 @@ enum SideBotApple {
     static var isSignedIn: Bool { state().signedIn }
 
     /// Signs in through `anisetteURL`. Blocks — it can wait for a 2FA code — so call it off the main thread and
-    /// poll `pending()` meanwhile.
+    /// poll `pending()` meanwhile. A `401` on Apple's machine provisioning puts this host in a 30-minute
+    /// cooldown (`anisette_fail_until.json`); a successful sign-in clears its cooldown.
     static func signIn(appleID: String, password: String, anisetteURL: String) -> Result<Account, Failure> {
         let (code, text) = invoke { out, len in
             sidebot_apple_sign_in(appleID, password, anisetteURL, storagePath, out, len)
         }
         guard code == 0, let json = object(text) else {
-            return .failure(Failure(message: text.isEmpty ? "Apple ID sign-in failed" : text))
+            let message = text.isEmpty ? "Apple ID sign-in failed" : text
+            if isProvision401(message) { noteFailure(url: anisetteURL, reason: "401") }
+            return .failure(Failure(message: message))
         }
+        clearFailure(url: anisetteURL)
         let p12 = (json["p12"] as? String).flatMap { Data(base64Encoded: $0) }
         return .success(Account(appleID: (json["apple_id"] as? String) ?? appleID,
                                 team: (json["team"] as? String) ?? "",
@@ -274,6 +296,192 @@ enum SideBotApple {
     /// The URL rule for an Anisette server (kept in `SideloaderClient` beside the other client-side guards).
     static func normalizeAnisetteURL(_ raw: String) -> String? {
         SideloaderClient.normalizeAnisetteURL(raw)
+    }
+
+    // MARK: Anisette 401 cooldown and failover order (#127)
+
+    /// 30 minutes (`1800` s) — the same cooldown as Minis #127 / rootshell #120 after Apple's `401` on
+    /// machine provisioning.
+    static let anisetteFailureTTL: TimeInterval = 1800
+
+    private struct AnisetteFailure {
+        var until: Int
+        var reason: String
+        var at: Int
+
+        var dict: [String: Any] {
+            ["until": until, "reason": reason, "at": at]
+        }
+    }
+
+    private static let aniFailLock = NSLock()
+    private static var aniFailCache: [String: AnisetteFailure]?
+
+    static var anisetteFailFileURL: URL {
+        RuntimePaths.documents.appendingPathComponent("anisette_fail_until.json")
+    }
+
+    /// Normalises a server URL the way the cooldown keys do: trimmed, without trailing slashes.
+    static func normalizeAnisetteKey(_ url: String) -> String {
+        var value = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        while value.hasSuffix("/") { value.removeLast() }
+        return value
+    }
+
+    static func isMacADI(_ url: String) -> Bool {
+        macADIURLs.contains(normalizeAnisetteKey(url))
+    }
+
+    static func isReserveAnisette(_ url: String) -> Bool {
+        reserveURLs.contains(normalizeAnisetteKey(url))
+    }
+
+    /// `true` when `text` reads like Apple rejecting the Anisette host's machine provisioning: HTTP 401 /
+    /// Unauthorized together with finishMachineProvisioning, GrandSlam or provisioning (Minis #127).
+    static func isProvision401(_ text: String) -> Bool {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return false }
+        let low = value.lowercased()
+        let has401 = low.range(of: "(?<![0-9])401(?![0-9])", options: .regularExpression) != nil
+        guard has401 || low.contains("unauthorized") else { return false }
+        return low.contains("finishmachineprovisioning")
+            || low.contains("grandslam")
+            || low.contains("provisioning")
+    }
+
+    /// Caller must hold `aniFailLock`.
+    private static func aniFailLoadLocked() -> [String: AnisetteFailure] {
+        if let cache = aniFailCache { return cache }
+        var rows: [String: AnisetteFailure] = [:]
+        if let data = try? Data(contentsOf: anisetteFailFileURL),
+           let raw = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+            for (key, value) in raw {
+                guard let row = value as? [String: Any],
+                      let until = (row["until"] as? NSNumber)?.intValue else { continue }
+                let reason = String(((row["reason"] as? String) ?? "").prefix(24))
+                let at = (row["at"] as? NSNumber)?.intValue ?? 0
+                rows[normalizeAnisetteKey(key)] = AnisetteFailure(until: until, reason: reason, at: at)
+            }
+        }
+        aniFailCache = rows
+        return rows
+    }
+
+    /// Caller must hold `aniFailLock`.
+    private static func aniFailSaveLocked(_ rows: [String: AnisetteFailure]) {
+        aniFailCache = rows
+        var payload: [String: Any] = [:]
+        for (key, row) in rows { payload[key] = row.dict }
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) else { return }
+        try? FileManager.default.createDirectory(at: RuntimePaths.documents, withIntermediateDirectories: true)
+        try? data.write(to: anisetteFailFileURL, options: .atomic)
+    }
+
+    /// Remembers that `url` failed Apple's machine provisioning (`401`) for `ttl` seconds (30 min by default).
+    /// The file holds only the URL, a short reason and the two timestamps — no password, token or key.
+    @discardableResult
+    static func noteFailure(url: String, reason: String = "401",
+                            ttl: TimeInterval = SideBotApple.anisetteFailureTTL) -> Bool {
+        let key = normalizeAnisetteKey(url)
+        guard !key.isEmpty else { return false }
+        let now = Int(Date().timeIntervalSince1970)
+        let row = AnisetteFailure(until: now + max(1, Int(ttl)), reason: String(reason.prefix(24)), at: now)
+        aniFailLock.lock()
+        var rows = aniFailLoadLocked()
+        rows[key] = row
+        aniFailSaveLocked(rows)
+        aniFailLock.unlock()
+        return true
+    }
+
+    /// Clears one server's cooldown: a successful sign-in, or the person picking that server again.
+    @discardableResult
+    static func clearFailure(url: String) -> Bool {
+        let key = normalizeAnisetteKey(url)
+        guard !key.isEmpty else { return false }
+        aniFailLock.lock()
+        var rows = aniFailLoadLocked()
+        let removed = rows.removeValue(forKey: key) != nil
+        if removed { aniFailSaveLocked(rows) }
+        aniFailLock.unlock()
+        return removed
+    }
+
+    /// Clears every server's cooldown (the reset-Anisette-state equivalent).
+    @discardableResult
+    static func clearAllFailures() -> Bool {
+        aniFailLock.lock()
+        aniFailSaveLocked([:])
+        aniFailLock.unlock()
+        return true
+    }
+
+    static func isCooledDown(url: String, now: Date = Date()) -> Bool {
+        let key = normalizeAnisetteKey(url)
+        guard !key.isEmpty else { return false }
+        let current = Int(now.timeIntervalSince1970)
+        aniFailLock.lock()
+        let row = aniFailLoadLocked()[key]
+        aniFailLock.unlock()
+        guard let row = row else { return false }
+        return row.until > current
+    }
+
+    /// Active cooldowns as `{url: secondsLeft}`; expired rows are pruned from the file on the way.
+    static func cooldownSnapshot(now: Date = Date()) -> [String: Int] {
+        let current = Int(now.timeIntervalSince1970)
+        aniFailLock.lock()
+        let loaded = aniFailLoadLocked()
+        let active = loaded.filter { $0.value.until > current }
+        if active.count != loaded.count { aniFailSaveLocked(active) }
+        aniFailLock.unlock()
+        var out: [String: Int] = [:]
+        for (key, row) in active { out[key] = row.until - current }
+        return out
+    }
+
+    /// The failover order: healthy Mac-ADI four first in their fixed order (iloader, mac-ani, sidestore-new,
+    /// stikstore) regardless of ping, then the other presets, hosts in 401-cooldown after the healthy ones,
+    /// and `ani3server.fly.dev` always last.
+    static func anisetteCandidates(now: Date = Date()) -> [(name: String, url: String)] {
+        let cooled = Set(cooldownSnapshot(now: now).keys)
+        let mac = macADIURLs
+        let reserve = Set(reserveURLs)
+        var healthyMac: [(name: String, url: String)] = []
+        var rest: [(name: String, url: String)] = []
+        var cool: [(name: String, url: String)] = []
+        var tail: [(name: String, url: String)] = []
+        for preset in anisettePresets {
+            let key = normalizeAnisetteKey(preset.url)
+            if reserve.contains(key) { tail.append(preset) }
+            else if cooled.contains(key) { cool.append(preset) }
+            else if mac.contains(key) { healthyMac.append(preset) }
+            else { rest.append(preset) }
+        }
+        healthyMac.sort {
+            (mac.firstIndex(of: normalizeAnisetteKey($0.url)) ?? Int.max)
+                < (mac.firstIndex(of: normalizeAnisetteKey($1.url)) ?? Int.max)
+        }
+        return healthyMac + rest + cool + tail
+    }
+
+    /// The server the next sign-in should try: the picked one while it is not in 401-cooldown, otherwise
+    /// the first candidate that is not cooled down.
+    static var effectiveAnisetteURL: String {
+        let chosen = anisetteURL
+        if !isCooledDown(url: chosen) { return chosen }
+        if let next = anisetteCandidates().first(where: { !isCooledDown(url: $0.url) }) { return next.url }
+        return chosen
+    }
+
+    /// The next server to try after a 401 from one of `tried` (nil when every candidate was tried or cooled).
+    static func nextAnisetteCandidate(after tried: [String]) -> String? {
+        let seen = Set(tried.map { normalizeAnisetteKey($0) })
+        for candidate in anisetteCandidates() {
+            let key = normalizeAnisetteKey(candidate.url)
+            if !seen.contains(key) && !isCooledDown(url: key) { return candidate.url }
+        }
+        return nil
     }
 
     static func save(appleID: String, password: String) {

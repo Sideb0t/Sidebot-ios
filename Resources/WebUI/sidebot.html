@@ -613,6 +613,13 @@ html[data-storeview] #browseChrome{display:none!important}
   .sbAniPingPill.fail{ color:#fca5a5; background:rgba(239,68,68,.10); border-color:rgba(248,113,113,.32); opacity:.85; }
   .sbAniPingPill.active{ box-shadow:0 0 0 1.5px rgba(96,165,250,.7); }
   .sbAniPingPill .cur{ color:#93c5fd; flex-shrink:0; }
+  /* #127: Mac-ADI servers Apple accepts today — compact mark, 401 cooldown tag and hint */
+  .sbAniPingPill .mac{ display:inline-flex; align-items:center; gap:3px; color:#93c5fd; font-weight:800; flex-shrink:0; }
+  .sbAniPingPill .mac .sb-svg{ width:10px; height:10px; flex:0 0 10px; }
+  .sbAniPingPill .cool{ color:#fcd34d; flex-shrink:0; font-weight:800; }
+  .sbAniPingPill.cooled{ opacity:.70; }
+  .sbAniPingHint{ flex:1 1 100%; display:flex; align-items:flex-start; gap:6px; margin-top:2px; font-size:11.5px; line-height:1.35; color:#bfdbfe; min-width:0; overflow-wrap:anywhere; }
+  .sbAniPingHint svg{ width:12px; height:12px; flex:0 0 12px; margin-top:1px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   /* #126: Apple ID reauthentication card + mobile-data hint (BariStore 1.6.2 ideas) */
   .sbReauthCard{ margin:4px 0 12px; padding:12px; border-radius:16px; background:linear-gradient(135deg,rgba(255,159,10,.14),rgba(255,69,58,.08)); border:1px solid rgba(255,159,10,.42); backdrop-filter:blur(14px) saturate(160%); -webkit-backdrop-filter:blur(14px) saturate(160%); min-width:0; overflow-wrap:anywhere; }
   .sbReauthHead{ display:flex; align-items:center; gap:8px; font-size:13px; font-weight:800; color:#ffedd5; margin-bottom:6px; min-width:0; }
@@ -786,6 +793,11 @@ html[data-storeview] #browseChrome{display:none!important}
           </button>
           <button type="button" class="sbAniPingSum hidden" id="sbAniPingSum" aria-expanded="false" aria-label="Результати перевірки серверів"></button>
           <div class="sbAniPingList hidden" id="sbAniPingList" role="list"></div>
+          <!-- #127: Mac-ADI are the servers Apple accepts today; they always rank first -->
+          <div class="sbAniPingHint" id="sbAniPingHint">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="10" rx="2"/><path d="M2 19h20"/></svg>
+            <span data-i18n="aniMacHint">Mac-ADI — сервери, які Apple приймає сьогодні. Вони завжди перші.</span>
+          </div>
         </div>
         <!-- #119: built-in local (own) Anisette server in the SwiptermKit Linux machine -->
         <div class="card sbLocalAniCard hidden" id="sbLocalAniCard">
@@ -2414,6 +2426,35 @@ de: {
       extendCertBtn:"Verlängern", extCertStarted:"Zertifikat wird verlängert",
       certExpiredText:"Abgelaufen", certExpiringText:"Läuft bald ab · %s Tage",
       obLogBtn:"Log"
+    }
+  };
+  for (var l in X) {
+    if (!I18N[l]) I18N[l] = {};
+    for (var k in X[l]) { if (I18N[l][k] == null) I18N[l][k] = X[l][k]; }
+  }
+})();
+/* #127 strings: Mac-ADI mark and 401 cooldown tag (same keys for uk/ru/de/en). */
+(function(){
+  var X = {
+    uk: {
+      aniMacLabel:"Mac-ADI",
+      aniMacHint:"Mac-ADI — сервери, які Apple приймає сьогодні. Вони завжди перші.",
+      aniCooledHint:"401 нещодавно — сервер у паузі 30 хв"
+    },
+    ru: {
+      aniMacLabel:"Mac-ADI",
+      aniMacHint:"Mac-ADI — серверы, которые Apple принимает сегодня. Они всегда первые.",
+      aniCooledHint:"401 недавно — сервер на паузе 30 мин"
+    },
+    en: {
+      aniMacLabel:"Mac-ADI",
+      aniMacHint:"Mac-ADI — servers Apple accepts today. They always go first.",
+      aniCooledHint:"401 recently — server is in a 30 min cooldown"
+    },
+    de: {
+      aniMacLabel:"Mac-ADI",
+      aniMacHint:"Mac-ADI — Server, die Apple heute akzeptiert. Sie kommen immer zuerst.",
+      aniCooledHint:"Vor Kurzem 401 — Server für 30 Min. pausiert"
     }
   };
   for (var l in X) {
@@ -6575,19 +6616,28 @@ try{ window.sidebotIconFail = sidebotIconFail; }catch(e){}
 /* #124: fast Anisette servers check — summary «X / Y живих» and live/fail
    pills in a compact glass bar right beside the Anisette row in Settings.
    Tapping a live pill makes that server active (set_anisette). */
+var SB_ANI_MAC_URLS = ['https://ani.iloader.app','https://mac-ani.jkcoxson.com','https://new.ani.sidestore.io','https://ani3.stikstore.app'];
 function sbAniPingListHtml(p){
   var cur = String(S.anisette_url || '').replace(/\/+$/, '');
   return (p.results || []).map(function(x){
     var u = String(x.url || '');
-    var on = !!cur && u.replace(/\/+$/, '') === cur;
+    var uk = u.replace(/\/+$/, '');
+    var on = !!cur && uk === cur;
     var ok = !!x.ok;
+    var isMac = !!x.mac || SB_ANI_MAC_URLS.indexOf(uk) >= 0;
     var nm = x.local ? T('aniPingLocal') : String(x.name || u.replace(/^https?:\/\//, '').replace(/\/+$/, ''));
     var meta = ok ? (String(x.ms || 0) + ' ' + T('aniPingMs')) : T('aniPingFail');
-    var cls = 'sbAniPingPill ' + (ok ? 'ok' : 'fail') + (on ? ' active' : '');
+    var cls = 'sbAniPingPill ' + (ok ? 'ok' : 'fail') + (on ? ' active' : '') + (x.cooled ? ' cooled' : '');
     var ico = ok
       ? '<svg class="sb-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 12 10 18 20 6"/></svg>'
       : '<svg class="sb-svg" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>';
-    var inner = ico + '<span class="n">' + esc(nm) + '</span><span class="m">' + esc(meta) + '</span>'
+    var macTag = isMac
+      ? '<span class="mac" title="' + esc(T('aniMacHint')) + '"><svg class="sb-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="10" rx="2"/><path d="M2 19h20"/></svg>' + esc(T('aniMacLabel')) + '</span>'
+      : '';
+    var coolTag = x.cooled
+      ? '<span class="cool" title="' + esc(T('aniCooledHint')) + '">401</span>'
+      : '';
+    var inner = ico + '<span class="n">' + esc(nm) + '</span><span class="m">' + esc(meta) + '</span>' + macTag + coolTag
       + (on ? '<span class="cur">· ' + esc(T('activeNow')) + '</span>' : '');
     if(ok){
       return '<button type="button" class="' + cls + '" role="listitem" data-ani-ping-url="' + esc(u) + '" aria-label="' + esc(nm + ' · ' + meta) + '">' + inner + '</button>';
@@ -7542,7 +7592,7 @@ function renderSettings(){
     + '<button class="row" id="certsRow"><span style="display:inline-flex;align-items:center;gap:10px"><svg class="sb-svg" viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5.5-3.4 9.7-8 11-4.6-1.3-8-5.5-8-11V6l8-4z"/><path d="M9 12l2 2 4-4"/></svg><span>'+esc(String(T('certsRow')||'').replace(/^[^\wА-Яа-яІіЇїЄєҐґ]+/u,''))+'<br><span class="meta">'+esc(T('certsRowMeta', S.cert.n||0))+(S.cert.a?esc(T('certActive', S.cert.a)):'')+'</span></span></span><span>›</span></button>';
   el('idsRow').addEventListener('click', function(){ send({action:'show', screen:'appids'}); });
   el('certsRow').addEventListener('click', function(){ send({action:'show', screen:'certs'}); });
-  if(el('anisetteQuickVal')) el('anisetteQuickVal').textContent = (S.anisette_url || 'https://mac-ani.jkcoxson.com').replace(/^https?:\/\//, '');
+  if(el('anisetteQuickVal')) el('anisetteQuickVal').textContent = (S.anisette_url || 'https://ani.iloader.app').replace(/^https?:\/\//, '');
   if(el('anisetteQuickRow') && !el('anisetteQuickRow').dataset.bound){
     el('anisetteQuickRow').dataset.bound = '1';
     el('anisetteQuickRow').addEventListener('click', function(){ send({action:'show', screen:'anisette'}); });
@@ -8857,36 +8907,27 @@ if(!S.loaded){ refreshState(); }
       renderObSigning();
     } else if(step === 3){
       var profs = (typeof S !== 'undefined' && Array.isArray(S.profiles)) ? S.profiles : [];
+      /* #127: the four Mac-ADI hosts Apple accepts today go first, in order; ani3server.fly.dev is the last reserve. */
       var ANIS = [
-        ['★ jkcoxson (Recommended)', 'https://mac-ani.jkcoxson.com'],
-        ['★ SideBot New (Recommended)', 'https://new.ani.sidestore.io'],
-        ['SideBot (.app)', 'https://ani.sidestore.app'],
-        ['SideBot (.zip)', 'https://ani.sidestore.zip'],
-        ['SideBot (new)', 'https://new.ani.sidestore.io'],
-        ['jkcoxson', 'https://mac-ani.jkcoxson.com'],
-        ['iloader', 'https://ani.iloader.app'],
-        ['Source', 'https://ani3.stikstore.app'],
+        ['iloader (Mac-ADI)', 'https://ani.iloader.app'],
+        ['mac-ani (Mac-ADI)', 'https://mac-ani.jkcoxson.com'],
+        ['sidestore-new (Mac-ADI)', 'https://new.ani.sidestore.io'],
+        ['stikstore (Mac-ADI)', 'https://ani3.stikstore.app'],
         ['Source 2', 'https://ani2.stikstore.app'],
         ['jkcoxson 2', 'https://ani.jkcoxson.com'],
-        ['SideBot (.xyz)', 'https://ani.846969.xyz'],
         ['SideBot', 'https://ani.sidestore.io'],
-        ['SideBot (Windows ADI)', 'https://win.ani.sidestore.io'],
+        ['SideBot (.xyz)', 'https://ani.846969.xyz'],
         ['nythepegasus', 'https://ani.npeg.us'],
-        ['Macley', 'http://5.249.163.88:6969'],
         ['WE. Studio', 'https://anisette.wedotstud.io'],
         ['SteX', 'https://ani.xu30.top'],
-        ['owoellen', 'https://ani.owoellen.rocks'],
         ['iDH Server', 'https://ani.idevicehacked.com'],
-        ['neoarz', 'https://ani.neoarz.com'],
-        ['pythonplayer123', 'https://ani3server.fly.dev'],
         ['Jayden\'s Server', 'https://ani.jaydenha.uk'],
         ['crystall1nedev', 'https://anisette.crystall1ne.dev'],
         ['ethxn omnisette', 'https://omni.ethxn.xyz'],
-        ['koremi', 'https://ani.sjwon0368.dpdns.org'],
         ['uwucloud', 'https://ani.uwucloud.fun'],
-        ['Lill q', 'https://anisette.lillq.me']
+        ['pythonplayer123', 'https://ani3server.fly.dev']
       ];
-      var curAni = (typeof S !== 'undefined' && S.anisette_url && S.anisette_url !== 'https://ani.sidestore.io') ? S.anisette_url : 'https://mac-ani.jkcoxson.com';
+      var curAni = (typeof S !== 'undefined' && S.anisette_url) ? S.anisette_url : 'https://ani.iloader.app';
       var pText = profs.length ? (t('aOk') + (profs[0].apple_id || profs[0].label || 'OK')) : '';
       body.innerHTML = '<div class="ob-badge">' + obSvg('key', 28) + '</div>'
         + '<h2 class="ob-title">' + t('aTitle') + '</h2>'

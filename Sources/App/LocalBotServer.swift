@@ -2067,13 +2067,25 @@ final class LocalBotServer {
                                   "anisette_url": LocalAnisetteService.url,
                                   "active": LocalAnisetteService.isLocalURL(current)])
                 }
-                let remoteItems: [[String: Any]] = SideBotApple.servers.enumerated().map { index, url in
-                    ["name": url.replacingOccurrences(of: "https://", with: ""),
-                     "meta": index == 0
-                        ? L10n.t("швидкий і живий · натисніть, щоб вибрати", "fast and alive · tap to use")
-                        : L10n.t("натисніть, щоб вибрати", "tap to use"),
-                     "anisette_url": url,
-                     "active": url == current]
+                let remoteItems: [[String: Any]] = SideBotApple.servers.map { url in
+                    let meta: String
+                    if SideBotApple.isCooledDown(url: url) {
+                        meta = L10n.t("401 нещодавно · натисніть, щоб вибрати", "401 recently · tap to use",
+                                      ru: "401 недавно · нажмите, чтобы выбрать",
+                                      de: "vor Kurzem 401 · tippen zum Auswählen")
+                    } else if SideBotApple.isMacADI(url) {
+                        meta = L10n.t("Mac-ADI · Apple приймає · натисніть, щоб вибрати",
+                                      "Mac-ADI · Apple accepts · tap to use",
+                                      ru: "Mac-ADI · Apple принимает · нажмите, чтобы выбрать",
+                                      de: "Mac-ADI · Apple akzeptiert · tippen zum Auswählen")
+                    } else {
+                        meta = L10n.t("натисніть, щоб вибрати", "tap to use",
+                                      ru: "нажмите, чтобы выбрать", de: "tippen zum Auswählen")
+                    }
+                    return ["name": url.replacingOccurrences(of: "https://", with: ""),
+                            "meta": meta,
+                            "anisette_url": url,
+                            "active": url == current]
                 }
                 items += remoteItems
                 return ["ok": true,
@@ -2230,6 +2242,8 @@ final class LocalBotServer {
                                            de: "Der Anisette-Server muss https://… oder http://127.0.0.1:6969 sein.")]
                 }
                 WebSettings.set("anisette", valid)
+                // #127: picking a server again is an explicit fresh try — drop its 401 cooldown.
+                SideBotApple.clearFailure(url: valid)
             }
             if action == "set_cell_delay" { WebSettings.set("cell_delays", body) }
             if action == "set_cell_name" { WebSettings.set("cell_names", body) }
@@ -2502,9 +2516,14 @@ final class LocalBotServer {
         let local: Bool
         let active: Bool
         let why: String
+        /// #127: one of the four Mac-ADI hosts Apple accepts today.
+        let mac: Bool
+        /// #127: in the 30-minute 401 cooldown (ranked after the healthy hosts and before the reserve).
+        let cooled: Bool
 
         var dict: [String: Any] {
-            ["name": name, "url": url, "ok": ok, "ms": ms, "local": local, "active": active, "why": why]
+            ["name": name, "url": url, "ok": ok, "ms": ms, "local": local, "active": active,
+             "why": why, "mac": mac, "cooled": cooled]
         }
     }
 
@@ -2595,16 +2614,35 @@ final class LocalBotServer {
                 group.addTask {
                     let (ok, ms, why) = await pingAnisetteOnce(target.url, timeout: timeout)
                     return AniPingRow(name: target.name, url: target.url, ok: ok, ms: ms, local: target.local,
-                                      active: activeURL == target.url, why: why)
+                                      active: activeURL == target.url, why: why,
+                                      mac: SideBotApple.isMacADI(target.url),
+                                      cooled: SideBotApple.isCooledDown(url: target.url))
                 }
             }
             var collected: [AniPingRow] = []
             for await row in group { collected.append(row) }
             return collected
         }
+        // #127: live Mac-ADI hosts always first (fixed order iloader, mac-ani, sidestore-new, stikstore),
+        // regardless of ping; then the other healthy hosts by ms, then hosts in 401 cooldown, and
+        // ani3server.fly.dev always last.
+        let macOrder = SideBotApple.macADIURLs
+        func aniRank(_ row: AniPingRow) -> Int {
+            let key = SideBotApple.normalizeAnisetteKey(row.url)
+            if SideBotApple.isReserveAnisette(key) { return 4 }
+            if row.cooled { return 2 }
+            if row.ok { return SideBotApple.isMacADI(key) ? 0 : 1 }
+            return 3
+        }
         let sorted = rows.sorted { left, right in
-            if left.ok != right.ok { return left.ok }
-            if left.ok, left.ms != right.ms { return left.ms < right.ms }
+            let lr = aniRank(left), rr = aniRank(right)
+            if lr != rr { return lr < rr }
+            if lr == 0 {
+                let li = macOrder.firstIndex(of: SideBotApple.normalizeAnisetteKey(left.url)) ?? Int.max
+                let ri = macOrder.firstIndex(of: SideBotApple.normalizeAnisetteKey(right.url)) ?? Int.max
+                if li != ri { return li < ri }
+            }
+            if left.ok, right.ok, left.ms != right.ms { return left.ms < right.ms }
             return left.url < right.url
         }
         let alive = sorted.filter { $0.ok }
@@ -3357,6 +3395,7 @@ final class LocalBotServer {
             // #126: expired / revoked Apple ID session (persisted in apple_reauth.json, no secrets).
             "apple_reauth": AppleReauth.load().dictionary,
             "anisette_url": SideBotApple.anisetteURL,
+            "anisette_fail_until": SideBotApple.cooldownSnapshot(),
             "local_anisette": LocalAnisetteService.shared.snapshot(),
             "apple_signin": true,
             "auto": autoDict,

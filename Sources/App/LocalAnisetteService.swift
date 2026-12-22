@@ -624,6 +624,8 @@ final class LocalAnisetteService: ObservableObject {
             WebSettings.set("anisette_before_local", current)
         }
         WebSettings.set("anisette", Self.url)
+        // #127: starting the local server again is a fresh try at it.
+        SideBotApple.clearFailure(url: Self.url)
         NotificationCenter.default.post(name: .sideBotAnisetteChanged, object: nil)
     }
 
