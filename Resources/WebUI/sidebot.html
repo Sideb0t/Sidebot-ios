@@ -266,17 +266,17 @@
   }
   input[type=text]::placeholder{ color:rgba(255,255,255,.45); }
   .tabbar{
-    position:fixed; left:10px; right:10px; bottom:max(12px, env(safe-area-inset-bottom)); z-index:10;
+    position:fixed; left:8px; right:8px; bottom:max(12px, env(safe-area-inset-bottom)); z-index:10;
     max-width:480px; margin:0 auto;
     background:linear-gradient(180deg, rgba(255,255,255,var(--glass-a-top,.06)) 0%, rgba(255,255,255,var(--glass-a,.02)) 55%, rgba(255,255,255,var(--glass-a-bot,.04)) 100%);
     backdrop-filter:blur(var(--glass-blur,8px)) saturate(180%) brightness(1.06);
     -webkit-backdrop-filter:blur(var(--glass-blur,8px)) saturate(180%) brightness(1.06);
     border:1px solid rgba(255,255,255,.32);
-    border-radius:999px; padding:6px;
+    border-radius:999px; padding:5px;
     box-shadow:inset 0 1px 1px rgba(255,255,255,.55), inset 0 -1px 1px rgba(255,255,255,.12), 0 10px 30px rgba(0,0,0,.35);
     touch-action:none; user-select:none; -webkit-user-select:none;
   }
-  .tabbar .inner{ position:relative; max-width:520px; margin:0 auto; display:flex; gap:2px; }
+  .tabbar .inner{ position:relative; max-width:520px; margin:0 auto; display:flex; gap:1px; min-width:0; }
   .tabbar .tab-pill{
     position:absolute; top:0; bottom:0; left:0; border-radius:999px; pointer-events:none; z-index:0;
     background:linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,.03) 55%, rgba(255,255,255,.08) 100%);
@@ -293,13 +293,13 @@
   }
   .tabbar button{
     position:relative; z-index:1;
-    flex:1; background:none !important; border:none; color:rgba(255,255,255,.78);
-    font-size:10px; font-weight:500; font-family:inherit; padding:5px 2px; min-height:46px; cursor:pointer; border-radius:999px;
+    flex:1 1 0; min-width:0; background:none !important; border:none; color:rgba(255,255,255,.78);
+    font-size:10px; font-weight:500; font-family:inherit; padding:5px 0; min-height:46px; cursor:pointer; border-radius:999px;
     transition:color .18s ease; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
   }
   .tabbar button .ic{ width:22px; height:22px; flex:0 0 22px; display:flex; align-items:center; justify-content:center; line-height:1; }
   .tabbar button .ic svg{ width:21px; height:21px; flex:0 0 21px; display:block; }
-  .tabbar button span:last-child{ white-space:nowrap; line-height:1.15; font-size:9.5px; }
+  .tabbar button span:last-child{ display:block; max-width:100%; white-space:nowrap; text-align:center; line-height:1.15; font-size:9.5px; letter-spacing:-.02em; }
   .tabbar button.active{
     color:#ffffff; font-weight:600;
   }
@@ -661,6 +661,32 @@ html[data-storeview] #browseChrome{display:none!important}
   .sbDiagRow.warn .sbDiagBadge{ color:#fde68a; background:rgba(245,158,11,.16); border-color:rgba(251,191,36,.45); }
   .sbDiagRow.fail .sbDiagIco{ color:#f87171; }
   .sbDiagRow.fail .sbDiagBadge{ color:#fca5a5; background:rgba(239,68,68,.16); border-color:rgba(248,113,113,.45); }
+  /* #129: My Apps glass search, 3 filter pills and filtered empty state */
+  .sbAppSearchWrap{ display:flex; align-items:center; gap:8px; min-width:0; margin:0 0 8px; padding:0 10px 0 12px; min-height:42px; border-radius:14px;
+    background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14);
+    backdrop-filter:blur(14px) saturate(160%); -webkit-backdrop-filter:blur(14px) saturate(160%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 8px 22px rgba(0,0,0,.18); }
+  .sbAppSearchWrap:focus-within{ border-color:rgba(92,238,255,.55); box-shadow:0 0 0 3px rgba(92,238,255,.12), inset 0 1px 0 rgba(255,255,255,.12); }
+  .sbAppSearchWrap > svg{ width:17px; height:17px; flex:0 0 17px; fill:none; stroke:rgba(200,215,245,.72); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  #appSearch{ flex:1; min-width:0; width:100%; height:40px; min-height:40px; margin:0; padding:0; border:0; border-radius:0; background:transparent; color:#fff; font-size:14px; font-family:inherit; outline:none; -webkit-appearance:none; appearance:none; }
+  #appSearch::placeholder{ color:rgba(200,215,245,.58); }
+  .sbAppSearchClear{ flex:0 0 28px; width:28px; height:28px; min-height:28px; margin:0; padding:0; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;
+    background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.16); color:rgba(255,255,255,.82); cursor:pointer; }
+  .sbAppSearchClear.hidden{ display:none; }
+  .sbAppSearchClear svg{ width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; }
+  .sbAppFilters{ display:flex; flex-wrap:wrap; gap:7px; min-width:0; margin:0 0 12px; }
+  .sbAppFilter{ flex:0 1 auto; min-width:0; max-width:100%; min-height:34px; margin:0; padding:6px 12px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.13); color:rgba(226,232,240,.85);
+    font-family:inherit; font-size:12px; font-weight:700; line-height:1.2; cursor:pointer; white-space:nowrap;
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+  .sbAppFilter span{ min-width:0; overflow-wrap:anywhere; }
+  .sbAppFilter svg{ width:13px; height:13px; flex:0 0 13px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .sbAppFilter.on{ color:#e0f2fe; background:rgba(0,229,255,.16); border-color:rgba(92,238,255,.55); box-shadow:0 0 12px rgba(0,229,255,.18), inset 0 1px 0 rgba(255,255,255,.20); }
+  .sbAppEmpty{ padding:4px 6px; margin-bottom:12px; }
+  .sbAppEmpty.hidden{ display:none; }
+  .sbAppEmpty .empty{ padding:18px 8px; }
+  .sbAppEmptyIco{ width:30px; height:30px; margin:0 auto 8px; display:block; fill:none; stroke:rgba(200,215,245,.65); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .sbAppEmpty .meta{ font-size:12px; color:var(--gray); line-height:1.4; }
   /* #126: Apple ID reauthentication card + mobile-data hint (BariStore 1.6.2 ideas) */
   .sbReauthCard{ margin:4px 0 12px; padding:12px; border-radius:16px; background:linear-gradient(135deg,rgba(255,159,10,.14),rgba(255,69,58,.08)); border:1px solid rgba(255,159,10,.42); backdrop-filter:blur(14px) saturate(160%); -webkit-backdrop-filter:blur(14px) saturate(160%); min-width:0; overflow-wrap:anywhere; }
   .sbReauthHead{ display:flex; align-items:center; gap:8px; font-size:13px; font-weight:800; color:#ffedd5; margin-bottom:6px; min-width:0; }
@@ -763,6 +789,36 @@ html[data-storeview] #browseChrome{display:none!important}
     <h1 data-i18n="myApps">My Apps</h1>
     <div id="sbReauthBanner" class="hidden"></div>
     <div class="upd-pill" id="updPill" data-i18n="noUpdates">No Updates Available</div>
+    <!-- #129: glass search + 3 filter pills (Minis #98 parity) -->
+    <div id="appSearchWrap" class="sbAppSearchWrap">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+      <input type="text" id="appSearch" data-i18n-ph="appSearchPh" data-i18n-aria="appSearchAria" placeholder="Назва, bundle ID, Apple ID, джерело…" aria-label="Пошук у моїх додатках" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <button type="button" id="appSearchClear" class="sbAppSearchClear hidden" data-i18n-aria="appSearchClear" aria-label="Очистити пошук">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </button>
+    </div>
+    <div id="appFilters" class="sbAppFilters" role="group" data-i18n-aria="appFiltersAria" aria-label="Фільтри додатків">
+      <button type="button" class="sbAppFilter on" data-af="all" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span data-i18n="appFilterAll">Усі</span>
+      </button>
+      <button type="button" class="sbAppFilter" data-af="upd" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        <span data-i18n="appFilterUpdate">З оновленням</span>
+      </button>
+      <button type="button" class="sbAppFilter" data-af="exp" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 4v6c0 5.5-3.4 9.7-8 11-4.6-1.3-8-5.5-8-11V6l8-4z"/><path d="M12 8v4"/><circle cx="12" cy="16" r=".8"/></svg>
+        <span data-i18n="appFilterExpiring">Закінчуються</span>
+      </button>
+    </div>
+    <div id="appEmptyCard" class="card sbAppEmpty hidden">
+      <div class="empty">
+        <svg class="sbAppEmptyIco" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+        <div data-i18n="appEmptyFiltered" style="font-size:15px;font-weight:700;color:#fff;margin-bottom:4px">Нічого не знайдено</div>
+        <div class="meta" data-i18n="appEmptyFilteredHint" style="margin-bottom:10px">Зміни пошук або фільтр, щоб побачити додатки.</div>
+        <button type="button" id="appResetFilterBtn" class="btn ghost" style="margin:0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 16px;font-size:13px"><svg class="sb-svg" style="width:14px;height:14px" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span data-i18n="appResetFilter">Скинути фільтр</span></button>
+      </div>
+    </div>
     <div id="appsInstallCard" class="card hidden" style="padding:12px;margin:10px 0">
       <div style="display:flex;align-items:center;gap:8px;min-width:0">
         <span class="spin" id="aiSpin" style="flex-shrink:0"></span>
@@ -1535,6 +1591,9 @@ en: {
   autoRefreshed:" · %s auto-refreshed",
   autoOff:"Auto-Refresh OFF — renew apps by hand with Refresh All",
   noApps:"No installed apps yet.", noAppsHint:"Sign an app in the bot — it will show up here.",
+  appSearchAria:"Search my apps", appSearchPh:"Name, bundle ID, Apple ID, source…", appSearchClear:"Clear search", appFiltersAria:"App filters",
+  appFilterAll:"All", appFilterUpdate:"With update", appFilterExpiring:"Expiring",
+  appEmptyFiltered:"Nothing found", appEmptyFilteredHint:"Change the search or filter to see your apps.", appResetFilter:"Reset filter",
   noSources:"No sources yet.", noSourcesHint:"Press + Add Source and paste a repo.json link.",
   srcOn:"Enabled", srcOff:"Disabled",
   refresh:"Refresh", resign:"Re-sign", reinstallCache:"Reinstall from cache",
@@ -1730,6 +1789,9 @@ uk: {
   autoRefreshed:" · автооновлено: %s",
   autoOff:"Автооновлення ВИМК — оновлюй вручну кнопкою «Оновити всі»",
   noApps:"Встановлених додатків ще немає.", noAppsHint:"Підпиши додаток у боті — він зʼявиться тут.",
+  appSearchAria:"Пошук у моїх додатках", appSearchPh:"Назва, bundle ID, Apple ID, джерело…", appSearchClear:"Очистити пошук", appFiltersAria:"Фільтри додатків",
+  appFilterAll:"Усі", appFilterUpdate:"З оновленням", appFilterExpiring:"Закінчуються",
+  appEmptyFiltered:"Нічого не знайдено", appEmptyFilteredHint:"Зміни пошук або фільтр, щоб побачити додатки.", appResetFilter:"Скинути фільтр",
   noSources:"Джерел ще немає.", noSourcesHint:"Натисни + Додати джерело і встав посилання на repo.json.",
   srcOn:"Увімкнено", srcOff:"Вимкнено",
   refresh:"Оновити", resign:"Перепідписати", reinstallCache:"Перевстановити з кешу",
@@ -1925,6 +1987,9 @@ ru: {
   autoRefreshed:" · автообновлено: %s",
   autoOff:"Автообновление ВЫКЛ — обновляй вручную кнопкой «Обновить все»",
   noApps:"Установленных приложений пока нет.", noAppsHint:"Подпиши приложение в боте — оно появится здесь.",
+  appSearchAria:"Поиск в моих приложениях", appSearchPh:"Название, bundle ID, Apple ID, источник…", appSearchClear:"Очистить поиск", appFiltersAria:"Фильтры приложений",
+  appFilterAll:"Все", appFilterUpdate:"С обновлением", appFilterExpiring:"Заканчиваются",
+  appEmptyFiltered:"Ничего не найдено", appEmptyFilteredHint:"Измени поиск или фильтр, чтобы увидеть приложения.", appResetFilter:"Сбросить фильтр",
   noSources:"Источников пока нет.", noSourcesHint:"Нажми + Добавить источник и вставь ссылку на repo.json.",
   srcOn:"Включён", srcOff:"Отключён",
   refresh:"Обновить", resign:"Переподписать", reinstallCache:"Переустановить из кэша",
@@ -2120,6 +2185,9 @@ de: {
   autoRefreshed:" · %s automatisch erneuert",
   autoOff:"Auto-Erneuerung AUS — erneuere von Hand mit „Alle erneuern“",
   noApps:"Noch keine Apps installiert.", noAppsHint:"Signiere eine App im Bot — sie erscheint dann hier.",
+  appSearchAria:"Meine Apps durchsuchen", appSearchPh:"Name, Bundle-ID, Apple ID, Quelle…", appSearchClear:"Suche löschen", appFiltersAria:"App-Filter",
+  appFilterAll:"Alle", appFilterUpdate:"Mit Update", appFilterExpiring:"Ablaufend",
+  appEmptyFiltered:"Nichts gefunden", appEmptyFilteredHint:"Ändere Suche oder Filter, um Apps zu sehen.", appResetFilter:"Filter zurücksetzen",
   noSources:"Noch keine Quellen.", noSourcesHint:"Tippe + Quelle hinzufügen und füge einen repo.json-Link ein.",
   srcOn:"Aktiv", srcOff:"Inaktiv",
   refresh:"Erneuern", resign:"Neu signieren", reinstallCache:"Aus Cache neu installieren",
@@ -2610,12 +2678,60 @@ function applyI18n(){
   document.querySelectorAll('[data-i18n-ph]').forEach(function(n){
     n.setAttribute('placeholder', T(n.getAttribute('data-i18n-ph')));
   });
+  document.querySelectorAll('[data-i18n-aria]').forEach(function(n){
+    var k = n.getAttribute('data-i18n-aria'); if(k && T(k)) n.setAttribute('aria-label', T(k));
+  });
+  try{ if(typeof sbFitTabLabels === 'function') sbFitTabLabels(); }catch(e){}
   try{ if(typeof window.sbLocalAniRender === 'function') window.sbLocalAniRender(); }catch(e){}
   try{ if(typeof window.sbAniPingRender === 'function') window.sbAniPingRender(); }catch(e){}
   try{ if(typeof window.sbDiagRender === 'function') window.sbDiagRender(); }catch(e){}
   try{ if(typeof renderReauthCard === 'function') renderReauthCard(); }catch(e){}
   if(window._sbSyncPill) requestAnimationFrame(window._sbSyncPill);
 }
+/* #129: keep every bottom-tab label fully inside its pill. Measures the
+   rendered label against the button width on the actual device font and
+   shrinks the bar label size only when a word would overflow; a single
+   still-wider label is then shrunk on its own, never below 6 px. */
+function sbFitTabLabels(){
+  var bar = document.querySelector('.tabbar');
+  if(!bar) return;
+  var btns = bar.querySelectorAll('button[data-tab]');
+  var ts = parseFloat(getComputedStyle(bar).getPropertyValue('--tab-scale'));
+  if(!isFinite(ts) || ts <= 0) ts = 1;
+  var base = 9.5 * ts;
+  var labels = [];
+  for(var i=0; i<btns.length; i++){
+    if(btns[i].style.display === 'none') continue;
+    var s = btns[i].querySelector('span:last-child');
+    if(s) labels.push(s);
+  }
+  if(!labels.length) return;
+  for(var j=0; j<labels.length; j++) labels[j].style.fontSize = base.toFixed(2) + 'px';
+  function avail(sp){
+    var bt = sp.parentNode, cs = getComputedStyle(bt);
+    /* 4 px breathing room on each side keeps the label clear of the pill's rounded ends */
+    return Math.max(0, bt.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 8);
+  }
+  /* measure in the active-tab weight (600) so switching tabs never clips a label */
+  for(var wj=0; wj<labels.length; wj++) labels[wj].style.fontWeight = '600';
+  var k = 1;
+  for(var t=0; t<labels.length; t++){
+    var a = avail(labels[t]);
+    if(a > 0 && labels[t].scrollWidth > a) k = Math.min(k, a / labels[t].scrollWidth);
+  }
+  var fs = (k < 1) ? Math.max(base * 0.70, base * k * 0.985) : base;
+  for(var m=0; m<labels.length; m++) labels[m].style.fontSize = fs.toFixed(2) + 'px';
+  /* second pass for fonts wider than measured: per-label shrink only if needed */
+  for(var n=0; n<labels.length; n++){
+    var cur = fs;
+    while(cur > 6 && avail(labels[n]) > 0 && labels[n].scrollWidth > avail(labels[n])){
+      cur -= 0.2;
+      labels[n].style.fontSize = cur.toFixed(2) + 'px';
+    }
+    labels[n].style.fontWeight = '';
+  }
+}
+window.sbFitTabLabels = sbFitTabLabels;
 function setLang(l){
   if(!I18N[l]) return;
   LANG = l;
@@ -4991,6 +5107,7 @@ function showTab(name){
   document.querySelectorAll('.tabbar button').forEach(function(b){
     b.classList.toggle('active', b.dataset.tab===name);
   });
+  try{ if(typeof sbFitTabLabels === 'function') sbFitTabLabels(); }catch(e){}
   if(window._sbSyncPill) window._sbSyncPill();
   window.scrollTo(0,0);
   if(name === 'browse' && browseMode === 'list' && !browseLoaded) loadBrowseList(0);
@@ -5528,6 +5645,7 @@ if(el('repoFilterBtn')){
     Array.prototype.forEach.call(document.querySelectorAll('.tabbar button[data-tab]'), function(b){
       b.classList.toggle('active', b.getAttribute('data-tab') === tabKey);
     });
+    try{ if(typeof sbFitTabLabels === 'function') sbFitTabLabels(); }catch(e){}
     if(typeof window._sbSyncPill === 'function') window._sbSyncPill();
   }
   var _updSeg = 'avail';
@@ -7094,6 +7212,65 @@ function sbExtendAppCert(a, b){
   });
 }
 window.sbExtendAppCert = sbExtendAppCert;
+/* #129: My Apps search + 3 filter pills (Minis #98 parity). The query and
+   filter are kept outside S so a state refresh never clears the user's
+   choice; item indexes still point into S.apps for every action handler. */
+var _appSearch = '';
+var _appFilter = 'all';
+function sbAppHasUpdate(a){
+  if(!a) return false;
+  var keys = ['hasUpdate','has_update','updateAvailable','update_available','upd'];
+  for(var i=0;i<keys.length;i++){
+    var v = a[keys[i]];
+    if(v && v !== '0' && v !== 'false') return true;
+  }
+  if(a.update && a.update !== '0' && a.update !== 'false') return true;
+  if(a.u && a.u !== '0' && a.u !== 'false') return true;
+  if(a.new_version && (!a.v || String(a.new_version) !== String(a.v))) return true;
+  if(a.latest && (!a.v || String(a.latest) !== String(a.v))) return true;
+  return false;
+}
+window.sbAppHasUpdate = sbAppHasUpdate;
+function sbAppMatches(a){
+  if(!a) return false;
+  var q = String(_appSearch || '').trim().toLowerCase();
+  if(q){
+    var hay = [a.n, a.name, a.b, a.bundle, a.aid, a.apple_id, a.appleId, a.profile, a.prof, a.team, a.source, a.src, a.v, a.version, a.t]
+      .filter(function(x){ return x !== undefined && x !== null && x !== ''; }).join(' ').toLowerCase();
+    var parts = q.split(/\s+/).filter(Boolean);
+    for(var i=0;i<parts.length;i++){ if(hay.indexOf(parts[i]) < 0) return false; }
+  }
+  if(_appFilter === 'upd') return sbAppHasUpdate(a);
+  if(_appFilter === 'exp'){
+    var cs = sbAppCertState(a);
+    return !!(cs && cs.known && (cs.expired || cs.soon));
+  }
+  return true;
+}
+window.sbAppMatches = sbAppMatches;
+function resetAppFilters(){
+  _appSearch = '';
+  _appFilter = 'all';
+  var inp = el('appSearch');
+  if(inp) inp.value = '';
+  renderApps();
+}
+window.resetAppFilters = resetAppFilters;
+function sbSyncAppFilterUI(hasVisible){
+  var inp = el('appSearch');
+  if(inp && inp.value !== _appSearch) inp.value = _appSearch;
+  var clr = el('appSearchClear');
+  if(clr) clr.classList.toggle('hidden', !_appSearch);
+  var pills = document.querySelectorAll('#appFilters .sbAppFilter');
+  for(var i=0;i<pills.length;i++){
+    var on = (pills[i].getAttribute('data-af') || 'all') === _appFilter;
+    pills[i].classList.toggle('on', on);
+    pills[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  var ec = el('appEmptyCard');
+  if(ec) ec.classList.toggle('hidden', !(S.apps && S.apps.length && !hasVisible));
+}
+window.sbSyncAppFilterUI = sbSyncAppFilterUI;
 function renderApps(){
   var pill = el('updPill');
   if(window._ghAvail && window._ghAvail.has_update){
@@ -7112,11 +7289,18 @@ function renderApps(){
       : T('noUpdates');
   }
   var box = el('appsList');
+  var visible = [];
+  for(var vi=0; vi<(S.apps || []).length; vi++){
+    if(sbAppMatches(S.apps[vi])) visible.push({a: S.apps[vi], i: vi});
+  }
   if(!S.apps.length){
     box.innerHTML = '<div class="card"><div class="empty">'+esc(T('noApps'))+'<br>'+esc(T('noAppsHint'))+'</div></div>';
+  } else if(!visible.length){
+    box.innerHTML = '';
   } else {
     var html = '';
-    S.apps.forEach(function(a, i){
+    visible.forEach(function(item){
+      var a = item.a, i = item.i;
       var hasExp = !!a.e && !isNaN(Date.parse(a.e));
       var sub = a.t || (a.v ? 'v'+a.v : '') || esc(a.b||'');
       var cd = hasExp ? '<span class="appsub cdline" data-exp="'+esc(a.e)+'" style="display:block"></span>' : '';
@@ -7293,6 +7477,7 @@ function renderApps(){
       });
     });
   }
+  sbSyncAppFilterUI(visible.length > 0);
   var left = (S.ids && typeof S.ids.l === 'number') ? S.ids.l : Math.max(0, 10 - S.apps.length);
   var lim = (S.ids && S.ids.n) || 10;
   var used = (S.ids && typeof S.ids.u === 'number') ? S.ids.u : (lim - left);
@@ -7310,6 +7495,43 @@ function renderApps(){
   }
   tickCountdowns();
 }
+/* #129: wire the My Apps search field, its clear button and the 3 filter pills once */
+(function(){
+  var inp = el('appSearch');
+  if(inp && !inp.dataset.bound){
+    inp.dataset.bound = '1';
+    inp.addEventListener('input', function(){
+      _appSearch = inp.value || '';
+      renderApps();
+    });
+    inp.addEventListener('keydown', function(ev){
+      if(ev.key === 'Escape'){ ev.preventDefault(); resetAppFilters(); }
+    });
+  }
+  var clr = el('appSearchClear');
+  if(clr && !clr.dataset.bound){
+    clr.dataset.bound = '1';
+    clr.addEventListener('click', function(){
+      _appSearch = '';
+      if(inp){ inp.value = ''; try{ inp.focus(); }catch(e){} }
+      renderApps();
+    });
+  }
+  var pills = document.querySelectorAll('#appFilters .sbAppFilter');
+  for(var i=0;i<pills.length;i++){
+    if(pills[i].dataset.bound) continue;
+    pills[i].dataset.bound = '1';
+    pills[i].addEventListener('click', function(){
+      _appFilter = this.getAttribute('data-af') || 'all';
+      renderApps();
+    });
+  }
+  var rb = el('appResetFilterBtn');
+  if(rb && !rb.dataset.bound){
+    rb.dataset.bound = '1';
+    rb.addEventListener('click', resetAppFilters);
+  }
+})();
 /* ---------- Expiry countdown (2026-11-12, win-icons): ticks every
    second over all visible cards. Expiry is UTC; the "until" label
    is shown in the phone's local time. Teal normally, amber under
@@ -8019,6 +8241,7 @@ function applyTabVisibility(){
       }
     }
   });
+  try{ if(typeof sbFitTabLabels === 'function') sbFitTabLabels(); }catch(e){}
 }
 applyTabVisibility();
 el('resetBtn').addEventListener('click', function(){
@@ -8150,10 +8373,7 @@ if(!S.loaded){ refreshState(); }
         var sv = ics[ii].querySelector('svg');
         if(sv){ var ssz = Math.round(21 * ts); sv.style.width = ssz + 'px'; sv.style.height = ssz + 'px'; sv.style.flex = '0 0 ' + ssz + 'px'; }
       }
-      var lbls = barOuter.querySelectorAll('button span:last-child');
-      for(var li=0; li<lbls.length; li++){
-        lbls[li].style.fontSize = (9.5 * ts).toFixed(1) + 'px';
-      }
+      if(typeof sbFitTabLabels === 'function') sbFitTabLabels();
     }
     if(barOuter){
       var a = gl / 100;
@@ -8244,7 +8464,7 @@ if(!S.loaded){ refreshState(); }
         syncPill();
       }
     }, {passive:true});
-    window.addEventListener('resize', function(){ syncPill(); });
+    window.addEventListener('resize', function(){ syncPill(); if(typeof sbFitTabLabels === 'function') sbFitTabLabels(); });
     window.addEventListener('pageshow', function(){ requestAnimationFrame(function(){ syncPill(); }); });
     setTimeout(function(){ syncPill(); }, 40);
     setTimeout(function(){ syncPill(); }, 250);
