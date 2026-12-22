@@ -570,6 +570,49 @@ html[data-storeview] #browseChrome{display:none!important}
   .sbLocalAniUrl span{ min-width:0; overflow-wrap:anywhere; }
   .sbLocalAniCard .note.ok{ color:#86efac; }
   .sbLocalAniCard .note.err{ color:#fca5a5; }
+  /* #124: My Apps certificate state — <= 3 days warning, expired failure, one-tap «Продовжити». */
+  .appcert-badge{ display:inline-flex; align-items:center; gap:5px; max-width:100%; padding:3px 9px; border-radius:999px;
+    font-size:11px; font-weight:700; line-height:1.2; margin-top:5px;
+    background:rgba(255,255,255,.06); border:1px solid transparent; box-sizing:border-box; }
+  .appcert-badge .sb-svg{ width:12px; height:12px; flex:0 0 12px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .appcert-badge.warn{ color:#fde68a; background:rgba(245,158,11,.18); border-color:rgba(251,191,36,.55); }
+  .appcert-badge.fail{ color:#fecaca; background:rgba(239,68,68,.20); border-color:rgba(248,113,113,.60); }
+  .appcard.cert-warn{ border:1px solid rgba(251,191,36,.55); box-shadow:0 0 0 1px rgba(251,191,36,.20), 0 6px 18px rgba(245,158,11,.10); }
+  .appcard.cert-fail{ border:1px solid rgba(248,113,113,.65); box-shadow:0 0 0 1px rgba(248,113,113,.22), 0 6px 18px rgba(239,68,68,.12); }
+  .appextend{ display:flex; margin-top:10px; min-width:0; }
+  .appextend button{ flex:1 1 100%; min-height:40px; margin:0; padding:8px 10px; border-radius:12px;
+    display:inline-flex; align-items:center; justify-content:center; gap:7px;
+    font-size:13px; font-weight:700; color:#fff; cursor:pointer; font-family:inherit; }
+  .appextend button.warn{ background:linear-gradient(180deg,#f59e0b,#b45309); border:1px solid rgba(253,230,138,.6); }
+  .appextend button.fail{ background:linear-gradient(180deg,#ef4444,#b91c1c); border:1px solid rgba(254,202,202,.55); }
+  .appextend button:disabled{ opacity:.55; cursor:default; }
+  .appextend button svg.sb-svg{ width:14px; height:14px; flex:0 0 14px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  /* #124: compact glass Anisette servers check + quick result pills (1-tap select). */
+  .sbAniPingCard{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0 0; padding:8px 10px; border-radius:18px;
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.13);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); min-width:0; box-sizing:border-box; }
+  .sbAniPingBtn{ display:inline-flex; align-items:center; gap:6px; flex:0 1 auto; min-width:0; min-height:36px; margin:0; padding:7px 12px; border-radius:999px;
+    font-family:inherit; font-size:13px; font-weight:700; color:#e2e8f0; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16); cursor:pointer; }
+  .sbAniPingBtn .sb-svg{ width:14px; height:14px; flex:0 0 14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .sbAniPingBtn:disabled{ opacity:.55; cursor:default; }
+  .sbAniPingSum{ display:inline-flex; align-items:center; gap:5px; flex:0 1 auto; min-width:0; margin-left:auto; min-height:36px; padding:6px 11px; border-radius:999px;
+    font-family:inherit; font-size:12.5px; font-weight:700; color:#bfdbfe; background:rgba(59,130,246,.16); border:1px solid rgba(96,165,250,.42); cursor:pointer; white-space:nowrap; }
+  .sbAniPingSum.ok{ color:#86efac; background:rgba(34,197,94,.16); border-color:rgba(74,222,128,.5); }
+  .sbAniPingSum.warn{ color:#fde68a; background:rgba(245,158,11,.16); border-color:rgba(251,191,36,.5); }
+  .sbAniPingSum.fail{ color:#fca5a5; background:rgba(239,68,68,.16); border-color:rgba(248,113,113,.5); }
+  .sbAniPingSum.hidden{ display:none; }
+  .sbAniPingList{ flex:1 1 100%; display:flex; flex-wrap:wrap; gap:6px; min-width:0; margin-top:2px; }
+  .sbAniPingList.hidden{ display:none; }
+  .sbAniPingPill{ display:inline-flex; align-items:center; gap:5px; max-width:100%; min-width:0; min-height:30px; padding:4px 9px; border-radius:999px;
+    font-family:inherit; font-size:11.5px; font-weight:700; line-height:1.2; border:1px solid transparent; box-sizing:border-box; }
+  button.sbAniPingPill{ cursor:pointer; }
+  .sbAniPingPill .sb-svg{ width:11px; height:11px; flex:0 0 11px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+  .sbAniPingPill .n{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sbAniPingPill .m{ flex-shrink:0; opacity:.85; }
+  .sbAniPingPill.ok{ color:#86efac; background:rgba(34,197,94,.13); border-color:rgba(74,222,128,.42); }
+  .sbAniPingPill.fail{ color:#fca5a5; background:rgba(239,68,68,.10); border-color:rgba(248,113,113,.32); opacity:.85; }
+  .sbAniPingPill.active{ box-shadow:0 0 0 1.5px rgba(96,165,250,.7); }
+  .sbAniPingPill .cur{ color:#93c5fd; flex-shrink:0; }
 </style>
 </head>
 <body>
@@ -715,6 +758,15 @@ html[data-storeview] #browseChrome{display:none!important}
         <div id="beCard2"></div>
         <div id="sign63Card" style="margin-top:8px"></div>
         <button class="row" id="anisetteQuickRow" style="margin-top:8px"><span style="display:inline-flex;align-items:center;gap:10px"><svg class="sb-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>Anisette<br><span class="meta" id="anisetteQuickVal">—</span></span></span><span>›</span></button>
+        <!-- #124: compact glass «Перевірити сервери» right beside the Anisette row (summary + live/fail pills, 1-tap select) -->
+        <div class="sbAniPingCard" id="sbAniPingCard">
+          <button type="button" class="sbAniPingBtn" id="sbAniPingBtn" aria-label="Перевірити сервери" title="Перевірити сервери">
+            <svg class="sb-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.36-6.36"/><polyline points="21 3 21 9 15 9"/><path d="M21 12a9 9 0 0 1-15.36 6.36"/><polyline points="3 21 3 15 9 15"/></svg>
+            <span id="sbAniPingLbl" data-i18n="aniPingBtn">Перевірити сервери</span>
+          </button>
+          <button type="button" class="sbAniPingSum hidden" id="sbAniPingSum" aria-expanded="false" aria-label="Результати перевірки серверів"></button>
+          <div class="sbAniPingList hidden" id="sbAniPingList" role="list"></div>
+        </div>
         <!-- #119: built-in local (own) Anisette server in the SwiptermKit Linux machine -->
         <div class="card sbLocalAniCard hidden" id="sbLocalAniCard">
           <div style="display:flex;align-items:center;gap:8px;min-width:0">
@@ -1077,7 +1129,7 @@ html[data-storeview] #browseChrome{display:none!important}
   <div class="ob-top">
     <button class="ob-back hidden" id="obBackBtn" aria-label="Back">‹</button>
     <div class="ob-dots" id="obDots"></div>
-    <button id="obCopyLogBtn" style="position:absolute;right:0;background:none;border:none;color:rgba(255,255,255,.7);font-size:12px;font-weight:600;padding:4px 8px;cursor:pointer">📋 Лог</button>
+    <button id="obCopyLogBtn" style="position:absolute;right:0;display:inline-flex;align-items:center;gap:5px;background:none;border:none;color:rgba(255,255,255,.7);font-family:inherit;font-size:12px;font-weight:600;padding:4px 8px;cursor:pointer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:14px;height:14px"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M9 12h6"/><path d="M9 16h4"/></svg><span data-i18n="obLogBtn">Лог</span></button>
   </div>
   <div class="ob-body" id="obBody"></div>
   <div class="ob-foot" id="obFoot"></div>
@@ -1509,7 +1561,7 @@ en: {
   copyBotLogLbl:"Copy Log (bot.log)", obSetupLbl:"Initial Setup",
   catLbl:"Category:", catAll:"🌐 All categories", installToLbl:"Install to:",
   otaManifestLbl:"OTA install (manifest)",
-  copyLogBtn:"Copy log", logCopied:"📋 Log copied", copyFailed:"Copy failed",
+  copyLogBtn:"Copy log", logCopied:"Log copied", copyFailed:"Copy failed",
   checkingBtn:"Checking...", copiedOkBtn:"✅ Copied!",
   autoAppsStatus:"Apps status", autoNoSrc:"no source", autoDue:"due now",
   autoLogTitle:"Auto-refresh log", autoQuickInt:"Quick check interval",
@@ -1702,7 +1754,7 @@ uk: {
   copyBotLogLbl:"Копіювати лог (bot.log)", obSetupLbl:"Початкове налаштування (Setup)",
   catLbl:"Категорія:", catAll:"🌐 Усі категорії", installToLbl:"Встановити куди:",
   otaManifestLbl:"OTA встановлення (manifest)",
-  copyLogBtn:"Копіювати лог", logCopied:"📋 Лог скопійовано", copyFailed:"Не вдалося скопіювати",
+  copyLogBtn:"Копіювати лог", logCopied:"Лог скопійовано", copyFailed:"Не вдалося скопіювати",
   checkingBtn:"Перевіряю...", copiedOkBtn:"✅ Скопійовано!",
   autoAppsStatus:"Статус додатків", autoNoSrc:"без джерела", autoDue:"час оновити",
   autoLogTitle:"Журнал автооновлення", autoQuickInt:"Швидкий інтервал перевірки",
@@ -1895,7 +1947,7 @@ ru: {
   copyBotLogLbl:"Копировать лог (bot.log)", obSetupLbl:"Начальная настройка (Setup)",
   catLbl:"Категория:", catAll:"🌐 Все категории", installToLbl:"Установить куда:",
   otaManifestLbl:"OTA установка (manifest)",
-  copyLogBtn:"Копировать лог", logCopied:"📋 Лог скопирован", copyFailed:"Не удалось скопировать",
+  copyLogBtn:"Копировать лог", logCopied:"Лог скопирован", copyFailed:"Не удалось скопировать",
   checkingBtn:"Проверяю...", copiedOkBtn:"✅ Скопировано!",
   autoAppsStatus:"Статус приложений", autoNoSrc:"без источника", autoDue:"пора обновить",
   autoLogTitle:"Журнал автообновления", autoQuickInt:"Быстрый интервал проверки",
@@ -2088,7 +2140,7 @@ de: {
   copyBotLogLbl:"Log kopieren (bot.log)", obSetupLbl:"Ersteinrichtung (Setup)",
   catLbl:"Kategorie:", catAll:"🌐 Alle Kategorien", installToLbl:"Installieren in:",
   otaManifestLbl:"OTA-Installation (Manifest)",
-  copyLogBtn:"Log kopieren", logCopied:"📋 Log kopiert", copyFailed:"Kopieren fehlgeschlagen",
+  copyLogBtn:"Log kopieren", logCopied:"Log kopiert", copyFailed:"Kopieren fehlgeschlagen",
   checkingBtn:"Prüfe...", copiedOkBtn:"✅ Kopiert!",
   autoAppsStatus:"App-Status", autoNoSrc:"keine Quelle", autoDue:"fällig",
   autoLogTitle:"Auto-Refresh-Protokoll", autoQuickInt:"Schnellintervall",
@@ -2290,6 +2342,51 @@ de: {
     for (var k in X[l]) { if (I18N[l][k] == null) I18N[l][k] = X[l][k]; }
   }
 })();
+/* #124 strings: Anisette servers check + certificate highlight (same keys as Minis). */
+(function(){
+  var X = {
+    uk: {
+      aniPingBtn:"Перевірити сервери", aniPingChecking:"Перевіряю…",
+      aniPingSummary:"%s / %s живих", aniPingListAria:"Результати перевірки серверів",
+      aniPingLocal:"Локальний", aniPingFail:"не відповідає", aniPingMs:"мс",
+      aniPingSelected:"Обрано сервер: %s",
+      extendCertBtn:"Продовжити", extCertStarted:"Продовжую сертифікат",
+      certExpiredText:"Прострочений", certExpiringText:"Спливає · %s дн.",
+      obLogBtn:"Лог"
+    },
+    ru: {
+      aniPingBtn:"Проверить серверы", aniPingChecking:"Проверяю…",
+      aniPingSummary:"%s / %s живых", aniPingListAria:"Результаты проверки серверов",
+      aniPingLocal:"Локальный", aniPingFail:"не отвечает", aniPingMs:"мс",
+      aniPingSelected:"Выбран сервер: %s",
+      extendCertBtn:"Продлить", extCertStarted:"Продлеваю сертификат",
+      certExpiredText:"Просрочен", certExpiringText:"Истекает · %s дн.",
+      obLogBtn:"Лог"
+    },
+    en: {
+      aniPingBtn:"Check servers", aniPingChecking:"Checking…",
+      aniPingSummary:"%s / %s alive", aniPingListAria:"Anisette server check results",
+      aniPingLocal:"Local", aniPingFail:"unreachable", aniPingMs:"ms",
+      aniPingSelected:"Server selected: %s",
+      extendCertBtn:"Extend", extCertStarted:"Extending the certificate",
+      certExpiredText:"Expired", certExpiringText:"Expires soon · %s days",
+      obLogBtn:"Log"
+    },
+    de: {
+      aniPingBtn:"Server prüfen", aniPingChecking:"Prüfe…",
+      aniPingSummary:"%s / %s erreichbar", aniPingListAria:"Ergebnisse der Anisette-Serverprüfung",
+      aniPingLocal:"Lokal", aniPingFail:"nicht erreichbar", aniPingMs:"ms",
+      aniPingSelected:"Server gewählt: %s",
+      extendCertBtn:"Verlängern", extCertStarted:"Zertifikat wird verlängert",
+      certExpiredText:"Abgelaufen", certExpiringText:"Läuft bald ab · %s Tage",
+      obLogBtn:"Log"
+    }
+  };
+  for (var l in X) {
+    if (!I18N[l]) I18N[l] = {};
+    for (var k in X[l]) { if (I18N[l][k] == null) I18N[l][k] = X[l][k]; }
+  }
+})();
 try{
   var _cs = localStorage.getItem('sidebot_cached_state');
   if(_cs){ var _cp = JSON.parse(_cs); if(_cp && typeof _cp === 'object'){ for(var _ck in _cp){ S[_ck] = _cp[_ck]; } } }
@@ -2321,6 +2418,7 @@ function applyI18n(){
     n.setAttribute('placeholder', T(n.getAttribute('data-i18n-ph')));
   });
   try{ if(typeof window.sbLocalAniRender === 'function') window.sbLocalAniRender(); }catch(e){}
+  try{ if(typeof window.sbAniPingRender === 'function') window.sbAniPingRender(); }catch(e){}
   if(window._sbSyncPill) requestAnimationFrame(window._sbSyncPill);
 }
 function setLang(l){
@@ -2540,6 +2638,8 @@ function applyState(st){
   }
   if(typeof st.anisette_url === 'string') S.anisette_url = st.anisette_url;
   if(st.anisette_probe && typeof st.anisette_probe === 'object') S.anisette_probe = st.anisette_probe;
+  /* #124: last Anisette servers check (results + summary) survives state refreshes */
+  if(st.anisette_ping && typeof st.anisette_ping === 'object') S.anisette_ping = st.anisette_ping;
   /* #119: built-in local Anisette status (the .ipa reports it; rootshell has none) */
   if(st.local_anisette && typeof st.local_anisette === 'object') S.local_anisette = st.local_anisette;
   else if(st.minis === false) S.local_anisette = null;
@@ -6283,6 +6383,154 @@ try{ window.sidebotIconFail = sidebotIconFail; }catch(e){}
   if(f) f.style.display = 'flex';
   img.remove();
 }
+/* #124: fast Anisette servers check — summary «X / Y живих» and live/fail
+   pills in a compact glass bar right beside the Anisette row in Settings.
+   Tapping a live pill makes that server active (set_anisette). */
+function sbAniPingListHtml(p){
+  var cur = String(S.anisette_url || '').replace(/\/+$/, '');
+  return (p.results || []).map(function(x){
+    var u = String(x.url || '');
+    var on = !!cur && u.replace(/\/+$/, '') === cur;
+    var ok = !!x.ok;
+    var nm = x.local ? T('aniPingLocal') : String(x.name || u.replace(/^https?:\/\//, '').replace(/\/+$/, ''));
+    var meta = ok ? (String(x.ms || 0) + ' ' + T('aniPingMs')) : T('aniPingFail');
+    var cls = 'sbAniPingPill ' + (ok ? 'ok' : 'fail') + (on ? ' active' : '');
+    var ico = ok
+      ? '<svg class="sb-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 12 10 18 20 6"/></svg>'
+      : '<svg class="sb-svg" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>';
+    var inner = ico + '<span class="n">' + esc(nm) + '</span><span class="m">' + esc(meta) + '</span>'
+      + (on ? '<span class="cur">· ' + esc(T('activeNow')) + '</span>' : '');
+    if(ok){
+      return '<button type="button" class="' + cls + '" role="listitem" data-ani-ping-url="' + esc(u) + '" aria-label="' + esc(nm + ' · ' + meta) + '">' + inner + '</button>';
+    }
+    return '<span class="' + cls + '" role="listitem">' + inner + '</span>';
+  }).join('');
+}
+function renderAniPing(){
+  var btn = el('sbAniPingBtn'), lbl = el('sbAniPingLbl'), sum = el('sbAniPingSum'), list = el('sbAniPingList');
+  if(!btn || !sum || !list) return;
+  var busy = !!S._aniPingBusy;
+  btn.disabled = busy;
+  btn.setAttribute('aria-label', T('aniPingBtn'));
+  btn.setAttribute('title', T('aniPingBtn'));
+  if(lbl) lbl.textContent = busy ? T('aniPingChecking') : T('aniPingBtn');
+  var p = S.anisette_ping || null;
+  if(p && Array.isArray(p.results) && p.results.length){
+    var n = Number(p.count_ok) || 0, tot = p.results.length;
+    sum.textContent = T('aniPingSummary', n, tot);
+    sum.setAttribute('aria-label', T('aniPingListAria'));
+    sum.classList.remove('hidden', 'ok', 'warn', 'fail');
+    sum.classList.add(n === tot && tot > 0 ? 'ok' : (n > 0 ? 'warn' : 'fail'));
+    sum.setAttribute('aria-expanded', S._aniPingOpen ? 'true' : 'false');
+    list.innerHTML = sbAniPingListHtml(p);
+    list.classList.toggle('hidden', !S._aniPingOpen);
+    list.querySelectorAll('button[data-ani-ping-url]').forEach(function(b){
+      b.addEventListener('click', function(){ sbAniPingPick(b.getAttribute('data-ani-ping-url') || ''); });
+    });
+  } else {
+    sum.classList.add('hidden');
+    list.classList.add('hidden');
+    list.innerHTML = '';
+  }
+}
+window.sbAniPingRender = renderAniPing;
+window.renderAniPing = renderAniPing;
+function sbAniPingPick(u){
+  if(!u || S._aniPingPicking) return;
+  S._aniPingPicking = true;
+  apiCmd({action:'set_anisette', url:u}, 12000).then(function(r){
+    S._aniPingPicking = false;
+    if(r && r.ok){
+      if(r.state) applyState(r.state);
+      if(S.anisette_ping){
+        var nu = String(u).replace(/\/+$/, '');
+        (S.anisette_ping.results || []).forEach(function(x){ x.active = (String(x.url || '').replace(/\/+$/, '') === nu); });
+        S.anisette_ping.active = u;
+      }
+      if(el('anisetteQuickVal')) el('anisetteQuickVal').textContent = String(u).replace(/^https?:\/\//, '');
+      renderAniPing();
+      toast(T('aniPingSelected', String(u).replace(/^https?:\/\//, '')));
+    } else {
+      toast((r && (r.text || r.error)) || T('failed'), true);
+    }
+  }).catch(function(){ S._aniPingPicking = false; toast(T('noConnection'), true); });
+}
+window.sbAniPingPick = sbAniPingPick;
+function sbRunAniPing(){
+  if(S._aniPingBusy) return;
+  S._aniPingBusy = true;
+  renderAniPing();
+  toast(T('aniPingChecking'));
+  apiCmd({action:'anisette_ping_all'}, 15000).then(function(r){
+    S._aniPingBusy = false;
+    if(r && Array.isArray(r.results)){
+      var _pd = Object.assign({}, r); delete _pd.state;
+      S.anisette_ping = _pd;
+      S._aniPingOpen = true;
+      if(r.state) applyState(r.state); else renderAniPing();
+      if(r.ok === false){ toast((r && r.text) || T('failed'), true); }
+      else { toast(T('aniPingSummary', Number(r.count_ok) || 0, r.results.length), !(Number(r.count_ok) > 0)); }
+    } else {
+      renderAniPing();
+      toast((r && (r.text || r.error)) || T('failed'), true);
+    }
+  }).catch(function(){
+    S._aniPingBusy = false;
+    renderAniPing();
+    toast(T('noConnection'), true);
+  });
+}
+window.sbRunAniPing = sbRunAniPing;
+(function(){
+  var pb = el('sbAniPingBtn');
+  if(pb && !pb.dataset.bound){
+    pb.dataset.bound = '1';
+    pb.addEventListener('click', sbRunAniPing);
+  }
+  var ps = el('sbAniPingSum');
+  if(ps && !ps.dataset.bound){
+    ps.dataset.bound = '1';
+    ps.addEventListener('click', function(){
+      S._aniPingOpen = !S._aniPingOpen;
+      renderAniPing();
+    });
+  }
+})();
+/* #124: certificate state of an installed app — expired or expiring within
+   3 days (then the My Apps card is highlighted and offers «Продовжити»). */
+function sbAppCertState(a){
+  if(!a || !a.e) return {known: false};
+  var ms = Date.parse(a.e);
+  if(isNaN(ms)) return {known: false};
+  var rem = ms - Date.now();
+  if(rem <= 0) return {known: true, expired: true, soon: false, days: 0, rem: rem};
+  var days = Math.ceil(rem / 86400000);
+  return {known: true, expired: false, soon: days <= 3, days: days, rem: rem};
+}
+window.sbAppCertState = sbAppCertState;
+/* #124: one-tap certificate extension on a My Apps card. SideBot.ipa re-signs
+   the app in place: a container guest with the stored certificate, a phone
+   app from its .ipa (resign) — the same route the app's own 7-day expiry uses. */
+function sbExtendAppCert(a, b){
+  if(!a || !a.b) return;
+  var nm = a.n || a.b;
+  if(b) b.disabled = true;
+  toast(T('extCertStarted') + ' · ' + nm);
+  apiCmd({action:'resign', bundle:a.b}, 30000).then(function(r){
+    if(b) b.disabled = false;
+    if(r && r.job && (r.status === 'started' || r.status === 'chat')){
+      startJobPoll(r.job, r.text || T('extCertStarted'), 'refresh');
+      return;
+    }
+    if(r && r.state) applyState(r.state);
+    if(r && r.ok === false){ toast((r && (r.text || r.error)) || T('failed'), true); return; }
+    toast((r && r.text) || T('done'));
+  }).catch(function(){
+    if(b) b.disabled = false;
+    toast(T('noConnection'), true);
+  });
+}
+window.sbExtendAppCert = sbExtendAppCert;
 function renderApps(){
   var pill = el('updPill');
   if(window._ghAvail && window._ghAvail.has_update){
@@ -6309,6 +6557,15 @@ function renderApps(){
       var hasExp = !!a.e && !isNaN(Date.parse(a.e));
       var sub = a.t || (a.v ? 'v'+a.v : '') || esc(a.b||'');
       var cd = hasExp ? '<span class="appsub cdline" data-exp="'+esc(a.e)+'" style="display:block"></span>' : '';
+      /* #124: certificate highlight — expired or expiring within 3 days. */
+      var _cs = sbAppCertState(a);
+      var _csWarn = !!(_cs.known && (_cs.expired || _cs.soon) && !a.disabled);
+      var certBadgeHtml = (_cs.known && (_cs.expired || _cs.soon))
+        ? ('<span class="appcert-badge ' + (_cs.expired ? 'fail' : 'warn') + '"><svg class="sb-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 4v6c0 5.5-3.4 9.7-8 11-4.6-1.3-8-5.5-8-11V6l8-4z"/><path d="M12 8v5"/><line x1="12" y1="16.5" x2="12.01" y2="16.5"/></svg><span>' + esc(_cs.expired ? T('certExpiredText') : T('certExpiringText', _cs.days)) + '</span></span>')
+        : '';
+      var certExtendBtn = _csWarn
+        ? ('<div class="appextend"><button type="button" class="appq-extend ' + (_cs.expired ? 'fail' : 'warn') + '" data-cmd="extend"><svg class="sb-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 4v6c0 5.5-3.4 9.7-8 11-4.6-1.3-8-5.5-8-11V6l8-4z"/><path d="M9 12l2 2 4-4"/></svg><span>' + esc(T('extendCertBtn')) + '</span></button></div>')
+        : '';
       /* Real icon (2026-11-16): /appicon/<bundle>.png?t=<launch token>
          is served by the bot from the IPA it keeps. When that 404s the
          page retries the catalog's iconURL (a.i, loaded from the
@@ -6328,14 +6585,15 @@ function renderApps(){
         return pb === a.b || pb.indexOf(a.b + '.') === 0;
       });
       var onPhoneMark = (Array.isArray(window._phoneBundles)) ? (_onPhone ? ' <span class="badge" style="color:#30d158">📱✓</span>' : ' <span class="badge" style="opacity:.5">—</span>') : ' <span class="badge">✓</span>';
-      html += '<div class="appcard"'+(a.disabled?' style="opacity:.72"':'')+'><button class="apphead" data-i="'+i+'">'
+      html += '<div class="appcard' + (_csWarn ? (_cs.expired ? ' cert-fail' : ' cert-warn') : '') + '"'+(a.disabled?' style="opacity:.72"':'')+'><button class="apphead" data-i="'+i+'">'
         + '<img class="appicon" src="'+esc(icUrl)+'" data-alt="'+esc(a.i||'')+'" alt="" onerror="sidebotIconFail(this)">'
         + '<span class="appicon appicon-fallback" style="display:none">✦</span>'
         + '<span style="min-width:0;flex:1"><span class="appname">'+esc(a.n||a.b)+onPhoneMark+'</span>'
         + '<span class="appsub" style="display:block">'+sub+'</span>'
         + (a.aid ? '<span class="appsub" style="display:block;color:#38bdf8;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(a.aid)+(a.team?(' · '+esc(a.team)):'')+'</span>' : '')
-        + cd+'</span>'
+        + cd+certBadgeHtml+'</span>'
         + expPillHtml + '</button>'
+        + certExtendBtn
         + '<div class="actgrid hidden" id="acts-'+i+'">'
         + (a.disabled
             ? '<button data-cmd="reactivate" style="grid-column:1/-1;background:rgba(48,209,88,.18);border-color:rgba(48,209,88,.45);color:#4ade80"><svg class="sb-svg" style="stroke:#4ade80" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg><span>'+esc(T('reactivateBtn'))+'</span></button>'
@@ -6462,6 +6720,13 @@ function renderApps(){
             send({action:'delete_app', bundle:a.b, remove_only:true});
           }, null, true);
         }
+      });
+    });
+    box.querySelectorAll('.appextend button[data-cmd="extend"]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var card = b.closest('.appcard');
+        var idx = +card.querySelector('.apphead').dataset.i;
+        sbExtendAppCert(S.apps[idx], b);
       });
     });
   }
@@ -6816,6 +7081,7 @@ function localAniPoll(maxTries){
 })();
 function renderSettings(){
   try{ renderLocalAniCard(); }catch(e){}
+  try{ renderAniPing(); }catch(e){}
   renderBackend(el('beCard2'));
   /* Language (2026-11-16): persisted in miniapp_settings.json by the
      bot; the change re-renders every string on this page at once. */

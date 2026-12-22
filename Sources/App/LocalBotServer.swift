@@ -2407,11 +2407,159 @@ final class LocalBotServer {
         case "local_anisette_stop":
             return await LocalAnisetteService.shared.stopAction()
 
+        // #124: fast parallel check of the live Anisette servers for Settings → «Перевірити сервери»
+        // (2.5 s timeout, 10 s memory cache, force resets). Same reply shape as Minis.
+        case "anisette_ping_all":
+            return await anisettePingAll(force: flag(body, "force"))
+
         default:
             return ["ok": false,
                     "text": L10n.t("Локальний бекенд не вміє дію «\(action)». Вона доступна лише на зовнішньому сервері SideBot.",
                                    "The local backend does not implement “\(action)”. That action is only available on an external SideBot server.")]
         }
+    }
+
+    // MARK: Anisette servers check (#124)
+
+    /// 10 s memory cache of the last `anisette_ping_all` answer, keyed by the active server URL.
+    private static let aniPingLock = NSLock()
+    private static var aniPingCache: (at: Date, active: String, data: [String: Any])?
+
+    private struct AniPingRow {
+        let name: String
+        let url: String
+        let ok: Bool
+        let ms: Int
+        let local: Bool
+        let active: Bool
+        let why: String
+
+        var dict: [String: Any] {
+            ["name": name, "url": url, "ok": ok, "ms": ms, "local": local, "active": active, "why": why]
+        }
+    }
+
+    /// One `GET <url>/v3/client_info` within the timeout: alive only on HTTP 200 with a non-empty JSON object.
+    /// Never throws and never waits past the timeout (the race task ends it with `timeout`).
+    private static func pingAnisetteOnce(_ url: String, timeout: TimeInterval) async -> (ok: Bool, ms: Int, why: String) {
+        let started = Date()
+        var base = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        while base.hasSuffix("/") { base.removeLast() }
+        guard !base.isEmpty, let target = URL(string: base + "/v3/client_info") else {
+            return (false, 0, "no url")
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = timeout
+        configuration.timeoutIntervalForResource = timeout
+        configuration.waitsForConnectivity = false
+        let session = URLSession(configuration: configuration)
+        defer { session.finishTasksAndInvalidate() }
+        var request = URLRequest(url: target)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("SideBot-anisette-ping", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let answer = await withTaskGroup(of: (ok: Bool, ms: Int, why: String)?.self) { group in
+            group.addTask {
+                do {
+                    let (data, response) = try await session.data(for: request)
+                    let ms = Int(Date().timeIntervalSince(started) * 1000)
+                    guard let http = response as? HTTPURLResponse else { return (false, ms, "no response") }
+                    guard http.statusCode == 200 else { return (false, ms, "HTTP \(http.statusCode)") }
+                    if let object = (try? JSONSerialization.jsonObject(with: data.prefix(65536))) as? [String: Any],
+                       !object.isEmpty {
+                        return (true, ms, "ok")
+                    }
+                    return (false, ms, "not JSON")
+                } catch {
+                    let ms = Int(Date().timeIntervalSince(started) * 1000)
+                    let raw = (error as? URLError)?.code == .timedOut
+                        ? "timeout"
+                        : (error as NSError).localizedDescription
+                    return (false, ms, String((raw.isEmpty ? "error" : raw).prefix(80)))
+                }
+            }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: UInt64((timeout + 0.05) * 1_000_000_000))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+        return answer ?? (false, Int(timeout * 1000), "timeout")
+    }
+
+    /// `anisette_ping_all`: pings the local server (when this build can run it) and every preset in parallel,
+    /// live servers first by latency, and caches the reply in memory for 10 s (`force` clears it). The shape
+    /// matches `telegram_iloader_bot.py` and `sidebot_bridge.rs`:
+    /// `{ok, results: [{name, url, ok, ms, local, active, why}], best, count_ok, total, active, cached, text, state}`.
+    @MainActor
+    private static func anisettePingAll(force: Bool) async -> [String: Any] {
+        let timeout: TimeInterval = 2.5
+        let ttl: TimeInterval = 10
+        var current = SideBotApple.anisetteURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        while current.hasSuffix("/") { current.removeLast() }
+        aniPingLock.lock()
+        let cached = aniPingCache
+        aniPingLock.unlock()
+        if !force, let cached, cached.active == current, Date().timeIntervalSince(cached.at) < ttl {
+            var reply = cached.data
+            reply["cached"] = true
+            reply["state"] = buildState()
+            return reply
+        }
+        var targets: [(name: String, url: String, local: Bool)] = []
+        let activeURL = current
+        if LocalAnisetteService.supported || LocalAnisetteService.isLocalURL(current) {
+            targets.append(("local", LocalAnisetteService.url, true))
+        }
+        for preset in SideBotApple.anisettePresets where !preset.url.isEmpty {
+            if !targets.contains(where: { $0.url == preset.url }) {
+                targets.append((preset.name, preset.url, false))
+            }
+        }
+        if !current.isEmpty, !targets.contains(where: { $0.url == current }) {
+            targets.insert(("custom", current, LocalAnisetteService.isLocalURL(current)), at: 0)
+        }
+        let rows: [AniPingRow] = await withTaskGroup(of: AniPingRow.self) { group in
+            for target in targets {
+                group.addTask {
+                    let (ok, ms, why) = await pingAnisetteOnce(target.url, timeout: timeout)
+                    return AniPingRow(name: target.name, url: target.url, ok: ok, ms: ms, local: target.local,
+                                      active: activeURL == target.url, why: why)
+                }
+            }
+            var collected: [AniPingRow] = []
+            for await row in group { collected.append(row) }
+            return collected
+        }
+        let sorted = rows.sorted { left, right in
+            if left.ok != right.ok { return left.ok }
+            if left.ok, left.ms != right.ms { return left.ms < right.ms }
+            return left.url < right.url
+        }
+        let alive = sorted.filter { $0.ok }
+        let countOk = alive.count
+        let text = L10n.t("Anisette: живих \(countOk) з \(sorted.count)",
+                          "Anisette: \(countOk) of \(sorted.count) alive",
+                          ru: "Anisette: живых \(countOk) из \(sorted.count)",
+                          de: "Anisette: \(countOk) von \(sorted.count) erreichbar")
+        let payload: [String: Any] = [
+            "ok": true,
+            "results": sorted.map { $0.dict },
+            "best": alive.first?.dict ?? NSNull(),
+            "count_ok": countOk,
+            "total": sorted.count,
+            "active": current,
+            "cached": false,
+            "text": text,
+        ]
+        aniPingLock.lock()
+        aniPingCache = (Date(), current, payload)
+        aniPingLock.unlock()
+        var reply = payload
+        reply["state"] = buildState()
+        return reply
     }
 
     // MARK: The rest of the page's actions

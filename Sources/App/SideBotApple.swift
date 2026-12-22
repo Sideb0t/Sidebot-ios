@@ -54,15 +54,29 @@ enum SideBotApple {
         var expires: Date?
     }
 
-    static let servers: [String] = [
-        "https://new.ani.sidestore.io",
-        "https://mac-ani.jkcoxson.com",
-        "https://ani.iloader.app",
-        "https://ani3.stikstore.app",
-        "https://ani.jkcoxson.com",
-        "https://ani2.stikstore.app",
-        "https://anisette.lillq.me",
+    /// The live Anisette servers with the short names the Settings check shows — the same list and order as
+    /// Minis (`ANISETTE_PRESETS`, #118/#124): the broken hosts are gone and the fly.dev reserve stays last.
+    static let anisettePresets: [(name: String, url: String)] = [
+        ("sidestore-new", "https://new.ani.sidestore.io"),
+        ("mac-ani", "https://mac-ani.jkcoxson.com"),
+        ("iloader", "https://ani.iloader.app"),
+        ("stikstore", "https://ani3.stikstore.app"),
+        ("stikstore2", "https://ani2.stikstore.app"),
+        ("ani", "https://ani.jkcoxson.com"),
+        ("sidestore", "https://ani.sidestore.io"),
+        ("sidestore-xyz", "https://ani.846969.xyz"),
+        ("nythepegasus", "https://ani.npeg.us"),
+        ("westudio", "https://anisette.wedotstud.io"),
+        ("stex", "https://ani.xu30.top"),
+        ("idh", "https://ani.idevicehacked.com"),
+        ("jayden", "https://ani.jaydenha.uk"),
+        ("crystall1ne", "https://anisette.crystall1ne.dev"),
+        ("ethxn", "https://omni.ethxn.xyz"),
+        ("uwucloud", "https://ani.uwucloud.fun"),
+        ("pythonplayer123", "https://ani3server.fly.dev"),
     ]
+
+    static let servers: [String] = anisettePresets.map { $0.url }
 
     /// Where Apple's developer token and the account's signing key live: the app's own Documents, never a shared
     /// place.
