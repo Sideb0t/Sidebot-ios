@@ -2495,6 +2495,43 @@ final class LocalBotServer {
         case "anisette_ping_all":
             return await anisettePingAll(force: flag(body, "force"))
 
+        // #128: one-tap diagnostics (#sbDiagCard) — real checks, a copyable report with the last 80 log
+        // lines redacted, stale download-cache clean-up and the Anisette 401-cooldown reset
+        // (Minis #93–#95 + #127 parity).
+        case "diag_check":
+            var reply = SideBotDiag.check()
+            reply["state"] = buildState()
+            return reply
+
+        case "diag_report":
+            var reply = SideBotDiag.report()
+            reply["state"] = buildState()
+            return reply
+
+        case "clear_dl_cache":
+            var reply = SideBotDiag.clearDownloadCache()
+            reply["state"] = buildState()
+            return reply
+
+        case "reset_anisette":
+            let previous = SideBotApple.cooldownSnapshot().count
+            SideBotApple.clearAllFailures()
+            // The cached ping answer still carries the old `cooled` flags — drop it so the card refreshes for real.
+            aniPingLock.lock()
+            aniPingCache = nil
+            aniPingLock.unlock()
+            SideBotDiagLog.log("diag: reset_anisette cleared \(previous) cooldown(s)")
+            let text = previous > 0
+                ? L10n.t("Скинуто 401-кулдаун Anisette: \(previous) сервер(ів)",
+                         "Anisette 401 cooldown reset: \(previous) server(s)",
+                         ru: "Сброшен 401-кулдаун Anisette: \(previous) сервер(ов)",
+                         de: "Anisette-401-Cooldown zurückgesetzt: \(previous) Server")
+                : L10n.t("Активних 401-пауз Anisette немає",
+                         "No active Anisette 401 cooldowns",
+                         ru: "Активных 401-пауз Anisette нет",
+                         de: "Keine aktiven Anisette-401-Cooldowns")
+            return ["ok": true, "cleared": true, "servers": previous, "text": text, "state": buildState()]
+
         default:
             return ["ok": false,
                     "text": L10n.t("Локальний бекенд не вміє дію «\(action)». Вона доступна лише на зовнішньому сервері SideBot.",

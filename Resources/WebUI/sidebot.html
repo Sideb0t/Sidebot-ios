@@ -620,6 +620,47 @@ html[data-storeview] #browseChrome{display:none!important}
   .sbAniPingPill.cooled{ opacity:.70; }
   .sbAniPingHint{ flex:1 1 100%; display:flex; align-items:flex-start; gap:6px; margin-top:2px; font-size:11.5px; line-height:1.35; color:#bfdbfe; min-width:0; overflow-wrap:anywhere; }
   .sbAniPingHint svg{ width:12px; height:12px; flex:0 0 12px; margin-top:1px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .sbAniPingBtn.sbAniPingReset{ color:#fde68a; background:rgba(245,158,11,.14); border-color:rgba(251,191,36,.45); }
+  .sbAniPingBtn.sbAniPingReset.hidden{ display:none; }
+  /* #128: one-tap diagnostics card — checks, report, download-cache clean-up, Anisette reset */
+  .sbDiagCard{ margin:0; padding:12px; border-radius:18px; min-width:0; box-sizing:border-box;
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.13);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+  .sbDiagHead{ display:flex; align-items:center; gap:8px; min-width:0; font-size:13.5px; font-weight:800; color:#e2e8f0; margin-bottom:8px; }
+  .sbDiagHead > svg{ width:16px; height:16px; flex:0 0 16px; fill:none; stroke:#93c5fd; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .sbDiagHead .t{ flex:1; min-width:0; overflow-wrap:anywhere; }
+  .sbDiagSum{ flex:0 1 auto; min-width:0; font-size:11.5px; font-weight:700; padding:4px 9px; border-radius:999px; white-space:nowrap;
+    color:#bfdbfe; background:rgba(59,130,246,.16); border:1px solid rgba(96,165,250,.42); }
+  .sbDiagSum.ok{ color:#86efac; background:rgba(34,197,94,.16); border-color:rgba(74,222,128,.5); }
+  .sbDiagSum.warn{ color:#fde68a; background:rgba(245,158,11,.16); border-color:rgba(251,191,36,.5); }
+  .sbDiagSum.fail{ color:#fca5a5; background:rgba(239,68,68,.16); border-color:rgba(248,113,113,.5); }
+  .sbDiagSum.hidden{ display:none; }
+  .sbDiagActions{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:7px; }
+  .sbDiagBtn{ display:inline-flex; align-items:center; justify-content:center; gap:6px; min-width:0; min-height:38px; margin:0; padding:8px 10px;
+    border-radius:12px; font-family:inherit; font-size:12.5px; font-weight:700; color:#e2e8f0;
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16); cursor:pointer; box-sizing:border-box; }
+  .sbDiagBtn span{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sbDiagBtn .sb-svg{ width:14px; height:14px; flex:0 0 14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .sbDiagBtn.primary{ color:#e0f2fe; background:rgba(59,130,246,.20); border-color:rgba(96,165,250,.5); }
+  .sbDiagBtn.danger{ color:#fee2e2; background:rgba(239,68,68,.16); border-color:rgba(248,113,113,.42); }
+  .sbDiagBtn:disabled{ opacity:.55; cursor:default; }
+  .sbDiagList{ display:flex; flex-direction:column; gap:6px; margin-top:9px; min-width:0; }
+  .sbDiagList.hidden{ display:none; }
+  .sbDiagRow{ display:flex; align-items:flex-start; gap:8px; min-width:0; padding:8px 9px; border-radius:12px;
+    background:rgba(0,0,0,.22); border:1px solid rgba(255,255,255,.09); box-sizing:border-box; }
+  .sbDiagRow .sbDiagIco{ width:16px; height:16px; flex:0 0 16px; margin-top:1px; display:inline-flex; align-items:center; justify-content:center; }
+  .sbDiagRow .sbDiagIco svg{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .sbDiagRow .sbDiagBody{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .sbDiagRow .sbDiagTop{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0; }
+  .sbDiagRow .sbDiagLbl{ font-size:12.5px; font-weight:800; color:#e2e8f0; min-width:0; overflow-wrap:anywhere; }
+  .sbDiagRow .sbDiagBadge{ flex:0 0 auto; width:auto; height:auto; display:inline-flex; align-items:center; justify-content:center; font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:999px; line-height:1.25; border:1px solid transparent; white-space:nowrap; }
+  .sbDiagRow .sbDiagDet{ font-size:11.5px; line-height:1.4; color:rgba(226,232,240,.72); overflow-wrap:anywhere; word-break:break-word; background:none; border-radius:0; padding:0; margin:0; }
+  .sbDiagRow.ok .sbDiagIco{ color:#4ade80; }
+  .sbDiagRow.ok .sbDiagBadge{ color:#86efac; background:rgba(34,197,94,.16); border-color:rgba(74,222,128,.45); }
+  .sbDiagRow.warn .sbDiagIco{ color:#fbbf24; }
+  .sbDiagRow.warn .sbDiagBadge{ color:#fde68a; background:rgba(245,158,11,.16); border-color:rgba(251,191,36,.45); }
+  .sbDiagRow.fail .sbDiagIco{ color:#f87171; }
+  .sbDiagRow.fail .sbDiagBadge{ color:#fca5a5; background:rgba(239,68,68,.16); border-color:rgba(248,113,113,.45); }
   /* #126: Apple ID reauthentication card + mobile-data hint (BariStore 1.6.2 ideas) */
   .sbReauthCard{ margin:4px 0 12px; padding:12px; border-radius:16px; background:linear-gradient(135deg,rgba(255,159,10,.14),rgba(255,69,58,.08)); border:1px solid rgba(255,159,10,.42); backdrop-filter:blur(14px) saturate(160%); -webkit-backdrop-filter:blur(14px) saturate(160%); min-width:0; overflow-wrap:anywhere; }
   .sbReauthHead{ display:flex; align-items:center; gap:8px; font-size:13px; font-weight:800; color:#ffedd5; margin-bottom:6px; min-width:0; }
@@ -792,6 +833,11 @@ html[data-storeview] #browseChrome{display:none!important}
             <span id="sbAniPingLbl" data-i18n="aniPingBtn">Перевірити сервери</span>
           </button>
           <button type="button" class="sbAniPingSum hidden" id="sbAniPingSum" aria-expanded="false" aria-label="Результати перевірки серверів"></button>
+          <!-- #128: one-tap 401 cooldown reset right where the cooled servers are shown -->
+          <button type="button" class="sbAniPingBtn sbAniPingReset hidden" id="sbAniPingResetBtn" aria-label="Скинути 401" title="Скинути 401">
+            <svg class="sb-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+            <span data-i18n="aniReset401">Скинути 401</span>
+          </button>
           <div class="sbAniPingList hidden" id="sbAniPingList" role="list"></div>
           <!-- #127: Mac-ADI are the servers Apple accepts today; they always rank first -->
           <div class="sbAniPingHint" id="sbAniPingHint">
@@ -1141,6 +1187,33 @@ html[data-storeview] #browseChrome{display:none!important}
         <span style="font-size:12px;color:var(--gray)">▾</span>
       </summary>
       <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">
+        <!-- #128: one-tap diagnostics — real checks, copyable report, cache clean-up, Anisette reset -->
+        <div class="sbDiagCard" id="sbDiagCard">
+          <div class="sbDiagHead">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            <span class="t" data-i18n="diagTitle">Діагностика</span>
+            <span class="sbDiagSum hidden" id="sbDiagSum"></span>
+          </div>
+          <div class="sbDiagActions">
+            <button type="button" class="sbDiagBtn primary" id="sbDiagCheckBtn">
+              <svg class="sb-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 12 10 18 20 6"/></svg>
+              <span data-i18n="diagCheckBtn">Перевірити</span>
+            </button>
+            <button type="button" class="sbDiagBtn" id="sbDiagReportBtn">
+              <svg class="sb-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span data-i18n="diagReportBtn">Копіювати звіт</span>
+            </button>
+            <button type="button" class="sbDiagBtn" id="sbDiagCacheBtn">
+              <svg class="sb-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+              <span data-i18n="diagCacheBtn">Очистити кеш</span>
+            </button>
+            <button type="button" class="sbDiagBtn danger" id="sbDiagAniBtn">
+              <svg class="sb-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+              <span data-i18n="diagResetAniBtn">Скинути Anisette</span>
+            </button>
+          </div>
+          <div class="sbDiagList hidden" id="sbDiagList" role="list"></div>
+        </div>
         <div style="display:flex;gap:6px;align-items:center">
           <button class="btn ghost" id="chFullBtn" style="margin:0;flex:1;font-size:12px" >Full</button>
           <button class="btn ghost" id="chLiteBtn" style="margin:0;flex:1;font-size:12px" >Lite (iPhone 11)</button>
@@ -2462,6 +2535,51 @@ de: {
     for (var k in X[l]) { if (I18N[l][k] == null) I18N[l][k] = X[l][k]; }
   }
 })();
+/* #128 strings: diagnostics card, cache clean-up and Anisette reset (same keys for uk/ru/de/en). */
+(function(){
+  var X = {
+    uk: {
+      diagTitle:"Діагностика", diagCheckBtn:"Перевірити", diagChecking:"Перевіряю…",
+      diagReportBtn:"Копіювати звіт", diagCopying:"Готую звіт…", diagReportCopied:"Звіт скопійовано", diagReportFailed:"Не вдалося скопіювати звіт",
+      diagCacheBtn:"Очистити кеш", diagCacheClearing:"Очищаю кеш…", diagCacheDone:"Кеш очищено: %s файл(ів), %s МБ", diagCacheEmpty:"Кеш уже чистий", diagCacheFailed:"Не вдалося очистити кеш",
+      diagResetAniBtn:"Скинути Anisette", diagAniResetting:"Скидаю Anisette…", diagAniDone:"Кулдаун Anisette скинуто", diagAniFailed:"Не вдалося скинути Anisette",
+      aniReset401:"Скинути 401",
+      diagStatusOk:"OK", diagStatusWarn:"Увага", diagStatusFail:"Помилка",
+      diagSummary:"%s OK · %s увага · %s помилка"
+    },
+    ru: {
+      diagTitle:"Диагностика", diagCheckBtn:"Проверить", diagChecking:"Проверяю…",
+      diagReportBtn:"Копировать отчёт", diagCopying:"Готовлю отчёт…", diagReportCopied:"Отчёт скопирован", diagReportFailed:"Не удалось скопировать отчёт",
+      diagCacheBtn:"Очистить кеш", diagCacheClearing:"Очищаю кеш…", diagCacheDone:"Кеш очищен: %s файл(ов), %s МБ", diagCacheEmpty:"Кеш уже чист", diagCacheFailed:"Не удалось очистить кеш",
+      diagResetAniBtn:"Сбросить Anisette", diagAniResetting:"Сбрасываю Anisette…", diagAniDone:"Кулдаун Anisette сброшен", diagAniFailed:"Не удалось сбросить Anisette",
+      aniReset401:"Сбросить 401",
+      diagStatusOk:"OK", diagStatusWarn:"Внимание", diagStatusFail:"Ошибка",
+      diagSummary:"%s OK · %s внимание · %s ошибка"
+    },
+    en: {
+      diagTitle:"Diagnostics", diagCheckBtn:"Check", diagChecking:"Checking…",
+      diagReportBtn:"Copy report", diagCopying:"Preparing report…", diagReportCopied:"Report copied", diagReportFailed:"Could not copy the report",
+      diagCacheBtn:"Clear cache", diagCacheClearing:"Clearing cache…", diagCacheDone:"Cache cleared: %s file(s), %s MB", diagCacheEmpty:"Cache is already clean", diagCacheFailed:"Could not clear the cache",
+      diagResetAniBtn:"Reset Anisette", diagAniResetting:"Resetting Anisette…", diagAniDone:"Anisette cooldown reset", diagAniFailed:"Could not reset Anisette",
+      aniReset401:"Reset 401",
+      diagStatusOk:"OK", diagStatusWarn:"Warning", diagStatusFail:"Fail",
+      diagSummary:"%s OK · %s warning · %s fail"
+    },
+    de: {
+      diagTitle:"Diagnose", diagCheckBtn:"Prüfen", diagChecking:"Prüfe…",
+      diagReportBtn:"Bericht kopieren", diagCopying:"Bericht wird erstellt…", diagReportCopied:"Bericht kopiert", diagReportFailed:"Bericht konnte nicht kopiert werden",
+      diagCacheBtn:"Cache leeren", diagCacheClearing:"Leere Cache…", diagCacheDone:"Cache geleert: %s Datei(en), %s MB", diagCacheEmpty:"Cache ist bereits leer", diagCacheFailed:"Cache konnte nicht geleert werden",
+      diagResetAniBtn:"Anisette zurücksetzen", diagAniResetting:"Setze Anisette zurück…", diagAniDone:"Anisette-Cooldown zurückgesetzt", diagAniFailed:"Anisette konnte nicht zurückgesetzt werden",
+      aniReset401:"401 zurücksetzen",
+      diagStatusOk:"OK", diagStatusWarn:"Achtung", diagStatusFail:"Fehler",
+      diagSummary:"%s OK · %s Warnung · %s Fehler"
+    }
+  };
+  for (var l in X) {
+    if (!I18N[l]) I18N[l] = {};
+    for (var k in X[l]) { if (I18N[l][k] == null) I18N[l][k] = X[l][k]; }
+  }
+})();
 try{
   var _cs = localStorage.getItem('sidebot_cached_state');
   if(_cs){ var _cp = JSON.parse(_cs); if(_cp && typeof _cp === 'object'){ for(var _ck in _cp){ S[_ck] = _cp[_ck]; } } }
@@ -2494,6 +2612,7 @@ function applyI18n(){
   });
   try{ if(typeof window.sbLocalAniRender === 'function') window.sbLocalAniRender(); }catch(e){}
   try{ if(typeof window.sbAniPingRender === 'function') window.sbAniPingRender(); }catch(e){}
+  try{ if(typeof window.sbDiagRender === 'function') window.sbDiagRender(); }catch(e){}
   try{ if(typeof renderReauthCard === 'function') renderReauthCard(); }catch(e){}
   if(window._sbSyncPill) requestAnimationFrame(window._sbSyncPill);
 }
@@ -6654,6 +6773,12 @@ function renderAniPing(){
   btn.setAttribute('title', T('aniPingBtn'));
   if(lbl) lbl.textContent = busy ? T('aniPingChecking') : T('aniPingBtn');
   var p = S.anisette_ping || null;
+  var rb = el('sbAniPingResetBtn');
+  if(rb){
+    var anyCooled = !!(p && Array.isArray(p.results) && p.results.some(function(x){ return !!x.cooled; }));
+    rb.classList.toggle('hidden', !anyCooled);
+    rb.disabled = !!S._diagResetting;
+  }
   if(p && Array.isArray(p.results) && p.results.length){
     var n = Number(p.count_ok) || 0, tot = p.results.length;
     sum.textContent = T('aniPingSummary', n, tot);
@@ -6734,6 +6859,205 @@ window.sbRunAniPing = sbRunAniPing;
       renderAniPing();
     });
   }
+})();
+/* #128: one-tap diagnostics card — diag_check rows, copyable diag_report, clear_dl_cache,
+   reset_anisette. Everything it shows comes from the backend's real checks; nothing is invented here. */
+var SB_DIAG_ICONS = {
+  ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 12 10 18 20 6"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2 20h20L12 3z"/><line x1="12" y1="9" x2="12" y2="14"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  fail: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>'
+};
+function sbDiagStatusLabel(st){
+  if(st === 'ok') return T('diagStatusOk');
+  if(st === 'warn') return T('diagStatusWarn');
+  return T('diagStatusFail');
+}
+function sbDiagRowsHtml(d){
+  var checks = (d && Array.isArray(d.checks)) ? d.checks : [];
+  return checks.map(function(c){
+    var st = (c.status === 'ok' || c.status === 'warn' || c.status === 'fail') ? c.status : 'warn';
+    return '<div class="sbDiagRow ' + st + '" role="listitem" data-diag-id="' + esc(c.id || '') + '" data-diag-status="' + st + '">'
+      + '<span class="sbDiagIco" aria-hidden="true">' + (SB_DIAG_ICONS[st] || SB_DIAG_ICONS.warn) + '</span>'
+      + '<span class="sbDiagBody"><span class="sbDiagTop"><span class="sbDiagLbl">' + esc(c.label || c.id || '') + '</span>'
+      + '<span class="sbDiagBadge">' + esc(sbDiagStatusLabel(st)) + '</span></span>'
+      + '<span class="sbDiagDet">' + esc(c.detail || '') + '</span></span></div>';
+  }).join('');
+}
+function sbDiagRender(){
+  var card = el('sbDiagCard');
+  if(!card) return;
+  var list = el('sbDiagList'), sum = el('sbDiagSum');
+  var d = S.diag || null;
+  if(list){
+    if(d && Array.isArray(d.checks) && d.checks.length){
+      list.innerHTML = sbDiagRowsHtml(d);
+      list.classList.remove('hidden');
+    } else {
+      list.classList.add('hidden');
+      list.innerHTML = '';
+    }
+  }
+  if(sum){
+    if(d && Array.isArray(d.checks) && d.checks.length){
+      var ok = 0, warn = 0, fail = 0;
+      d.checks.forEach(function(c){
+        if(c.status === 'ok') ok++; else if(c.status === 'warn') warn++; else fail++;
+      });
+      sum.textContent = T('diagSummary', ok, warn, fail);
+      sum.classList.remove('hidden', 'ok', 'warn', 'fail');
+      sum.classList.add(fail > 0 ? 'fail' : (warn > 0 ? 'warn' : 'ok'));
+    } else {
+      sum.classList.add('hidden');
+    }
+  }
+  var busy = { sbDiagCheckBtn: S._diagChecking, sbDiagReportBtn: S._diagReporting,
+               sbDiagCacheBtn: S._diagClearing, sbDiagAniBtn: S._diagResetting };
+  Object.keys(busy).forEach(function(id){ var b = el(id); if(b) b.disabled = !!busy[id]; });
+}
+window.sbDiagRender = sbDiagRender;
+function sbDiagCopyText(t){
+  function fallback(){
+    try{
+      var ta = document.createElement('textarea');
+      ta.value = t;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:0;width:2px;height:2px;font-size:16px;opacity:0.01';
+      document.body.appendChild(ta);
+      ta.focus(); ta.select(); ta.setSelectionRange(0, t.length);
+      var ok = false;
+      try{ ok = document.execCommand('copy'); }catch(_e){}
+      document.body.removeChild(ta);
+      return ok;
+    }catch(e){ return false; }
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    return navigator.clipboard.writeText(t).then(function(){ return true; }).catch(function(){ return fallback(); });
+  }
+  return Promise.resolve(fallback());
+}
+function sbDiagCheck(silent){
+  if(S._diagChecking) return;
+  S._diagChecking = true;
+  sbDiagRender();
+  if(!silent) toast(T('diagChecking'));
+  apiCmd({action:'diag_check'}, 15000).then(function(r){
+    S._diagChecking = false;
+    if(r && Array.isArray(r.checks)){
+      var c = Object.assign({}, r); delete c.state;
+      S.diag = c;
+      if(r.state) applyState(r.state);
+      sbDiagRender();
+      if(!silent && r.ok === false) toast((r && r.text) || T('failed'), true);
+    } else {
+      sbDiagRender();
+      if(!silent) toast((r && (r.text || r.error)) || T('noConnection'), true);
+    }
+  }).catch(function(){
+    S._diagChecking = false;
+    sbDiagRender();
+    if(!silent) toast(T('noConnection'), true);
+  });
+}
+window.sbDiagCheck = sbDiagCheck;
+function sbDiagCopyReport(){
+  if(S._diagReporting) return;
+  S._diagReporting = true;
+  sbDiagRender();
+  toast(T('diagCopying'));
+  apiCmd({action:'diag_report'}, 15000).then(function(r){
+    S._diagReporting = false;
+    if(r && r.state) applyState(r.state);
+    if(r && Array.isArray(r.checks)){
+      var c = Object.assign({}, r); delete c.state;
+      S.diag = c;
+    }
+    sbDiagRender();
+    var text = (r && typeof r.report === 'string') ? r.report : '';
+    if(!text){ toast((r && (r.text || r.error)) || T('diagReportFailed'), true); return; }
+    sbDiagCopyText(text).then(function(ok){
+      toast(ok ? T('diagReportCopied') : T('diagReportFailed'), !ok);
+    });
+  }).catch(function(){
+    S._diagReporting = false;
+    sbDiagRender();
+    toast(T('noConnection'), true);
+  });
+}
+window.sbDiagCopyReport = sbDiagCopyReport;
+function sbDiagClearCache(){
+  if(S._diagClearing) return;
+  S._diagClearing = true;
+  sbDiagRender();
+  toast(T('diagCacheClearing'));
+  apiCmd({action:'clear_dl_cache'}, 20000).then(function(r){
+    S._diagClearing = false;
+    if(r && r.state) applyState(r.state);
+    sbDiagRender();
+    if(!r || r.ok === false){
+      toast((r && (r.text || r.error)) || T('diagCacheFailed'), true);
+      return;
+    }
+    var n = Number(r.removed) || 0;
+    var mb = (typeof r.freed_mb === 'number') ? r.freed_mb : Math.round((Number(r.freed_bytes) || 0) / 104857.6) / 10;
+    toast(n > 0 ? T('diagCacheDone', n, mb.toFixed(1)) : T('diagCacheEmpty'));
+    sbDiagCheck(true);
+  }).catch(function(){
+    S._diagClearing = false;
+    sbDiagRender();
+    toast(T('noConnection'), true);
+  });
+}
+window.sbDiagClearCache = sbDiagClearCache;
+function sbAniPingRefreshSilent(){
+  apiCmd({action:'anisette_ping_all', force:true}, 15000).then(function(r){
+    if(r && Array.isArray(r.results)){
+      var pd = Object.assign({}, r); delete pd.state;
+      S.anisette_ping = pd;
+      if(r.state) applyState(r.state); else renderAniPing();
+    }
+  }).catch(function(){});
+}
+window.sbAniPingRefreshSilent = sbAniPingRefreshSilent;
+function sbDiagResetAnisette(){
+  if(S._diagResetting) return;
+  S._diagResetting = true;
+  sbDiagRender();
+  renderAniPing();
+  toast(T('diagAniResetting'));
+  apiCmd({action:'reset_anisette'}, 15000).then(function(r){
+    S._diagResetting = false;
+    if(r && r.state) applyState(r.state);
+    if(!r || r.ok === false){
+      sbDiagRender();
+      renderAniPing();
+      toast((r && (r.text || r.error)) || T('diagAniFailed'), true);
+      return;
+    }
+    if(S.anisette_ping && Array.isArray(S.anisette_ping.results)){
+      S.anisette_ping.results.forEach(function(x){ x.cooled = false; });
+    }
+    sbDiagRender();
+    renderAniPing();
+    toast(r.text || T('diagAniDone'));
+    sbAniPingRefreshSilent();
+    sbDiagCheck(true);
+  }).catch(function(){
+    S._diagResetting = false;
+    sbDiagRender();
+    renderAniPing();
+    toast(T('noConnection'), true);
+  });
+}
+window.sbDiagResetAnisette = sbDiagResetAnisette;
+(function(){
+  [['sbDiagCheckBtn', function(){ sbDiagCheck(false); }],
+   ['sbDiagReportBtn', sbDiagCopyReport],
+   ['sbDiagCacheBtn', sbDiagClearCache],
+   ['sbDiagAniBtn', sbDiagResetAnisette],
+   ['sbAniPingResetBtn', sbDiagResetAnisette]].forEach(function(pair){
+    var b = el(pair[0]);
+    if(b && !b.dataset.bound){ b.dataset.bound = '1'; b.addEventListener('click', pair[1]); }
+  });
 })();
 /* #124: certificate state of an installed app — expired or expiring within
    3 days (then the My Apps card is highlighted and offers «Продовжити»). */
@@ -7321,6 +7645,7 @@ function localAniPoll(maxTries){
 function renderSettings(){
   try{ renderLocalAniCard(); }catch(e){}
   try{ renderAniPing(); }catch(e){}
+  try{ if(typeof window.sbDiagRender === 'function') window.sbDiagRender(); }catch(e){}
   renderBackend(el('beCard2'));
   /* Language (2026-11-16): persisted in miniapp_settings.json by the
      bot; the change re-renders every string on this page at once. */
