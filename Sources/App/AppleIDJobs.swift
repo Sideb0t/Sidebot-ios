@@ -246,9 +246,10 @@ enum AppleIDJobs {
         return await body(account)
     }
 
-    /// #127: signs in with the picked server and, when Apple rejects its machine provisioning with `401`,
-    /// notes the 30-minute cooldown and tries the next candidate in the Mac-ADI-first order (up to 5 hosts).
-    /// The server that worked becomes the active Anisette choice.
+    /// #127: signs in with the picked server and, when Apple rejects its machine provisioning with `401`
+    /// (30-minute cooldown) or refuses the new sign-in identity with `-29004` (5-minute cooldown, the
+    /// refused disposable identity already discarded by `SideBotApple.signIn`), tries the next candidate in
+    /// the Mac-ADI-first order (up to 5 hosts). The server that worked becomes the active Anisette choice.
     @MainActor
     private static func signInWithFailover(appleID: String, password: String, server: String,
                                            report: (String) -> Void) async -> (server: String, result: Result<SideBotApple.Account, SideBotApple.Failure>) {
@@ -264,16 +265,28 @@ enum AppleIDJobs {
                               "Asking Apple through \(host(attemptServer))…",
                               ru: "Обращаюсь к Apple через \(host(attemptServer))…",
                               de: "Frage Apple über \(host(attemptServer)) an…"))
+            }
+            result = await blocking { SideBotApple.signIn(appleID: appleID, password: password,
+                                                         anisetteURL: attemptServer) }
+            guard case .failure(let failure) = result else { break }
+            let rejected401 = SideBotApple.isProvision401(failure.message)
+            let refused29004 = SideBotApple.isAnisette29004(failure.message)
+            guard rejected401 || refused29004 else { break }
+            if refused29004 {
+                // SideBotApple.signIn already gave the host its 5-minute cooldown and discarded the
+                // refused identity, so the next server provisions a fresh one.
+                SideBotDiagLog.log("anisette: \(host(attemptServer)) refused the sign-in identity (-29004); trying the next server")
+                report(L10n.t("Apple відхилила нову ідентифікацію через \(host(attemptServer)) (-29004) — пробую наступний сервер…",
+                              "Apple refused the new sign-in identity through \(host(attemptServer)) (-29004) — trying the next server…",
+                              ru: "Apple отклонила новую идентификацию через \(host(attemptServer)) (-29004) — пробую следующий сервер…",
+                              de: "Apple hat die neue Anmeldeidentität über \(host(attemptServer)) abgelehnt (-29004) — versuche den nächsten Server…"))
             } else {
+                SideBotApple.noteFailure(url: attemptServer, reason: "401")
                 report(L10n.t("Сервер \(host(attemptServer)) відхилено Apple (401) — пробую наступний…",
                               "Apple rejected \(host(attemptServer)) (401) — trying the next server…",
                               ru: "Сервер \(host(attemptServer)) отклонён Apple (401) — пробую следующий…",
                               de: "\(host(attemptServer)) wurde von Apple abgelehnt (401) — versuche den nächsten Server…"))
             }
-            result = await blocking { SideBotApple.signIn(appleID: appleID, password: password,
-                                                         anisetteURL: attemptServer) }
-            guard case .failure(let failure) = result, SideBotApple.isProvision401(failure.message) else { break }
-            SideBotApple.noteFailure(url: attemptServer, reason: "401")
             guard let next = SideBotApple.nextAnisetteCandidate(after: tried), next != attemptServer else { break }
             attemptServer = next
         }

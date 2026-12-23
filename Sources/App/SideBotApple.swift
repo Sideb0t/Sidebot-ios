@@ -170,14 +170,20 @@ enum SideBotApple {
 
     /// Signs in through `anisetteURL`. Blocks — it can wait for a 2FA code — so call it off the main thread and
     /// poll `pending()` meanwhile. A `401` on Apple's machine provisioning puts this host in a 30-minute
-    /// cooldown (`anisette_fail_until.json`); a successful sign-in clears its cooldown.
+    /// cooldown (`anisette_fail_until.json`); Apple's `-29004` refusal of the new sign-in identity puts it in
+    /// a 5-minute cooldown and discards the disposable Anisette identity so the next attempt makes a fresh one;
+    /// a successful sign-in clears the host's cooldown.
     static func signIn(appleID: String, password: String, anisetteURL: String) -> Result<Account, Failure> {
         let (code, text) = invoke { out, len in
             sidebot_apple_sign_in(appleID, password, anisetteURL, storagePath, out, len)
         }
         guard code == 0, let json = object(text) else {
             let message = text.isEmpty ? "Apple ID sign-in failed" : text
-            if isProvision401(message) { noteFailure(url: anisetteURL, reason: "401") }
+            if isProvision401(message) {
+                noteFailure(url: anisetteURL, reason: "401")
+            } else if isAnisette29004(message) {
+                handle29004(url: anisetteURL)
+            }
             return .failure(Failure(message: message))
         }
         clearFailure(url: anisetteURL)
@@ -304,6 +310,10 @@ enum SideBotApple {
     /// machine provisioning.
     static let anisetteFailureTTL: TimeInterval = 1800
 
+    /// 5 minutes (`300` s) — the shorter cooldown after Apple's `-29004` refusal of a new sign-in identity:
+    /// Apple refuses only about half of the new identities, so the same host works again with the fresh one.
+    static let anisette29004FailureTTL: TimeInterval = 300
+
     private struct AnisetteFailure {
         var until: Int
         var reason: String
@@ -347,6 +357,28 @@ enum SideBotApple {
         return low.contains("finishmachineprovisioning")
             || low.contains("grandslam")
             || low.contains("provisioning")
+    }
+
+    /// `true` when `text` carries Apple's `-29004` refusal of a sign-in identity (`Auth error -29004: …`).
+    /// Since 2026-12-22 Apple refuses about half of all new Anisette identities at sign-in (BariStore 1.6.7),
+    /// and a refused identity fails again every time it is reused, so it has to be dropped for a fresh one.
+    static func isAnisette29004(_ text: String) -> Bool {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return false }
+        return value.range(of: "(?<![0-9])-29004(?![0-9])", options: .regularExpression) != nil
+    }
+
+    /// `-29004` refused a new sign-in identity through `url`: the host gets a short 5-minute cooldown and
+    /// the refused disposable Anisette identity is discarded so the next attempt provisions a fresh one
+    /// (Apple refuses only about half of the new identities, so the same host works again with a new one).
+    /// Logs one line to `SideBotDiagLog`: host and code only, never a credential.
+    static func handle29004(url: String) {
+        noteFailure(url: url, reason: "-29004", ttl: anisette29004FailureTTL)
+        let dropped = discardRefusedIdentity(url: url)
+        let host = URL(string: url)?.host ?? url
+        SideBotDiagLog.log("anisette: Apple refused the sign-in identity (-29004) through \(host); "
+            + "\(dropped ? "discarded the disposable identity" : "no stored identity to discard"), "
+            + "host cooldown \(Int(anisette29004FailureTTL))s")
     }
 
     /// Caller must hold `aniFailLock`.
@@ -413,6 +445,53 @@ enum SideBotApple {
         aniFailLock.lock()
         aniFailSaveLocked([:])
         aniFailLock.unlock()
+        return true
+    }
+
+    // MARK: The disposable Anisette identity (-29004)
+
+    /// The vendored isideload keeps its Anisette identities in `Documents/AppleID` beside the account:
+    /// `anisette_state` / `anisette_state_<n>` (a plist with the identifier and the ADI blob) and
+    /// `anisette_slots.json`, which maps each server URL to the identity it took. An identity Apple refused
+    /// with `-29004` is disposable — the next attempt provisions a new one — so only that identity file and
+    /// its entries in the slots map are removed. Nothing else in the folder is touched: not `session.json`
+    /// (Apple's developer token), not `<email>/key` (the signing key), and never the Keychain, a pairing
+    /// file or a `.p12` certificate.
+    static func isAnisetteIdentityKey(_ key: String) -> Bool {
+        if key == "anisette_state" { return true }
+        let prefix = "anisette_state_"
+        guard key.hasPrefix(prefix) else { return false }
+        let rest = key.dropFirst(prefix.count)
+        return !rest.isEmpty && rest.allSatisfy { $0.isASCII && $0.isNumber }
+    }
+
+    /// Drops the Anisette identity that `url` was refused with (`-29004`): deletes its `anisette_state*`
+    /// file and removes it from `anisette_slots.json` (every server mapped to it, `used` and
+    /// `provisioned_as`), so the next sign-in provisions a fresh identity. Returns `true` when an identity
+    /// was actually removed. Reads and writes no credential: no password, token or key.
+    @discardableResult
+    static func discardRefusedIdentity(url: String) -> Bool {
+        let folder = URL(fileURLWithPath: storagePath, isDirectory: true)
+        let slotsURL = folder.appendingPathComponent("anisette_slots.json")
+        let server = normalizeAnisetteKey(url)
+        guard !server.isEmpty,
+              let data = try? Data(contentsOf: slotsURL),
+              var slots = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return false }
+        let servers = (slots["servers"] as? [String: String]) ?? [:]
+        guard let key = servers[server], isAnisetteIdentityKey(key) else { return false }
+        try? FileManager.default.removeItem(at: folder.appendingPathComponent(key))
+        slots["servers"] = servers.filter { $0.value != key }
+        if var used = slots["used"] as? [String: Any] {
+            used.removeValue(forKey: key)
+            slots["used"] = used
+        }
+        if var provisioned = slots["provisioned_as"] as? [String: Any] {
+            provisioned.removeValue(forKey: key)
+            slots["provisioned_as"] = provisioned
+        }
+        if let out = try? JSONSerialization.data(withJSONObject: slots, options: [.sortedKeys]) {
+            try? out.write(to: slotsURL, options: .atomic)
+        }
         return true
     }
 
