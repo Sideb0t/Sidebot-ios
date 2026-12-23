@@ -157,7 +157,7 @@ enum AppleIDJobs {
             }
         }
         progress(L10n.t("Встановлюю на iPhone…", "Installing on the iPhone…"))
-        let result = await blocking { SideloaderClient.installFirst(appDir: signed.appDir) }
+        let result = await PhoneInstaller.installSignedApp(appDir: signed.appDir, progress: progress)
         switch result {
         case .success(let text):
             SideBotModel.shared.refreshInstalled()
