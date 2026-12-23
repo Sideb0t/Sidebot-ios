@@ -278,6 +278,7 @@ final class LocalBotServer {
                 let payload: [String: Any] = ["ok": true, "items": rows,
                                               "reflector": OTAStore.shared.hasReflector ? OTAStore.shared.reflector : ""]
                 let data = Self.jsonData(payload)
+                SideBotDiagLog.log("ota: list \(rows.count) item(s)")
                 if headOnly {
                     self.sendEmpty(status: 200, type: "application/json; charset=utf-8", length: data.count, on: connection)
                 } else {
@@ -293,10 +294,12 @@ final class LocalBotServer {
                 let host = request.headers["host"] ?? "127.0.0.1:\(LocalBotServer.defaultPort)"
                 guard let item = OTAStore.shared.item(id: id),
                       let xml = OTAStore.shared.manifestXML(for: item, host: host) else {
+                    SideBotDiagLog.log("ota: manifest 404 id=\(id)")
                     self.send(status: 404, type: "application/json; charset=utf-8",
                               body: Self.jsonData(["ok": false, "error": "no such item"]), on: connection)
                     return
                 }
+                SideBotDiagLog.log("ota: manifest \(request.method) id=\(id) host=\(host) bytes=\(xml.count)")
                 if headOnly {
                     self.sendEmpty(status: 200, type: "application/xml", length: xml.count, on: connection)
                 } else {
@@ -324,13 +327,23 @@ final class LocalBotServer {
         }
         Task { @MainActor in
             guard let item = OTAStore.shared.item(id: id) else {
+                SideBotDiagLog.log("ota: 404 \(request.method) \(path)")
                 self.send(status: 404, type: "application/json; charset=utf-8",
                           body: Self.jsonData(["ok": false, "error": "no such item"]), on: connection)
                 return
             }
             let file = kind == "ipa" ? OTAStore.shared.ipaURL(for: item) : OTAStore.shared.iconURL(for: item)
             let type = kind == "ipa" ? "application/octet-stream" : "image/png"
-            self.serveFile(request, file: file, contentType: type, headOnly: headOnly, on: connection)
+            let range = request.headers["range"].flatMap { $0.isEmpty ? nil : $0 } ?? "-"
+            let fileSize = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? -1
+            SideBotDiagLog.log("ota: \(request.method) \(path) range=\(range) size=\(fileSize)")
+            let release = kind == "ipa" ? BackgroundRun.hold("sidebot.ota.serve") : nil
+            self.serveFile(request, file: file, contentType: type, headOnly: headOnly, on: connection, onFinish: {
+                if kind == "ipa" {
+                    SideBotDiagLog.log("ota: finished \(request.method) \(path) range=\(range)")
+                    release?()
+                }
+            })
         }
     }
 
@@ -377,10 +390,14 @@ final class LocalBotServer {
     }
 
     /// A file on loopback with `Range` support and a streamed body (an .ipa can be hundreds of megabytes).
+    /// `onFinish` runs once when the response is over in every path (404, 416, HEAD, streamed body, broken pipe),
+    /// so an OTA caller can release its background allowance there.
     private func serveFile(_ request: HTTPRequest, file: URL, contentType: String, headOnly: Bool,
-                           disposition: String = "inline", on connection: NWConnection) {
+                           disposition: String = "inline", on connection: NWConnection,
+                           onFinish: (() -> Void)? = nil) {
         guard let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize else {
             send(status: 404, type: "text/plain; charset=utf-8", body: Data("not found\n".utf8), on: connection)
+            onFinish?()
             return
         }
         var start = 0
@@ -414,7 +431,10 @@ final class LocalBotServer {
                 var header = "HTTP/1.1 416 \(HTTPStatus.reason(416))\r\n"
                 header += "Content-Range: bytes */\(size)\r\n"
                 header += "Content-Length: 0\r\nConnection: close\r\nAccept-Ranges: bytes\r\n\r\n"
-                connection.send(content: Data(header.utf8), completion: .contentProcessed { _ in connection.cancel() })
+                connection.send(content: Data(header.utf8), completion: .contentProcessed { _ in
+                    connection.cancel()
+                    onFinish?()
+                })
                 return
             }
         }
@@ -436,11 +456,15 @@ final class LocalBotServer {
             var header = "HTTP/1.1 \(status) \(HTTPStatus.reason(status))\r\n"
             for key in headers.keys.sorted() { header += "\(key): \(headers[key] ?? "")\r\n" }
             header += "Connection: close\r\n\r\n"
-            connection.send(content: Data(header.utf8), completion: .contentProcessed { _ in connection.cancel() })
+            connection.send(content: Data(header.utf8), completion: .contentProcessed { _ in
+                connection.cancel()
+                onFinish?()
+            })
             return
         }
         guard let handle = try? FileHandle(forReadingFrom: file) else {
             send(status: 500, type: "text/plain; charset=utf-8", body: Data("cannot read file\n".utf8), on: connection)
+            onFinish?()
             return
         }
         try? handle.seek(toOffset: UInt64(start))
@@ -448,19 +472,21 @@ final class LocalBotServer {
         for key in headers.keys.sorted() { header += "\(key): \(headers[key] ?? "")\r\n" }
         header += "Connection: close\r\n\r\n"
         connection.send(content: Data(header.utf8), completion: .contentProcessed { [weak self] error in
-            guard error == nil else { try? handle.close(); connection.cancel(); return }
-            self?.streamChunks(handle: handle, remaining: UInt64(length), on: connection)
+            guard error == nil else { try? handle.close(); connection.cancel(); onFinish?(); return }
+            self?.streamChunks(handle: handle, remaining: UInt64(length), on: connection, onFinish: onFinish)
         })
     }
 
-    private func streamChunks(handle: FileHandle, remaining: UInt64, on connection: NWConnection) {
-        guard remaining > 0 else { try? handle.close(); connection.cancel(); return }
+    private func streamChunks(handle: FileHandle, remaining: UInt64, on connection: NWConnection,
+                              onFinish: (() -> Void)? = nil) {
+        guard remaining > 0 else { try? handle.close(); connection.cancel(); onFinish?(); return }
         let want = Int(min(remaining, 512 * 1024))
         let chunk = (try? handle.read(upToCount: want)) ?? Data()
-        guard !chunk.isEmpty else { try? handle.close(); connection.cancel(); return }
+        guard !chunk.isEmpty else { try? handle.close(); connection.cancel(); onFinish?(); return }
         connection.send(content: chunk, completion: .contentProcessed { [weak self] error in
-            guard error == nil else { try? handle.close(); connection.cancel(); return }
-            self?.streamChunks(handle: handle, remaining: remaining - UInt64(chunk.count), on: connection)
+            guard error == nil else { try? handle.close(); connection.cancel(); onFinish?(); return }
+            self?.streamChunks(handle: handle, remaining: remaining - UInt64(chunk.count), on: connection,
+                               onFinish: onFinish)
         })
     }
 
@@ -859,9 +885,18 @@ final class LocalBotServer {
 
     // MARK: Upload
 
+    /// The last `.ipa` saved by `handleUpload`: the page's post-import «Встановити» button (and an `ota_install`
+    /// sent without a link, bundle or id) refers to this file.
+    private struct PendingImport {
+        let path: String
+        let name: String
+    }
+    @MainActor private static var pendingImport: PendingImport?
+
     /// `POST /miniapp-upload`: the page's «+ Import IPA» sends a multipart form with the file and the destination.
     /// The file is saved under Documents/Imports and a job signs/installs it (to the phone through ZSign + the
-    /// sideloader, or into the container through the LiveContainer signer).
+    /// sideloader, into the container through the LiveContainer signer, or as an OTA package with the `ota` flag
+    /// or the `ota` destination).
     private func handleUpload(_ request: HTTPRequest, completion: @escaping (Int, String, Data) -> Void) {
         let contentType = request.headers["content-type"] ?? ""
         guard let form = MultipartForm(body: request.body, contentType: contentType), let file = form.file() else {
@@ -890,9 +925,12 @@ final class LocalBotServer {
             return
         }
         let dest = form.text("dest") ?? "phone"
+        let otaRaw = (form.text("ota") ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+        let ota = !isAPK && (dest == "ota" || ["1", "true", "on", "yes"].contains(otaRaw))
         let displayName = originalName
-        SideBotDiagLog.log("upload: \(displayName) \(file.data.count) bytes dest=\(dest)")
+        SideBotDiagLog.log("upload: \(displayName) \(file.data.count) bytes dest=\(dest) ota=\(ota)")
         Task { @MainActor in
+            pendingImport = PendingImport(path: destination.path, name: originalName)
             if isAPK {
                 let job = MiniappJobs.shared.start(kind: "apk", label: L10n.t("Імпорт \(displayName)…", "Importing \(displayName)…",
                                                                              ru: "Импорт \(displayName)…", de: "Importiere \(displayName)…")) { report in
@@ -908,34 +946,59 @@ final class LocalBotServer {
                            Self.jsonData(["ok": true, "job": job, "kind": "apk", "text": L10n.t("Імпортую…", "Importing…")]))
                 return
             }
-            if dest == "container" {
-                let job = MiniappJobs.shared.start(kind: "import", label: L10n.t("Встановлюю в контейнер…", "Installing into the container…")) { report in
-                    report(L10n.t("Розпаковую .ipa…", "Unpacking the .ipa…"), 10)
-                    if let error = await SideBotModel.shared.install(fileURL: destination) {
-                        return (false, error)
-                    }
-                    report(L10n.t("Підписано й додано в контейнер", "Signed and added to the container"), 100)
-                    return (true, L10n.t("Встановлено в контейнер. Запускайте з «Моїх додатків».", "Installed into the container. Launch it from My Apps."))
-                }
-                completion(200, "application/json; charset=utf-8",
-                           Self.jsonData(["ok": true, "job": job, "kind": "import", "text": L10n.t("Встановлюю…", "Installing…")]))
-                return
-            }
-            let job = MiniappJobs.shared.start(kind: "import", label: L10n.t("Підписую й встановлюю на iPhone…", "Signing and installing on the iPhone…")) { report in
-                let result = await PhoneInstaller.installIPA(fileURL: destination) { line in
-                    report(line, nil)
-                }
-                switch result {
-                case .success(let text):
-                    report(L10n.t("Встановлено на iPhone", "Installed on the iPhone"), 100)
-                    return (true, text.isEmpty ? L10n.t("Встановлено на iPhone", "Installed on the iPhone") : text)
-                case .failure(let failure):
-                    return (false, failure.message)
-                }
-            }
-            completion(200, "application/json; charset=utf-8",
-                       Self.jsonData(["ok": true, "job": job, "kind": "import", "text": L10n.t("Підписую й встановлюю…", "Signing and installing…")]))
+            let reply = startImportJob(fileURL: destination, displayName: displayName, dest: dest, ota: ota)
+            completion(200, "application/json; charset=utf-8", Self.jsonData(reply))
         }
+    }
+
+    /// Starts the job for an imported `.ipa`: sign + install on the iPhone, into the container, or (`ota`) sign
+    /// with the Apple ID, package it for the system installer and open `itms-services://`. Shared by `handleUpload`
+    /// and the `install` action's last-import fallback so both behave the same.
+    @MainActor
+    private static func startImportJob(fileURL: URL, displayName: String, dest: String, ota: Bool) -> [String: Any] {
+        if ota {
+            let label = L10n.t("Готую встановлення без VPN…", "Preparing the no-VPN install…",
+                               ru: "Готовлю установку без VPN…", de: "Bereite die Installation ohne VPN vor…")
+            SideBotDiagLog.log("ota: import job \(displayName)")
+            let job = MiniappJobs.shared.start(kind: "ota", label: label, display: displayName) { report in
+                let memory = (WebSettings.dictionary("sign_opts")["increased_memory"] as? Bool) ?? false
+                report(L10n.t("Підписую \(displayName)…", "Signing \(displayName)…",
+                              ru: "Подписываю \(displayName)…", de: "Signiere \(displayName)…"), 10)
+                switch await AppleIDJobs.signForOTA(appPath: fileURL.path, memory: memory, report: { line in report(line, nil) }) {
+                case .failure(let failure):
+                    SideBotDiagLog.log("ota: sign failed for \(displayName): \(failure.message)")
+                    return (false, failure.message)
+                case .success(let item):
+                    return await launchOTAInstaller(item)
+                }
+            }
+            return ["ok": true, "job": job, "status": "started", "kind": "ota", "text": label]
+        }
+        if dest == "container" {
+            let job = MiniappJobs.shared.start(kind: "import", label: L10n.t("Встановлюю в контейнер…", "Installing into the container…")) { report in
+                report(L10n.t("Розпаковую .ipa…", "Unpacking the .ipa…"), 10)
+                if let error = await SideBotModel.shared.install(fileURL: fileURL) {
+                    return (false, error)
+                }
+                report(L10n.t("Підписано й додано в контейнер", "Signed and added to the container"), 100)
+                return (true, L10n.t("Встановлено в контейнер. Запускайте з «Моїх додатків».", "Installed into the container. Launch it from My Apps."))
+            }
+            return ["ok": true, "job": job, "kind": "import", "status": "started", "text": L10n.t("Встановлюю…", "Installing…")]
+        }
+        let job = MiniappJobs.shared.start(kind: "import", label: L10n.t("Підписую й встановлюю на iPhone…", "Signing and installing on the iPhone…")) { report in
+            let result = await PhoneInstaller.installIPA(fileURL: fileURL) { line in
+                report(line, nil)
+            }
+            switch result {
+            case .success(let text):
+                report(L10n.t("Встановлено на iPhone", "Installed on the iPhone"), 100)
+                return (true, text.isEmpty ? L10n.t("Встановлено на iPhone", "Installed on the iPhone") : text)
+            case .failure(let failure):
+                return (false, failure.message)
+            }
+        }
+        return ["ok": true, "job": job, "kind": "import", "status": "started",
+                "text": L10n.t("Підписую й встановлюю…", "Signing and installing…")]
     }
 
     // MARK: Pairing file upload
@@ -1017,6 +1080,18 @@ final class LocalBotServer {
         if let number = body[key] as? NSNumber { return number.boolValue }
         if let text = body[key] as? String { return ["1", "true", "on", "yes"].contains(text.lowercased()) }
         return fallback
+    }
+
+    /// A URL for `SideBotDiagLog`: scheme, host, port and path only — query values (a custom reflector’s token,
+    /// for example) never reach the log.
+    private static func diagURL(_ raw: String) -> String {
+        guard let parts = URLComponents(string: raw), let scheme = parts.scheme, !scheme.isEmpty else {
+            return String(raw.prefix(120))
+        }
+        var out = "\(scheme)://\(parts.host ?? "")"
+        if let port = parts.port { out += ":\(port)" }
+        out += parts.path
+        return out
     }
 
     @MainActor
@@ -1687,12 +1762,21 @@ final class LocalBotServer {
                                                     "No source offers a download URL for “\(bundle)”.")]
             }
             let dest = string(body, "dest").isEmpty ? WebSettings.string("installDest", default: "phone") : string(body, "dest")
+            if dest == "ota" { return await startOTAInstall(url: url, body: ["bundle": bundle, "url": entry.downloadURL]) }
             return startInstall(url: url, name: entry.name, dest: dest, kind: "install_program")
 
         case "install":
+            let dest = string(body, "dest").isEmpty ? WebSettings.string("installDest", default: "phone") : string(body, "dest")
             if let raw = string(body, "url").isEmpty ? nil : string(body, "url"), let url = URL(string: raw) {
-                let dest = string(body, "dest").isEmpty ? WebSettings.string("installDest", default: "phone") : string(body, "dest")
+                if dest == "ota" { return await startOTAInstall(url: url, body: body) }
                 return startInstall(url: url, name: body["name"] as? String, dest: dest, kind: "install_program")
+            }
+            // No link: an import followed by the page's install button refers to the file just uploaded.
+            if let pending = pendingImport, pending.path.lowercased().hasSuffix(".ipa") {
+                SideBotDiagLog.log("install: using last imported file \(pending.name)")
+                if dest == "ota" { return await startOTAInstall(url: nil, body: body) }
+                return startImportJob(fileURL: URL(fileURLWithPath: pending.path), displayName: pending.name,
+                                      dest: dest, ota: false)
             }
             return ["ok": false, "text": L10n.t("Немає посилання на .ipa. Виберіть файл через «+ Імпорт IPA» або вставте URL.",
                                                 "No .ipa link was given. Pick a file with “+ Import IPA” or paste a URL.")]
@@ -1713,6 +1797,7 @@ final class LocalBotServer {
                 return await startAPKDownload(url: url)
             }
             let dest = string(body, "dest").isEmpty ? WebSettings.string("installDest", default: "phone") : string(body, "dest")
+            if dest == "ota" { return await startOTAInstall(url: url, body: body) }
             return startInstall(url: url, name: nil, dest: dest, kind: "install_program")
 
         case "install_program":
@@ -1721,6 +1806,7 @@ final class LocalBotServer {
                 return ["ok": false, "text": L10n.t("Джерела не дали посилання для «\(bundle)».", "The sources gave no download for “\(bundle)”.")]
             }
             let dest = string(body, "dest").isEmpty ? WebSettings.string("installDest", default: "phone") : string(body, "dest")
+            if dest == "ota" { return await startOTAInstall(url: url, body: ["bundle": bundle, "url": entry.downloadURL]) }
             return startInstall(url: url, name: entry.name, dest: dest, kind: "install_program")
 
         case "ota_install":
@@ -3025,21 +3111,22 @@ final class LocalBotServer {
     private static func startOTAInstall(url: URL?, body: [String: Any] = [:]) async -> [String: Any] {
         let id = string(body, "id")
         if !id.isEmpty, let item = OTAStore.shared.item(id: id) {
+            SideBotDiagLog.log("ota_install: reopen id=\(id)")
             let (ok, text) = await launchOTAInstaller(item)
             return ["ok": ok, "text": text, "item": OTAStore.shared.row(for: item)]
         }
         let bundle = string(body, "bundle")
+        let rawURL = string(body, "url")
+        SideBotDiagLog.log("ota_install: id=\(id.isEmpty ? "-" : id) bundle=\(bundle.isEmpty ? "-" : bundle) url=\(rawURL.isEmpty ? "-" : diagURL(rawURL)) pending=\(pendingImport?.name ?? "-")")
         var sourcePath: String?
         var downloadURL: URL? = url
-        if downloadURL == nil {
-            let raw = string(body, "url")
-            if !raw.isEmpty { downloadURL = URL(string: raw) }
-        }
-        if let candidate = downloadURL, candidate.isFileURL, candidate.pathExtension.lowercased() == "app" {
+        if downloadURL == nil, !rawURL.isEmpty { downloadURL = URL(string: rawURL) }
+        // A local file (an `.ipa` or an unpacked `.app`) is signed where it is; only http(s) is downloaded.
+        if let candidate = downloadURL, candidate.isFileURL {
             sourcePath = candidate.path
             downloadURL = nil
         }
-        if sourcePath == nil, !bundle.isEmpty,
+        if sourcePath == nil, downloadURL == nil, !bundle.isEmpty,
            let guest = SideBotModel.shared.installed.first(where: { $0.bundleID == bundle || $0.displayName == bundle }) {
             sourcePath = guest.appURL.path
         }
@@ -3051,13 +3138,20 @@ final class LocalBotServer {
                                                     "No .ipa link is known for “\(bundle)”.")]
             }
         }
+        // Nothing named: the last file imported from the page (the import → «Встановити» button).
+        if sourcePath == nil, downloadURL == nil, bundle.isEmpty, let pending = pendingImport,
+           pending.path.lowercased().hasSuffix(".ipa") || pending.path.lowercased().hasSuffix(".app") {
+            sourcePath = pending.path
+            SideBotDiagLog.log("ota_install: using last imported file \(pending.name)")
+        }
         guard sourcePath != nil || downloadURL != nil else {
             return ["ok": false, "text": L10n.t("Вкажіть посилання на .ipa, додаток контейнера (bundle) або id готового OTA-файлу.",
                                                 "Give an .ipa link, a container app (bundle) or the id of a prepared OTA file.")]
         }
         let otaLabel = L10n.t("Готую встановлення без VPN…", "Preparing the no-VPN install…",
                               ru: "Готовлю установку без VPN…", de: "Bereite die Installation ohne VPN vor…")
-        let otaJobTitle = URL(string: string(body, "url"))?.lastPathComponent ?? "OTA"
+        let otaJobTitle = URL(string: rawURL)?.lastPathComponent
+            ?? (sourcePath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? (bundle.isEmpty ? "OTA" : bundle))
         let job = MiniappJobs.shared.start(kind: "ota", label: otaLabel, display: otaJobTitle) { id, report in
             var appPath = sourcePath
             if appPath == nil, let downloadURL {
@@ -3071,17 +3165,21 @@ final class LocalBotServer {
                     try await downloader.start(from: downloadURL)
                     appPath = local.path
                 } catch {
+                    SideBotDiagLog.log("ota: download failed: \(error.localizedDescription)")
                     return (false, error.localizedDescription)
                 }
             }
             guard let appPath else {
                 return (false, L10n.t("Немає файлу для підпису.", "Nothing to sign."))
             }
+            SideBotDiagLog.log("ota: sign start \(URL(fileURLWithPath: appPath).lastPathComponent)")
             let memory = (WebSettings.dictionary("sign_opts")["increased_memory"] as? Bool) ?? false
             switch await AppleIDJobs.signForOTA(appPath: appPath, memory: memory, report: { line in report(line, nil) }) {
             case .failure(let failure):
+                SideBotDiagLog.log("ota: sign failed: \(failure.message)")
                 return (false, failure.message)
             case .success(let item):
+                SideBotDiagLog.log("ota: sign ok id=\(item.id) bundle=\(item.bundleID) version=\(item.version)")
                 return await launchOTAInstaller(item)
             }
         }
@@ -3094,10 +3192,14 @@ final class LocalBotServer {
     private static func launchOTAInstaller(_ item: OTAItem) async -> (Bool, String) {
         guard let url = OTAStore.shared.itmsURL(for: item) else {
             let local = OTAStore.shared.localManifestURLString(for: item)
+            SideBotDiagLog.log("ota: no HTTPS reflector, local manifest \(local)")
             return (false, L10n.t("iOS приймає встановлення лише з HTTPS-manifest. Локальний manifest готовий: \(local) — увімкніть HTTPS-рефлектор у Налаштуваннях → «Встановлення без VPN» (типово https://sidebot-ota.sidebot.workers.dev, скрипт scripts/ota-reflector-worker.js).",
                                    "iOS accepts an install only from an HTTPS manifest. The local manifest is ready: \(local) — turn the HTTPS reflector on in Settings → “No-VPN install” (the default is https://sidebot-ota.sidebot.workers.dev, the script is scripts/ota-reflector-worker.js)."))
         }
+        let manifest = OTAStore.shared.manifestURLString(for: item) ?? ""
+        SideBotDiagLog.log("ota: open id=\(item.id) manifest=\(diagURL(manifest)) ipa=\(OTAStore.shared.localIPAURLString(for: item)) bundle=\(item.bundleID) version=\(item.version)")
         let opened = await OTAStore.shared.open(url)
+        SideBotDiagLog.log("ota: open result=\(opened) id=\(item.id)")
         if opened {
             return (true, L10n.t("Системний інсталятор iOS відкрито для \(item.title) — підтвердьте встановлення на екрані.",
                                  "iOS's system installer is open for \(item.title) — confirm the install on screen."))

@@ -239,6 +239,8 @@ final class OTAStore: ObservableObject {
         items.removeAll { $0.bundleID == bundleID || $0.id == item.id }
         items.insert(item, at: 0)
         save()
+        let bytes = (try? destination.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+        SideBotDiagLog.log("ota: prepared id=\(item.id) bundle=\(bundleID) version=\(version) bytes=\(bytes)")
         progress(L10n.t("Готово: \(name) · \(bundleID)", "Done: \(name) · \(bundleID)"))
         return item
     }
@@ -264,11 +266,38 @@ final class OTAStore: ObservableObject {
     }
 
     /// Opens the `itms-services://` link in iOS's installer. Returns whether the system accepted to open it;
-    /// whether the user then confirms the install is outside the app's control.
+    /// whether the user then confirms the install is outside the app's control. On success the app also holds a
+    /// background task: iOS's installer fetches `http://127.0.0.1:8080/ota/<id>.ipa` from this same process after
+    /// SideBot leaves the screen, and a suspended app would drop the connection.
     func open(_ url: URL) async -> Bool {
-        await withCheckedContinuation { continuation in
+        let opened = await withCheckedContinuation { continuation in
             UIApplication.shared.open(url, options: [:]) { ok in
                 continuation.resume(returning: ok)
+            }
+        }
+        if opened { holdForInstaller() }
+        return opened
+    }
+
+    @MainActor private var installerHold: (() -> Void)?
+    @MainActor private var installerHoldGen = 0
+
+    /// Background allowance for the system installer's download (90 s, or until the next install replaces it).
+    /// Nested with `BackgroundRun.hold` in `serveFile`, so the stream itself keeps the app alive too.
+    @MainActor
+    func holdForInstaller(seconds: TimeInterval = 90) {
+        installerHold?()
+        installerHoldGen += 1
+        let gen = installerHoldGen
+        let release = BackgroundRun.hold("sidebot.ota.wait")
+        installerHold = release
+        SideBotDiagLog.log("ota: background hold for the system installer (\(Int(seconds)) s)")
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            if installerHoldGen == gen, let current = installerHold {
+                current()
+                installerHold = nil
+                SideBotDiagLog.log("ota: background hold ended")
             }
         }
     }

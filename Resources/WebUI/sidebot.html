@@ -4352,7 +4352,7 @@ function sbProgPaint(){
 
 function startJobPoll(jid, label, kind){
   window._lastJobLabel = String(label || '');
-  var useAppsCard = (kind === 'install_program' || kind === 'install_siboot' || kind === 'import' || kind === 'apk');
+  var useAppsCard = (kind === 'install_program' || kind === 'install_siboot' || kind === 'import' || kind === 'apk' || kind === 'ota');
   if(useAppsCard){
     showTab('apps');
     if(el('aiOpenLink')) el('aiOpenLink').style.display = 'none';
@@ -6715,14 +6715,17 @@ function showImportResult(html){
 }
 function hideImportResult(){ el('importResult').classList.add('hidden'); el('importResult').innerHTML = ''; }
 function showImportDone(text){
+  var last = (typeof S.lastImport === 'string') ? S.lastImport : '';
   showImportResult('<div class="resrow"><b>'+esc(text || T('importDoneTitle'))+'</b>'
     + '<div class="meta">'+esc(T('importDoneHint'))+'</div>'
     + '<button class="btn rowbtn" id="importInstallBtn" style="margin-top:8px">'+esc(T('installBtn'))+'</button></div>');
   el('importInstallBtn').addEventListener('click', function(){
-    if((S.installDest || 'phone') === 'ota'){
-      send({action:'ota_install'});
+    var dest = S.installDest || 'phone';
+    if(dest === 'ota'){
+      /* The import just uploaded; the backend falls back to it when no link/bundle is sent. */
+      send({action:'ota_install', pending:true, name:last});
     } else {
-      send({action:'install'});
+      send({action:'install', dest:dest, pending:true, name:last});
     }
   });
 }
@@ -6753,7 +6756,7 @@ if(el('ipaUrlBtn')){
         showImportResult('<div class="resrow"><b>'+esc(T('installUrlBtn'))+'</b><div class="meta">'+esc(msg)+'</div></div>');
         return;
       }
-      if(r.job) startJobPoll(r.job, u.split('/').pop() || 'IPA', r.kind === 'apk' ? 'apk' : 'install_program');
+      if(r.job) startJobPoll(r.job, u.split('/').pop() || 'IPA', r.kind === 'ota' ? 'ota' : (r.kind === 'apk' ? 'apk' : 'install_program'));
     }).catch(function(e){
       btn.disabled = false;
       var em = (e && e.message) || T('noConnection');
@@ -6787,6 +6790,7 @@ el('ipaFile').addEventListener('change', function(){
 });
 function uploadIpa(f, so){
   var isApk = /\.apk$/i.test(f.name || '');
+  try{ S.lastImport = String(f.name || ''); }catch(e){}
   showTab('apps');
   hideImportResult();
   if(el('aiOpenLink')) el('aiOpenLink').style.display = 'none';
@@ -6819,7 +6823,7 @@ function uploadIpa(f, so){
       toast(r.text || T('working'));
       setTimeout(function(){ window.location.href = r.open_url; }, 120);
     } else if(xhr.status === 200 && r && r.ok && r.job){
-      startJobPoll(r.job, isApk ? f.name : T('signingFile', f.name), r.kind === 'apk' ? 'apk' : 'import');
+      startJobPoll(r.job, isApk ? f.name : T('signingFile', f.name), r.kind === 'ota' ? 'ota' : (r.kind === 'apk' ? 'apk' : 'import'));
     } else {
       var msg = (r && r.error) || T('uploadFailed', xhr.status);
       setAppsCard('❌ ' + msg, null, null, true, '');

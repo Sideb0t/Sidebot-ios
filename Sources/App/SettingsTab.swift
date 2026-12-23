@@ -462,7 +462,15 @@ struct SettingsTab: View {
                         Button {
                             Task {
                                 if let url = ota.itmsURL(for: item) {
-                                    _ = await ota.open(url)
+                                    let manifest = ota.manifestURLString(for: item) ?? ""
+                                    let host = manifest.components(separatedBy: "://").last?.components(separatedBy: "?").first ?? ""
+                                    SideBotDiagLog.log("ota: settings install id=\(item.id) manifest=\(host)")
+                                    let opened = await ota.open(url)
+                                    SideBotDiagLog.log("ota: settings install result=\(opened) id=\(item.id)")
+                                    if !opened {
+                                        model.errorMessage = L10n.t("iOS не прийняв itms-services-посилання (перевірте, що рефлектор відкривається в Safari).",
+                                                                    "iOS did not accept the itms-services link (check that the reflector opens in Safari).")
+                                    }
                                 } else {
                                     model.errorMessage = L10n.t("Спочатку задайте HTTPS-рефлектор.", "Set the HTTPS reflector first.")
                                 }
