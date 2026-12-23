@@ -930,7 +930,7 @@ final class LocalBotServer {
         let displayName = originalName
         SideBotDiagLog.log("upload: \(displayName) \(file.data.count) bytes dest=\(dest) ota=\(ota)")
         Task { @MainActor in
-            pendingImport = PendingImport(path: destination.path, name: originalName)
+            Self.pendingImport = PendingImport(path: destination.path, name: originalName)
             if isAPK {
                 let job = MiniappJobs.shared.start(kind: "apk", label: L10n.t("Імпорт \(displayName)…", "Importing \(displayName)…",
                                                                              ru: "Импорт \(displayName)…", de: "Importiere \(displayName)…")) { report in
@@ -946,7 +946,7 @@ final class LocalBotServer {
                            Self.jsonData(["ok": true, "job": job, "kind": "apk", "text": L10n.t("Імпортую…", "Importing…")]))
                 return
             }
-            let reply = startImportJob(fileURL: destination, displayName: displayName, dest: dest, ota: ota)
+            let reply = Self.startImportJob(fileURL: destination, displayName: displayName, dest: dest, ota: ota)
             completion(200, "application/json; charset=utf-8", Self.jsonData(reply))
         }
     }
