@@ -6499,27 +6499,47 @@ if(el('repoFilterBtn')){
       window._allowLeaveStore = true; showTab('browse'); window._allowLeaveStore = false;
     }
   });
-  var _lastBrTap = 0;
-  Array.prototype.forEach.call(document.querySelectorAll('.tabbar button[data-tab]'), function(b){
-    b.addEventListener('click', function(ev){
-      var t = b.getAttribute('data-tab');
-      var curStyle = document.documentElement.getAttribute('data-tabstyle') || 'classic';
-      if(t === 'browse'){
-        var now = Date.now();
-        if(now - _lastBrTap < 400){
-          _lastBrTap = 0;
-          window.applyTabStyle(curStyle === 'appstore' ? 'classic' : 'appstore');
-          ev.stopImmediatePropagation();
-          return;
-        }
-        _lastBrTap = now;
+  /* Single tap on «Огляд» (browse) — no double tap window:
+     - from another tab it only switches to Огляд (classic);
+     - already on Огляд in the classic tab bar → flip to the App Store /
+       Games tab bar (Ігри · Оновлення · Огляд · Улюблені · Пошук);
+     - in the App Store tab bar, on the Огляд view → flip straight back to
+       classic (setGamesView(false) as a safety net);
+     - on another store tab (Ігри / Оновлення / Улюблені / Пошук) → open
+       Огляд first, the next tap flips back.
+     The listener sits on document in the capture phase so it decides
+     before the per-button showTab listener. */
+  document.addEventListener('click', function(ev){
+    var b = ev.target && ev.target.closest ? ev.target.closest('.tabbar button[data-tab]') : null;
+    if(!b) return;
+    var t = b.getAttribute('data-tab');
+    var root = document.documentElement;
+    var curStyle = root.getAttribute('data-tabstyle') || 'classic';
+    if(t === 'browse'){
+      if(curStyle === 'classic'){
+        if(window._curTab !== 'browse') return; /* showTab('browse') runs as before */
+        window.applyTabStyle('appstore');
+        ev.stopPropagation();
+        return;
       }
-      if(curStyle === 'appstore'){
-        ev.stopImmediatePropagation();
-        window.handleStoreTab(t);
+      var activeBtn = document.querySelector('.tabbar button[data-tab].active');
+      var activeTab = activeBtn ? activeBtn.getAttribute('data-tab') : '';
+      var onOverview = (window._curTab === 'browse') && activeTab === 'browse'
+        && !root.getAttribute('data-gamesview') && !root.getAttribute('data-storeview');
+      ev.stopPropagation();
+      if(onOverview){
+        if(typeof window.setGamesView === 'function') window.setGamesView(false);
+        window.applyTabStyle('classic');
+      } else {
+        window.handleStoreTab('browse');
       }
-    }, true);
-  });
+      return;
+    }
+    if(curStyle === 'appstore'){
+      ev.stopPropagation();
+      window.handleStoreTab(t);
+    }
+  }, true);
 })();
 function renderRepoFilter(){
   var row = el('repoChipsRow');
