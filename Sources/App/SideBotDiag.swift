@@ -13,12 +13,16 @@ enum SideBotDiag {
     // MARK: Checks
 
     /// `diag_check`: `{ok, checks: [{id, label, status, detail}], summary, counts, version, storage}`.
+    /// `direct` is the VPN-less `lockdownd` probe result when the caller already ran it off the main thread;
+    /// without it the check runs the probe itself.
     @MainActor
-    static func check() -> [String: Any] {
+    static func check(direct: DirectLockdownProbe.Result? = nil) -> [String: Any] {
         let storage = storageCheck()
+        let directResult = direct ?? DirectLockdownProbe.probe()
         let rows: [[String: Any]] = [
             pairingCheck(),
             networkCheck(),
+            directLockdownCheck(directResult),
             anisetteCheck(),
             appleCheck(),
             storage.row,
@@ -44,8 +48,8 @@ enum SideBotDiag {
     /// `diag_report`: the same checks as `diag_check` plus `report` — plain text ready for the clipboard, with
     /// the last 80 lines of `SideBotDiagLog` redacted.
     @MainActor
-    static func report() -> [String: Any] {
-        var payload = check()
+    static func report(direct: DirectLockdownProbe.Result? = nil) -> [String: Any] {
+        var payload = check(direct: direct)
         let rows = (payload["checks"] as? [[String: Any]]) ?? []
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -110,6 +114,48 @@ enum SideBotDiag {
         let detail = L10n.t("Мережа не визначена", "Network not detected",
                             ru: "Сеть не определена", de: "Netzwerk nicht erkannt")
         return row("network", label: label, status: "warn", detail: detail)
+    }
+
+    /// VPN-less `lockdownd` reachability: the direct probe that needs no loopback VPN on iOS 26.4+. A clean answer
+    /// means the phone can talk to its own `lockdownd` on Wi-Fi or Personal Hotspot; a miss explains why the
+    /// existing VPN path is still the one in use.
+    private static func directLockdownCheck(_ result: DirectLockdownProbe.Result) -> [String: Any] {
+        let label = L10n.t("lockdownd напряму", "Direct lockdownd",
+                            ru: "lockdownd напрямую", de: "lockdownd direkt")
+        let iface = result.interface ?? "?"
+        let ip = result.ip ?? "?"
+        if result.available {
+            let type = result.responseType ?? "com.apple.mobile.lockdown"
+            let detail = L10n.t("Без VPN: \(iface) \(ip):62078 → \(type)",
+                                "No VPN: \(iface) \(ip):62078 → \(type)",
+                                ru: "Без VPN: \(iface) \(ip):62078 → \(type)",
+                                de: "Ohne VPN: \(iface) \(ip):62078 → \(type)")
+            return row("direct_lockdown", label: label, status: "ok", detail: detail)
+        }
+        let detail: String
+        switch result.reason ?? .handshake {
+        case .noInterface:
+            detail = L10n.t("Немає IPv4 на Wi-Fi (en0) або Personal Hotspot (bridge100) — потрібен VPN",
+                            "No IPv4 on Wi-Fi (en0) or Personal Hotspot (bridge100) — VPN needed",
+                            ru: "Нет IPv4 на Wi-Fi (en0) или Personal Hotspot (bridge100) — нужен VPN",
+                            de: "Kein IPv4 auf WLAN (en0) oder Persönlichem Hotspot (bridge100) — VPN nötig")
+        case .refused:
+            detail = L10n.t("Відмовлено на \(iface) \(ip):62078 — потрібен VPN",
+                            "Refused on \(iface) \(ip):62078 — VPN needed",
+                            ru: "Отказ на \(iface) \(ip):62078 — нужен VPN",
+                            de: "Abgelehnt auf \(iface) \(ip):62078 — VPN nötig")
+        case .timeout:
+            detail = L10n.t("Таймаут на \(iface) \(ip):62078 — потрібен VPN",
+                            "Timeout on \(iface) \(ip):62078 — VPN needed",
+                            ru: "Таймаут на \(iface) \(ip):62078 — нужен VPN",
+                            de: "Timeout auf \(iface) \(ip):62078 — VPN nötig")
+        case .socket, .handshake, .unexpectedType:
+            detail = L10n.t("Не відповів як lockdownd на \(iface) \(ip):62078 — працює VPN-фолбек",
+                            "No lockdownd answer on \(iface) \(ip):62078 — VPN fallback in use",
+                            ru: "Не ответил как lockdownd на \(iface) \(ip):62078 — работает VPN-фолбэк",
+                            de: "Keine lockdownd-Antwort auf \(iface) \(ip):62078 — VPN-Fallback aktiv")
+        }
+        return row("direct_lockdown", label: label, status: "warn", detail: detail)
     }
 
     @MainActor

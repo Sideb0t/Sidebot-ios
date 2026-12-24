@@ -2585,12 +2585,14 @@ final class LocalBotServer {
         // lines redacted, stale download-cache clean-up and the Anisette 401-cooldown reset
         // (Minis #93–#95 + #127 parity).
         case "diag_check":
-            var reply = SideBotDiag.check()
+            let direct = await AppleIDJobs.blocking { DirectLockdownProbe.probe() }
+            var reply = SideBotDiag.check(direct: direct)
             reply["state"] = buildState()
             return reply
 
         case "diag_report":
-            var reply = SideBotDiag.report()
+            let direct = await AppleIDJobs.blocking { DirectLockdownProbe.probe() }
+            var reply = SideBotDiag.report(direct: direct)
             reply["state"] = buildState()
             return reply
 

@@ -47,7 +47,7 @@ enum SideBotTerminal {
                 Line("  status           .p12, VPN 10.7.0.1, фон, кількість додатків"),
                 Line("  apps             додатки в контейнері"),
                 Line("  cert             сертифікат: team, subject, дні"),
-                Line("  ping             10.7.0.1:62078 і адреса сервера"),
+                Line("  ping             10.7.0.1:62078, прямий lockdownd без VPN і адреса сервера"),
                 Line("  files            вміст Documents/"),
                 Line("  linux            скрипт розгортання Linux / Docker + iOS-середовище"),
                 Line("  notify \"Заголовок\" \"Текст\"   локальне сповіщення"),
@@ -123,6 +123,22 @@ enum SideBotTerminal {
             let vpn = await probeVPN()
             let vpnMs = Int(Date().timeIntervalSince(vpnStart) * 1000)
             lines.append(Line("10.7.0.1:62078 — \(vpn ? "✓ відкритий" : "✗ недоступний") (\(vpnMs) мс)", vpn ? "ok" : "err"))
+            let directStart = Date()
+            let direct = await AppleIDJobs.blocking { DirectLockdownProbe.probe() }
+            let directMs = Int(Date().timeIntervalSince(directStart) * 1000)
+            if direct.available {
+                let iface = direct.interface ?? "?"
+                let ip = direct.ip ?? "?"
+                let type = direct.responseType ?? "com.apple.mobile.lockdown"
+                lines.append(Line("lockdownd напряму (\(iface) \(ip):62078) — ✓ \(type) (\(directMs) мс)", "ok"))
+            } else if direct.reason == .noInterface {
+                lines.append(Line("lockdownd напряму — ✗ немає Wi-Fi/Hotspot IPv4 (\(directMs) мс)", "dim"))
+            } else {
+                let iface = direct.interface ?? "?"
+                let ip = direct.ip ?? "?"
+                let reason = direct.reason?.rawValue ?? "failed"
+                lines.append(Line("lockdownd напряму (\(iface) \(ip):62078) — ✗ \(reason) (\(directMs) мс)", "out"))
+            }
             let serverStart = Date()
             let server = await ServerProbe.check(model.serverURL, timeout: 2.0)
             let serverMs = Int(Date().timeIntervalSince(serverStart) * 1000)
