@@ -1329,9 +1329,16 @@
   /* ------------------------------ agent run ------------------------------ */
   var confirmStepMode = false;
   var lastAgentText = '';
-  function parseProgress(text){
-    var m = String(text || '').match(/Крок\s+(\d+)/g);
-    if(m && m.length){ log(m[m.length-1], ''); }
+  /* A poll answers with the whole accumulated text: show only the lines that arrived since the last answer,
+     so the log does not repeat every step on every poll. */
+  function newTail(prev, next){
+    prev = String(prev || ''); next = String(next || '');
+    if(!prev) return next;
+    if(next === prev) return '';
+    if(next.indexOf(prev) === 0) return next.slice(prev.length);
+    var a = prev.split('\n'), b = next.split('\n'), n = 0;
+    while(n < a.length && n < b.length && a[n] === b[n]){ n++; }
+    return b.slice(n).join('\n');
   }
   function parseLastTap(text){
     var re = /Tap \(([\d.]+)%,\s*([\d.]+)%\)/g, m, last = null;
@@ -1342,15 +1349,18 @@
     if(!agentRunning) return;
     api('tool_tapd_ai', {sub:'status'}, 15000).then(function(s){
       if(s && s.text && s.text !== lastAgentText){
-        lastAgentText = s.text;
-        showAgentText(s.text);
-        parseProgress(s.text);
-        var tap = parseLastTap(s.text);
+        var fresh = newTail(lastAgentText, s.text);
+        var whole = s.text;
+        lastAgentText = whole;
+        if(fresh.trim()){ showAgentText(fresh.trim()); }
+        var tap = parseLastTap(whole);
         if(tap){ placePin(tap.x, tap.y); }
       }
       if(s && s.running === false){
         stopPolling(); agentRunning = false; $('runBtn').disabled = false;
         log(t('agentDone'), 'ok');
+        refreshShot(true);
+        return;
       }
       refreshShot(false);
     }).catch(function(){});
@@ -1389,6 +1399,7 @@
     if(servers.length){ log('MCP: ' + servers.map(function(s){ return s.name || s.url; }).join(', '), 'mcp'); }
     agentRunning = true;
     $('runBtn').disabled = true;
+    lastAgentText = '';
     api('tool_tapd_ai', {sub:'run', goal:goal, api_key:key, model:model, steps:steps,
       api_url:url, record:!!$('recSw').checked, mcp_servers:servers}, 25000).then(function(r){
       log((r && r.text) || t('runStarted'), 'ok');
@@ -1759,11 +1770,15 @@
     api('tool_tapd', {sub:'play', steps:s.steps}, 40000).then(function(r){
       log((r && r.text) || t('scenPlayed'), r && r.ok ? 'ok' : 'err');
       if(!(r && r.ok)){ scenRunning = false; toast((r && r.text) || t('failed'), true); return; }
-      var tries = 0;
+      var tries = 0, lastPlayText = '';
       var iv = setInterval(function(){
         tries++;
         api('tool_tapd', {sub:'play_status'}, 15000).then(function(st){
-          if(st && st.text){ showAgentText(st.text); }
+          if(st && st.text && st.text !== lastPlayText){
+            var fresh = newTail(lastPlayText, st.text);
+            lastPlayText = st.text;
+            if(fresh.trim()){ showAgentText(fresh.trim()); }
+          }
           if(!(st && st.running) || tries > 240){
             clearInterval(iv); scenRunning = false;
             log((st && st.ok_all === false) ? t('scenFail') : t('scenDone'), (st && st.ok_all === false) ? 'err' : 'ok');

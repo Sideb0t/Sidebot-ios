@@ -1487,8 +1487,14 @@ final class LocalBotServer {
         case "status":
             let agent = await LocalAgent.status()
             let played = LocalAgent.playText
-            let text = played.isEmpty ? agent.text : agent.text + "\n" + played
-            return ["ok": true, "running": LocalAgent.isPlaying, "text": text]
+            let running = agentRunRunning || LocalAgent.isPlaying
+            // The background `run` loop keeps its own step log; a bare `step`/play still answers from what
+            // SBAAgent reports.
+            var lines: [String] = []
+            if agentRunRunning || !agentRunLog.isEmpty { lines.append(agentRunLog.joined(separator: "\n")) }
+            if !played.isEmpty { lines.append(played) }
+            if lines.isEmpty { lines.append(agent.text) }
+            return ["ok": true, "running": running, "text": lines.joined(separator: "\n")]
         case "get_cfg":
             // The Autoclicker page's key/model fields read these: the cloud model, its endpoint and
             // whether a key is in the Keychain (AIStore is the same store the native AI tab writes).
@@ -1523,9 +1529,14 @@ final class LocalBotServer {
         case "rec_clear":
             return ["ok": true, "text": L10n.t("Записи очищено.", "Records cleared.")]
         case "stop":
+            stopAgentRun()
             LocalAgent.stopPlay()
-            return ["ok": true, "running": false, "text": L10n.t("Зупинено.", "Stopped.")]
+            return ["ok": true, "running": false, "text": L10n.t("Зупинено.", "Stopped.", ru: "Остановлено.", de: "Gestoppt.")]
         case "run", "step":
+            // A ready-made step list is still replayed as before; a goal runs the multi-step loop (`run`) or one
+            // confirmed step (`step`).
+            if let steps = body["steps"] as? [[String: Any]], !steps.isEmpty { return await toolPlay(body: body) }
+            if sub == "run" { return await startAgentRun(body) }
             return await agentStep(body)
         case "mcp_test", "mcp_start":
             // A URL that is not this app's own server is another MCP server the page lists: probe it instead of
@@ -1601,18 +1612,24 @@ final class LocalBotServer {
                 "text": text.joined(separator: "\n")]
     }
 
-    /// `run` / `step` of the Autoclicker's AI agent.
-    ///
-    /// With `steps` in the body it is the remote itself: the steps run through SBAAgent. With a `goal` it takes one
-    /// screenshot and asks a cloud model that can see it for the next step, which then runs through SBAAgent — one
-    /// step per call, so the page can show what happened before the next one. Without either, the answer says exactly
-    /// what is missing instead of "not supported".
+    /// What one vision step needs: the goal and the model endpoint/key already resolved from the request or the
+    /// AI tab's stored settings.
+    private struct AgentContext {
+        let goal: String
+        let base: String
+        let model: String
+        let key: String
+    }
+
+    /// Either the context for a vision step or the reply that says what is missing.
+    private enum AgentContextResult {
+        case success(AgentContext)
+        case failure([String: Any])
+    }
+
+    /// Resolves the goal and the model settings, or the reply that says what is missing.
     @MainActor
-    private static func agentStep(_ body: [String: Any]) async -> [String: Any] {
-        let steps = (body["steps"] as? [[String: Any]]) ?? []
-        if !steps.isEmpty {
-            return await toolPlay(body: body)
-        }
+    private static func agentContext(_ body: [String: Any]) async -> AgentContextResult {
         let goal = string(body, "goal").isEmpty
             ? (string(body, "text").isEmpty ? string(body, "command") : string(body, "text"))
             : string(body, "goal")
@@ -1627,31 +1644,47 @@ final class LocalBotServer {
         let model = statedModel.isEmpty ? store.cloudModel : statedModel
         let base = statedBase.isEmpty ? store.cloudBase : statedBase
         guard agent.ok else {
-            return ["ok": false, "running": false,
+            return .failure(["ok": false, "running": false,
                     "text": noAgentTouch + "\n" + agent.text + "\n"
                         + L10n.t("Пульт і агент працюють через SBAAgent: відкрийте його (вкладка «Контейнер» → «Пульт») і повторіть.",
-                                 "The remote and the agent work through SBAAgent: open it (Container tab → Пульт) and try again.")]
+                                 "The remote and the agent work through SBAAgent: open it (Container tab → Пульт) and try again.")])
         }
         guard !goal.isEmpty else {
-            return ["ok": false, "running": false,
+            return .failure(["ok": false, "running": false,
                     "text": L10n.t("Немає мети: передайте goal (що зробити) або steps (готові кроки Пульта).",
-                                   "No goal: pass goal (what to do) or steps (ready-made remote steps).")]
+                                   "No goal: pass goal (what to do) or steps (ready-made remote steps).")])
         }
         // A model on this machine (Ollama, LM Studio) needs no key; a cloud one does.
         let isLocalServer = base.contains("127.0.0.1") || base.contains("localhost") || base.contains("10.")
         guard !model.isEmpty, !base.isEmpty, (!key.isEmpty || isLocalServer) else {
-            return ["ok": false, "running": false,
+            return .failure(["ok": false, "running": false,
                     "text": L10n.t("Агент бачить екран через модель, яка розуміє знімки: у вкладці AI (або в «API-ключ» цієї сторінки) виберіть провайдера й вставте ключ — Gemini, GPT-4.1 mini або Claude. Без ключа кроки Пульта і сценарії виконуються, а «подивись і зроби» — ні.",
-                                   "The agent sees the screen through a model that understands pictures: pick a provider and paste a key in the AI tab (or in this page's «API key») — Gemini, GPT-4.1 mini or Claude. Without a key the remote's steps and scenarios run, but “look and do” cannot.")]
+                                   "The agent sees the screen through a model that understands pictures: pick a provider and paste a key in the AI tab (or in this page's «API key») — Gemini, GPT-4.1 mini or Claude. Without a key the remote's steps and scenarios run, but “look and do” cannot.")])
+        }
+        return .success(AgentContext(goal: goal, base: base, model: model, key: key.isEmpty ? "local" : key))
+    }
+
+    /// `step` of the Autoclicker's AI agent: with `steps` in the body it is the remote itself (the steps run through
+    /// SBAAgent); with a `goal` it takes one screenshot, asks a vision model for the next step, plays it through
+    /// SBAAgent and waits until the tap has been played, so the next call sees the screen after the action.
+    @MainActor
+    private static func agentStep(_ body: [String: Any]) async -> [String: Any] {
+        let steps = (body["steps"] as? [[String: Any]]) ?? []
+        if !steps.isEmpty {
+            return await toolPlay(body: body)
+        }
+        let context: AgentContext
+        switch await agentContext(body) {
+        case .success(let value): context = value
+        case .failure(let reply): return reply
         }
         guard let shot = await LocalAgent.screenshot() else {
             return ["ok": false, "running": false,
                     "text": L10n.t("SBAAgent не дав знімок екрана.", "SBAAgent gave no screenshot.")]
         }
         do {
-            let step = try await AIAgent.visionStep(baseURL: base, model: model,
-                                                    apiKey: key.isEmpty ? "local" : key,
-                                                    screenshot: shot, goal: goal)
+            let step = try await AIAgent.visionStep(baseURL: context.base, model: context.model,
+                                                    apiKey: context.key, screenshot: shot, goal: context.goal)
             if (step["done"] as? Bool) == true {
                 let text = (step["text"] as? String) ?? ""
                 return ["ok": true, "running": false, "done": true,
@@ -1667,12 +1700,280 @@ final class LocalBotServer {
                         "text": L10n.t("Модель не дала виконуваного кроку: \(step)", "The model gave no runnable step: \(step)")]
             }
             LocalAgent.play(steps: [runnable], interval: 0.4)
+            _ = await waitForPlayFinish(timeout: 12)
             return ["ok": true, "running": true, "step": runnable,
-                    "text": L10n.t("Крок моделі виконується через SBAAgent: \(runnable)",
-                                   "The model's step is running through SBAAgent: \(runnable)")]
+                    "text": L10n.t("Крок: \(describeStep(runnable))", "Step: \(describeStep(runnable))",
+                                   ru: "Шаг: \(describeStep(runnable))", de: "Schritt: \(describeStep(runnable))")]
         } catch {
             return ["ok": false, "running": false, "text": error.localizedDescription]
         }
+    }
+
+    // MARK: Multi-step agent run (tool_tapd_ai run)
+
+    @MainActor private static var agentRunTask: Task<Void, Never>?
+    @MainActor private static var agentRunRunning = false
+    @MainActor private static var agentRunStop = false
+    @MainActor private static var agentRunGeneration = 0
+    @MainActor private static var agentRunLog: [String] = []
+
+    /// `run` of the Autoclicker's AI agent — the same shape as Minis: the request returns at once with "started",
+    /// and a background loop takes a screenshot, asks the vision model for one step, plays it through SBAAgent,
+    /// waits for it to land and repeats up to `steps` times (`0` = until the model says done). The page polls
+    /// `status`, which reports `running` and the step log, and `stop` ends the loop.
+    @MainActor
+    private static func startAgentRun(_ body: [String: Any]) async -> [String: Any] {
+        if agentRunRunning {
+            return ["ok": true, "running": true,
+                    "text": L10n.t("⏳ AI-Агент уже працює…", "⏳ The AI agent is already running…",
+                                   ru: "⏳ AI-Агент уже работает…", de: "⏳ Der KI-Agent läuft bereits…")]
+        }
+        let context: AgentContext
+        switch await agentContext(body) {
+        case .success(let value): context = value
+        case .failure(let reply): return reply
+        }
+        let given = Int(string(body, "steps")) ?? 20
+        let limit = max(0, min(given, 200))
+        agentRunGeneration += 1
+        let generation = agentRunGeneration
+        agentRunStop = false
+        agentRunRunning = true
+        agentRunLog = []
+        let summary = limit == 0
+            ? L10n.t("🤖 AI-Агент запущений (без обмеження кроків)", "🤖 AI agent started (no step limit)",
+                     ru: "🤖 AI-Агент запущен (без ограничения шагов)", de: "🤖 KI-Agent gestartet (ohne Schrittlimit)")
+            : L10n.t("🤖 AI-Агент запущений (до \(limit) кроків)", "🤖 AI agent started (up to \(limit) steps)",
+                     ru: "🤖 AI-Агент запущен (до \(limit) шагов)", de: "🤖 KI-Agent gestartet (bis \(limit) Schritte)")
+        SideBotDiagLog.log("agent run: started, limit \(limit)")
+        agentRunTask = Task { @MainActor in
+            var log: [String] = []
+            var stepNo = 0
+            var errorStreak = 0
+            while agentRunGeneration == generation, !agentRunStop, limit == 0 || stepNo < limit {
+                stepNo += 1
+                let outcome = await agentRunStep(context: context, stepNo: stepNo)
+                log.append(outcome.line)
+                if log.count > 20 { log.removeFirst(log.count - 20) }
+                agentRunLog = log
+                if outcome.done { break }
+                if outcome.failed {
+                    errorStreak += 1
+                    if errorStreak >= 3 { break }
+                    try? await Task.sleep(nanoseconds: 4_000_000_000)
+                    continue
+                }
+                errorStreak = 0
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+            }
+            guard agentRunGeneration == generation else { return }
+            if agentRunStop {
+                log.append(L10n.t("⏹ Зупинено", "⏹ Stopped", ru: "⏹ Остановлено", de: "⏹ Gestoppt"))
+            } else if limit > 0, stepNo >= limit {
+                // The step cap is reached: say so instead of pretending the goal was met.
+                log.append(L10n.t("⏹ Досягнуто ліміт кроків: \(limit)", "⏹ Step limit reached: \(limit)",
+                                  ru: "⏹ Достигнут лимит шагов: \(limit)", de: "⏹ Schrittlimit erreicht: \(limit)"))
+            }
+            agentRunLog = log
+            agentRunRunning = false
+            agentRunTask = nil
+            SideBotDiagLog.log("agent run: finished after \(stepNo) step(s)")
+        }
+        return ["ok": true, "running": true, "text": summary]
+    }
+
+    @MainActor
+    private static func stopAgentRun() {
+        agentRunStop = true
+        agentRunGeneration += 1
+        agentRunTask?.cancel()
+        agentRunTask = nil
+        agentRunRunning = false
+    }
+
+    /// One iteration of the `run` loop: screenshot → model step → play → wait. Never throws: a failure becomes the
+    /// line the page shows, and three failures in a row end the run.
+    private struct AgentStepOutcome {
+        let line: String
+        let done: Bool
+        let failed: Bool
+    }
+
+    @MainActor
+    private static func agentRunStep(context: AgentContext, stepNo: Int) async -> AgentStepOutcome {
+        guard let shot = await LocalAgent.screenshot() else {
+            return AgentStepOutcome(line: L10n.t("❌ Крок \(stepNo): SBAAgent не дав знімок екрана.",
+                                                  "❌ Step \(stepNo): SBAAgent gave no screenshot.",
+                                                  ru: "❌ Шаг \(stepNo): SBAAgent не дал снимок экрана.",
+                                                  de: "❌ Schritt \(stepNo): SBAAgent gab keinen Screenshot."),
+                                    done: false, failed: true)
+        }
+        do {
+            let step = try await AIAgent.visionStep(baseURL: context.base, model: context.model,
+                                                    apiKey: context.key, screenshot: shot, goal: context.goal)
+            if (step["done"] as? Bool) == true {
+                let text = ((step["text"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let line = text.isEmpty
+                    ? L10n.t("✅ Крок \(stepNo): готово", "✅ Step \(stepNo): done",
+                             ru: "✅ Шаг \(stepNo): готово", de: "✅ Schritt \(stepNo): fertig")
+                    : L10n.t("✅ Крок \(stepNo): готово — \(text)", "✅ Step \(stepNo): done — \(text)",
+                             ru: "✅ Шаг \(stepNo): готово — \(text)", de: "✅ Schritt \(stepNo): fertig — \(text)")
+                return AgentStepOutcome(line: line, done: true, failed: false)
+            }
+            var runnable = step
+            if let button = step["button"] as? String { runnable = ["button": button] }
+            guard runnable["x"] != nil || runnable["button"] != nil || runnable["text"] != nil
+                    || runnable["x1"] != nil else {
+                return AgentStepOutcome(line: L10n.t("❌ Крок \(stepNo): модель не дала виконуваного кроку — \(step)",
+                                                      "❌ Step \(stepNo): the model gave no runnable step — \(step)",
+                                                      ru: "❌ Шаг \(stepNo): модель не дала выполнимого шага — \(step)",
+                                                      de: "❌ Schritt \(stepNo): das Modell gab keinen ausführbaren Schritt — \(step)"),
+                                        done: false, failed: true)
+            }
+            LocalAgent.play(steps: [runnable], interval: 0.4)
+            _ = await waitForPlayFinish(timeout: 12)
+            let line = L10n.t("🤖 Крок \(stepNo): \(describeStep(runnable))",
+                              "🤖 Step \(stepNo): \(describeStep(runnable))",
+                              ru: "🤖 Шаг \(stepNo): \(describeStep(runnable))",
+                              de: "🤖 Schritt \(stepNo): \(describeStep(runnable))")
+            return AgentStepOutcome(line: line, done: false, failed: false)
+        } catch {
+            return AgentStepOutcome(line: L10n.t("❌ Крок \(stepNo): \(error.localizedDescription)",
+                                                  "❌ Step \(stepNo): \(error.localizedDescription)",
+                                                  ru: "❌ Шаг \(stepNo): \(error.localizedDescription)",
+                                                  de: "❌ Schritt \(stepNo): \(error.localizedDescription)"),
+                                    done: false, failed: true)
+        }
+    }
+
+    /// The action of one step as the log line names it; taps keep the page's `Tap (x%, y%)` shape so its pin
+    /// parser keeps placing the marker.
+    private static func describeStep(_ step: [String: Any]) -> String {
+        if let x = LocalAgent.double(step["x"]), let y = LocalAgent.double(step["y"]) {
+            return String(format: "Tap (%.1f%%, %.1f%%)", x, y)
+        }
+        if let x1 = LocalAgent.double(step["x1"]), let y1 = LocalAgent.double(step["y1"]),
+           let x2 = LocalAgent.double(step["x2"]), let y2 = LocalAgent.double(step["y2"]) {
+            return String(format: "Swipe (%.1f%%, %.1f%%) → (%.1f%%, %.1f%%)", x1, y1, x2, y2)
+        }
+        if let name = step["button"] as? String { return "button \(name)" }
+        if let text = step["text"] as? String { return "text «\(text.prefix(24))»" }
+        return "\(step)"
+    }
+
+    /// Waits for `LocalAgent.play` to finish the queued step (its 0.4 s pause included) so the next screenshot is
+    /// taken after the action has landed. Returns false when the timeout ran out first.
+    private static func waitForPlayFinish(timeout: TimeInterval = 12) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while LocalAgent.isPlaying, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 150_000_000)
+        }
+        return !LocalAgent.isPlaying
+    }
+
+    // MARK: iPhone tools of the terminal tab
+
+    /// `tool_diag`, `tool_location`, `tool_devmode`, `tool_syslog`, `tool_crashes` — the terminal tab's «Інструменти
+    /// iPhone» card. What this app can answer for real it does: `tool_diag` is the one-tap `SideBotDiag` report
+    /// (checks, log and the live battery level) and `tool_syslog` is `SideBotDiagLog`. The rest needs a host-side
+    /// `sideloader` command over a tunnel (`diag`, `location`, `devmode`, `syslog`, `crashes`) that the in-process
+    /// sideloader of this build does not carry, so those say so in four languages instead of inventing data.
+    @MainActor
+    private static func deviceTool(action: String, body: [String: Any]) async -> [String: Any] {
+        let sub = string(body, "sub").lowercased()
+        switch action {
+        case "tool_diag":
+            if sub == "reboot" || sub == "shutdown" {
+                let what = sub == "reboot"
+                    ? L10n.t("перезавантажити iPhone", "reboot the iPhone", ru: "перезагрузить iPhone", de: "das iPhone neu starten")
+                    : L10n.t("вимкнути iPhone", "shut the iPhone down", ru: "выключить iPhone", de: "das iPhone ausschalten")
+                return ["ok": false,
+                        "text": L10n.t("❌ Не вдалося \(what): ребут і вимкнення йдуть через diagnostics_relay з хоста по тунелю — у SideBot.ipa цього каналу немає. Перезавантаж iPhone кнопками, а тут доступна діагностика (Перевірити).",
+                                       "❌ Could not \(what): reboot and shutdown go through diagnostics_relay from a host over a tunnel — SideBot.ipa has no such channel. Reboot the iPhone with the buttons; here the diagnostics (Check) are available.",
+                                       ru: "❌ Не удалось \(what): перезагрузка и выключение идут через diagnostics_relay с хоста по туннелю — в SideBot.ipa такого канала нет. Перезагрузи iPhone кнопками, а здесь доступна диагностика (Проверить).",
+                                       de: "❌ \(what) war nicht möglich: Neustart und Ausschalten laufen über diagnostics_relay von einem Host über einen Tunnel — SideBot.ipa hat diesen Kanal nicht. Starte das iPhone mit den Tasten neu; hier ist die Diagnose (Prüfen) verfügbar.")]
+            }
+            let direct = await AppleIDJobs.blocking { DirectLockdownProbe.probe() }
+            var report = SideBotDiag.report(direct: direct)
+            if let battery = batteryLine(), let existing = report["report"] as? String {
+                report["report"] = battery + "\n" + existing
+            }
+            report["ok"] = true
+            report["text"] = (report["report"] as? String) ?? ""
+            SideBotDiagLog.log("tool_diag: \(report["summary"] as? String ?? "report")")
+            return report
+        case "tool_location":
+            let hint = L10n.t("Підміну GPS для всього iPhone робить `sideloader location` з хоста по RSD-тунелю, а вбудований sideloader цієї збірки такої команди не має. Окремим додаткам у контейнері геолокацію можна задати в Налаштуваннях додатка → «Геолокація».",
+                               "Whole-iPhone GPS simulation is done by `sideloader location` from a host over the RSD tunnel, and this build's in-process sideloader has no such command. For apps in the container, set the location in the app's settings → “Location”.",
+                               ru: "Подмену GPS для всего iPhone делает `sideloader location` с хоста по RSD-туннелю, а встроенный sideloader этой сборки такой команды не имеет. Отдельным приложениям в контейнере геолокацию можно задать в Настройках приложения → «Геолокация».",
+                               de: "Die GPS-Simulation für das ganze iPhone macht `sideloader location` von einem Host über den RSD-Tunnel, und der eingebaute Sideloader dieses Builds hat diesen Befehl nicht. Für Apps im Container lässt sich der Standort in den App-Einstellungen → „Standort“ setzen.")
+            if flag(body, "clear") {
+                return ["ok": false,
+                        "text": L10n.t("❌ GPS не скинуто: \(hint)", "❌ GPS was not reset: \(hint)",
+                                       ru: "❌ GPS не сброшен: \(hint)", de: "❌ GPS wurde nicht zurückgesetzt: \(hint)")]
+            }
+            guard let lat = LocalAgent.double(body["lat"]), let lon = LocalAgent.double(body["lon"]),
+                  (-90...90).contains(lat), (-180...180).contains(lon) else {
+                return ["ok": false,
+                        "text": L10n.t("Невірні координати: потрібні lat (−90…90) і lon (−180…180).",
+                                       "Invalid coordinates: lat (−90…90) and lon (−180…180) are required.",
+                                       ru: "Неверные координаты: нужны lat (−90…90) и lon (−180…180).",
+                                       de: "Ungültige Koordinaten: lat (−90…90) und lon (−180…180) erforderlich.")]
+            }
+            let coords = String(format: "%.5f, %.5f", lat, lon)
+            return ["ok": false,
+                    "text": L10n.t("❌ GPS на \(coords) не задано: \(hint)", "❌ GPS was not set to \(coords): \(hint)",
+                                   ru: "❌ GPS на \(coords) не задан: \(hint)", de: "❌ GPS wurde nicht auf \(coords) gesetzt: \(hint)")]
+        case "tool_devmode":
+            return ["ok": false,
+                    "text": L10n.t("❌ SideBot.ipa не може відкрити перемикач Режиму розробника: iOS не дає застосунку таку команду чи посилання в Параметри. Відкрийте вручну: Параметри → Конфіденційність і безпека → Режим розробника. У Minis це робив `sideloader devmode` по тунелю.",
+                                   "❌ SideBot.ipa cannot open the Developer Mode toggle: iOS gives an app no command or Settings deep link for it. Open it by hand: Settings → Privacy & Security → Developer Mode. In Minis `sideloader devmode` did it over the tunnel.",
+                                   ru: "❌ SideBot.ipa не может открыть переключатель Режима разработчика: iOS не даёт приложению такую команду или ссылку в Настройки. Открой вручную: Настройки → Конфиденциальность и безопасность → Режим разработчика. В Minis это делал `sideloader devmode` по туннелю.",
+                                   de: "❌ SideBot.ipa kann den Entwicklermodus-Schalter nicht öffnen: iOS gibt einer App dafür keinen Befehl und keinen Link in die Einstellungen. Öffne ihn von Hand: Einstellungen → Datenschutz & Sicherheit → Entwicklermodus. In Minis machte das `sideloader devmode` über den Tunnel.")]
+        case "tool_syslog":
+            let lines = SideBotDiagLog.lines
+            let shown = min(60, lines.count)
+            let header = L10n.t("📜 Журнал SideBot — останні \(shown) з \(lines.count) рядків. Це власний журнал додатка (паринг, sideloader, сервер, помилки), а не системний syslog iPhone: його дає лише `sideloader syslog` з хоста по тунелю.",
+                                "📜 SideBot log — last \(shown) of \(lines.count) lines. This is the app's own journal (pairing, sideloader, server, errors), not the iPhone system syslog: that one comes only from a host-side `sideloader syslog` over a tunnel.",
+                                ru: "📜 Журнал SideBot — последние \(shown) из \(lines.count) строк. Это собственный журнал приложения (паринг, sideloader, сервер, ошибки), а не системный syslog iPhone: его даёт только `sideloader syslog` с хоста по туннелю.",
+                                de: "📜 SideBot-Protokoll — die letzten \(shown) von \(lines.count) Zeilen. Das ist das eigene Journal der App (Pairing, Sideloader, Server, Fehler), nicht der System-Syslog des iPhone: den liefert nur `sideloader syslog` von einem Host über einen Tunnel.")
+            let tail = lines.suffix(60).joined(separator: "\n")
+            let text = tail.isEmpty
+                ? header + "\n" + L10n.t("Журнал поки порожній.", "The journal is empty so far.", ru: "Журнал пока пуст.", de: "Das Protokoll ist noch leer.")
+                : header + "\n" + tail
+            return ["ok": true, "text": text]
+        case "tool_crashes":
+            return ["ok": false,
+                    "text": L10n.t("❌ Краш-репорти iPhone у SideBot.ipa не прочитати: iOS не пускає застосунок до /var/mobile/Library/Logs/CrashReporter, а вбудований sideloader цієї збірки не має команди `crashes`. Краші видно в Параметри → Конфіденційність і безпека → Аналіз та покращення → Дані аналізу.",
+                                   "❌ iPhone crash reports cannot be read from SideBot.ipa: iOS keeps an app out of /var/mobile/Library/Logs/CrashReporter, and this build's in-process sideloader has no `crashes` command. See them in Settings → Privacy & Security → Analytics & Improvements → Analytics Data.",
+                                   ru: "❌ Краш-репорты iPhone из SideBot.ipa не прочитать: iOS не пускает приложение в /var/mobile/Library/Logs/CrashReporter, а встроенный sideloader этой сборки не имеет команды `crashes`. Краши видны в Настройки → Конфиденциальность и безопасность → Анализ и улучшения → Данные анализа.",
+                                   de: "❌ Crash-Berichte des iPhone lassen sich in SideBot.ipa nicht lesen: iOS lässt eine App nicht an /var/mobile/Library/Logs/CrashReporter heran, und der eingebaute Sideloader dieses Builds hat keinen `crashes`-Befehl. Sie stehen in Einstellungen → Datenschutz & Sicherheit → Analyse & Verbesserungen → Analysedaten.")]
+        default:
+            return ["ok": false, "text": L10n.t("Невідомий інструмент \(action).", "Unknown tool \(action).",
+                                                   ru: "Неизвестный инструмент \(action).", de: "Unbekanntes Werkzeug \(action).")]
+        }
+    }
+
+    /// The live battery percentage and state from the public `UIDevice` API — the only battery data an app may read;
+    /// health, cycle count, temperature and voltage come only from a host-side `sideloader diag`.
+    @MainActor
+    private static func batteryLine() -> String? {
+        let device = UIDevice.current
+        device.isBatteryMonitoringEnabled = true
+        let level = device.batteryLevel
+        guard level >= 0 else { return nil }
+        let pct = Int((level * 100).rounded())
+        let stateText: String
+        switch device.batteryState {
+        case .charging: stateText = L10n.t("заряджається", "charging", ru: "заряжается", de: "lädt")
+        case .full: stateText = L10n.t("заряджено", "full", ru: "заряжен", de: "voll")
+        case .unplugged: stateText = L10n.t("від батареї", "on battery", ru: "от батареи", de: "im Akkubetrieb")
+        default: stateText = L10n.t("стан невідомий", "state unknown", ru: "состояние неизвестно", de: "Zustand unbekannt")
+        }
+        return L10n.t("🔋 Заряд батареї: \(pct)% · \(stateText). Здоров'я, цикли, температуру й напругу iOS застосунку не показує — це дає лише `sideloader diag` з хоста по тунелю.",
+                      "🔋 Battery level: \(pct)% · \(stateText). Health, cycles, temperature and voltage are not exposed to an app by iOS — only a host-side `sideloader diag` over a tunnel gives those.",
+                      ru: "🔋 Заряд батареи: \(pct)% · \(stateText). Здоровье, циклы, температуру и напряжение iOS приложению не показывает — это даёт только `sideloader diag` с хоста по туннелю.",
+                      de: "🔋 Akkustand: \(pct)% · \(stateText). Zustand, Zyklen, Temperatur und Spannung gibt iOS einer App nicht heraus — das liefert nur `sideloader diag` von einem Host über einen Tunnel.")
     }
 
     private static func provisioningData() -> Data? {
@@ -2640,6 +2941,11 @@ final class LocalBotServer {
         case "tool_tapd", "tool_tapd_ai", "tool_screenshot", "tool_tap", "tool_swipe", "tool_home", "tool_text",
              "tool_agent_run":
             return await performTool(action: action, body: body, model: model)
+
+        // The terminal tab's iPhone tools: diagnostics and the journal answer from the real SideBotDiag /
+        // SideBotDiagLog; what needs a host-side command over a tunnel says so plainly in four languages.
+        case "tool_diag", "tool_location", "tool_devmode", "tool_syslog", "tool_crashes":
+            return await deviceTool(action: action, body: body)
 
         // The built-in local (own) Anisette server in the SwiptermKit Linux machine — the same three actions the
         // Minis #119 page calls, with `local_anisette` in the state carrying the honest phase, error and log tail.
