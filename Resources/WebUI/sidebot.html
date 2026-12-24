@@ -1528,6 +1528,11 @@ function loadState(){
       }
       if(typeof j.lang === 'string' && ['uk','en','ru','de'].indexOf(j.lang) >= 0) d.lang = j.lang;
       if(typeof j.cell === 'boolean') d.cell = j.cell;
+      if(typeof j.has_pairing === 'boolean') d.has_pairing = j.has_pairing;
+      if(typeof j.pairing_path === 'string') d.pairing_path = j.pairing_path;
+      if(typeof j.device_udid === 'string') d.device_udid = j.device_udid;
+      if(typeof j.apple_signin === 'boolean') d.apple_signin = j.apple_signin;
+      if(typeof j.ntfy === 'string') d.ntfy_topic = j.ntfy;
       if(j.auto && typeof j.auto === 'object'){
         if(typeof j.auto.on === 'boolean') d.auto.on = j.auto.on;
         var ad = parseInt(j.auto.days, 10), ah = parseInt(j.auto.hours, 10);
@@ -2003,7 +2008,7 @@ ru: {
   toolScrTitle:"📸 Скриншот iPhone", toolScrDesc:"Делает снимок экрана iPhone по туннелю и показывает его прямо здесь.", toolScrBtn:"Сделать",
   tapdTitle:"👆 Автокликер (tapd)", agentCardTitle:"AI-Агент · MCP", agentCardIdle:"tapd · 8787 · готов", agentOpenBtn:"Открыть", tapdDesc:"Тапы, драги и кнопки на iPhone по координатам (% экрана) через RSD-туннель. Сначала Check; если DDI нет — DDI, затем Скриншот для калибровки.",
   tapdCheckBtn:"Проверить", tapdDdiBtn:"DDI", tapdShotBtn:"Скриншот", tapdTapBtn:"Тап", tapdBtnGo:"Нажать", tapdPhXY:"%",
-  tapdDragLbl:"Драг от X1,Y1 к X2,Y2", tapdDragBtn:"Драг", tapdCopyBtn:"Копировать лог / ошибку",
+  tapdDragLbl:"Драг от X1,Y1 к X2,Y2", tapdDragBtn:"Драг", tapdCopyBtn:"Копировать лог / ошибку", tapdRecHint:"Сделай скриншот и тапай по картинке — точки 1, 2, 3… запишутся сами", tapdRepPh:"Повторы (0=∞)", tapdIntPh:"Интервал мс", tapdPlayBtn:"▶ Старт", tapdStopBtn:"■ Стоп", tapdClearBtn:"Очистить", tapdPhotoBtn:"📷 Фото", tapdAiTitle:"🤖 AI-Агент (Vision)", tapdAiGoalPh:"Что сделать на экране? (напр. Нажми Далее)", tapdAiKeyPh:"API Key (Gemini / OpenAI)", tapdAiStepsPh:"Шагов (0=∞)", tapdAiSaveBtn:"Сохранить", tapdAiStepBtn:"▶ 1 Шаг", tapdAiRunBtn:"▶▶ Цикл", tapdOcrTapBtn:"🔍 Тап по тексту (Без API)", tapdOcrListBtn:"📋 Текст",
   signOptsBtn:"⚙️ Параметры подписи…", backupRestore:"Бэкап и восстановление",
   deleteBtn:"Удалить", removeRecordBtn:"Только запись",
   delTitle:"Удалить «%s»?", delBody:"Бот снимет приложение с телефона и удалит его запись и файлы. Отменить это нельзя.",
@@ -2201,7 +2206,7 @@ de: {
   toolScrTitle:"📸 iPhone-Screenshot", toolScrDesc:"Erstellt über den Tunnel einen Screenshot und zeigt ihn hier an.", toolScrBtn:"Aufnehmen",
   tapdTitle:"👆 Autoklicker (tapd)", agentCardTitle:"KI-Agent · MCP", agentCardIdle:"tapd · 8787 · bereit", agentOpenBtn:"Öffnen", tapdDesc:"Taps, Drags und Hardware-Tasten auf dem iPhone nach Bildschirm-Prozent über den RSD-Tunnel. Zuerst Check; fehlt das DDI, dann DDI, danach Screenshot zum Kalibrieren.",
   tapdCheckBtn:"Prüfen", tapdDdiBtn:"DDI", tapdShotBtn:"Screenshot", tapdTapBtn:"Tippen", tapdBtnGo:"Drücken", tapdPhXY:"%",
-  tapdDragLbl:"Drag von X1,Y1 nach X2,Y2", tapdDragBtn:"Drag", tapdCopyBtn:"Log / Fehler kopieren",
+  tapdDragLbl:"Drag von X1,Y1 nach X2,Y2", tapdDragBtn:"Drag", tapdCopyBtn:"Log / Fehler kopieren", tapdRecHint:"Screenshot machen und antippen — Punkte 1, 2, 3… werden automatisch gespeichert", tapdRepPh:"Wdh. (0=∞)", tapdIntPh:"Intervall ms", tapdPlayBtn:"▶ Start", tapdStopBtn:"■ Stopp", tapdClearBtn:"Leeren", tapdPhotoBtn:"📷 Foto", tapdAiTitle:"🤖 KI-Agent (Vision)", tapdAiGoalPh:"Was auf dem Bildschirm tun? (z. B. Weiter antippen)", tapdAiKeyPh:"API Key (Gemini / OpenAI)", tapdAiStepsPh:"Schritte (0=∞)", tapdAiSaveBtn:"Speichern", tapdAiStepBtn:"▶ 1 Schritt", tapdAiRunBtn:"▶▶ Schleife", tapdOcrTapBtn:"🔍 Text antippen (Ohne API)", tapdOcrListBtn:"📋 Text",
   signOptsBtn:"⚙️ Signieroptionen…", backupRestore:"Backup & Wiederherstellung",
   deleteBtn:"Löschen", removeRecordBtn:"Nur Eintrag",
   delTitle:"„%s“ löschen?", delBody:"Der Bot deinstalliert die App vom Telefon und löscht Eintrag und Dateien. Das lässt sich nicht rückgängig machen.",
@@ -2286,7 +2291,7 @@ de: {
   importDoneTitle:"Signiert", importDoneHint:"Die Installationsoptionen stehen im Bot-Chat — oder installiere direkt hier:",
   installPhone:"Auf dem Telefon installieren", installSiboot:"🚀 Über SideBot installieren",
   backendDirect:"Direct (pymobiledevice3)", backendIdevice:"libimobiledevice (USB)",
-  backendRust:"idevice (Rust)", backendSiboot:"🚀 SideBot (VPN)",
+  backendRust:"idevice (Rust)", backendSiboot:"🚀 SideBot (VPN)", backendSideloader:"🦀 Sideloader (unser Rust)",
   confirmInstall:"Installation bestätigen", ucEnt:"Entitlements anpassen", ucPlist:"Info.plist anpassen",
   ucAppid:"Bundle-ID anpassen", ucProfile:"Provisioning-Profile anpassen", ucIcon:"App-Symbol anpassen",
   ucClear:"Original beim Entfernen aus der Bibliothek löschen",
@@ -2888,6 +2893,14 @@ function applyState(st){
   if(typeof st.backend === 'string') S.backend = st.backend;
   if(st.uc && typeof st.uc === 'object') for(var k in S.uc){ if(k in st.uc) S.uc[k] = st.uc[k]; }
   if(typeof st.cell === 'boolean') S.cell = st.cell;
+  /* These come with every state reply but were never copied: pairing rows, the UDID field and the
+     onboarding's Apple-signin choice stayed empty until a reload. */
+  if(typeof st.has_pairing === 'boolean') S.has_pairing = st.has_pairing;
+  if(typeof st.pairing_path === 'string') S.pairing_path = st.pairing_path;
+  if(typeof st.device_udid === 'string') S.device_udid = st.device_udid;
+  if(typeof st.apple_signin === 'boolean') S.apple_signin = st.apple_signin;
+  if(typeof st.deviceAppsSource === 'string') S.deviceAppsSource = st.deviceAppsSource;
+  if(typeof st.ntfy === 'string') S.ntfy_topic = st.ntfy;
   if(st.auto && typeof st.auto === 'object'){
     if(typeof st.auto.on === 'boolean') S.auto.on = st.auto.on;
     var ad = parseInt(st.auto.days, 10), ah = parseInt(st.auto.hours, 10);
@@ -4883,7 +4896,7 @@ function showDetail(cmd, text, items){
       var btns = document.createElement('div');
       btns.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
       function dlCert(kind, fallbackName){
-        var url = '/miniapp-cert-export?cid=' + encodeURIComponent(it.cid) + '&kind=' + encodeURIComponent(kind) + '&t=' + encodeURIComponent(T_TOKEN || '');
+        var url = '/miniapp-cert-export?cid=' + encodeURIComponent(it.cid) + '&kind=' + encodeURIComponent(kind) + '&t=' + encodeURIComponent((typeof apiToken === 'function' ? apiToken() : ''));
         sbDownloadFile(url, fallbackName, null, _l4('Файл ще не створено — зʼявиться після першого підпису','Файл ещё не создан — появится после первой подписи','Datei noch nicht erstellt — erscheint nach der ersten Signatur','File not created yet — appears after first signing'));
       }
       var ce = document.createElement('button');
@@ -7952,12 +7965,12 @@ function renderSettings(){
   }
   if(el('btnVpnOn')){
     el('btnVpnOn').addEventListener('click', function(){
-      window.location.href = 'localdevvpn://enable?scheme=minis';
+      window.location.href = 'localdevvpn://enable?scheme=sidebot';
     });
   }
   if(el('btnVpnOff')){
     el('btnVpnOff').addEventListener('click', function(){
-      window.location.href = 'localdevvpn://disable?scheme=minis';
+      window.location.href = 'localdevvpn://disable?scheme=sidebot';
     });
   }
   if(el('btnBgAudio')){
@@ -7970,20 +7983,20 @@ function renderSettings(){
       var v = (el('ntfyIn').value || '').trim();
       S.ntfy_topic = v;
       apiCmd({action:'set_ntfy', topic: v}, 10000).then(function(){
-        showToast(v ? ('ntfy: ' + v) : 'ntfy cleared');
-      }).catch(function(e){ showToast(String(e)); });
+        toast(v ? ('ntfy: ' + v) : 'ntfy cleared');
+      }).catch(function(e){ toast(String(e), true); });
     });
   }
   if(el('ntfyTestBtn')){
     el('ntfyTestBtn').addEventListener('click', function(){
       var v = (el('ntfyIn').value || '').trim();
-      if(!v){ showToast(_l4('Вкажи топік ntfy','Укажи топик ntfy','ntfy-Topic angeben','Enter ntfy topic')); return; }
+      if(!v){ toast(_l4('Вкажи топік ntfy','Укажи топик ntfy','ntfy-Topic angeben','Enter ntfy topic'), true); return; }
       S.ntfy_topic = v;
       apiCmd({action:'set_ntfy', topic: v}, 10000).then(function(){
         return apiCmd({action:'test_ntfy'}, 10000);
       }).then(function(r){
-        showToast(r && r.text ? r.text : 'OK');
-      }).catch(function(e){ showToast(String(e)); });
+        toast(r && r.text ? r.text : 'OK', !!(r && r.ok === false));
+      }).catch(function(e){ toast(String(e), true); });
     });
   }
   if(el('btnCellOn')){
@@ -8944,7 +8957,7 @@ if(!S.loaded){ refreshState(); }
     b('tlCrashBtn', function(e){ runSbTool('tool_crashes', {}, e); });
     b('tlScrBtn', function(e){ runSbTool('tool_screenshot', {}, e); });
     b('tapdCheckBtn', function(e){ runSbTool('tool_tapd', {sub:'check'}, e); });
-    b('tapdCopyLogBtn', function(){ var _to=document.getElementById('tapdOut'); var _t=_to?(_to.textContent||''):''; if(_t && navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(_t).then(function(){ toast(T('copied')||'Copied'); }).catch(function(){ toast(_t.slice(0,80)); }); } });
+    b('tapdCopyLogBtn', function(){ var _to=document.getElementById('tapdOut'); var _t=_to?(_to.textContent||''):''; if(_t && navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(_t).then(function(){ toast(T('copiedOkBtn')||'Copied'); }).catch(function(){ toast(_t.slice(0,80)); }); } });
     var _tapdSteps = [];
     function renderTapdPins(){
       var pins = document.getElementById('tapdPins');
@@ -9014,6 +9027,9 @@ if(!S.loaded){ refreshState(); }
       });
     });
     b('tapdAiStopBtn', function(){
+      if(_aiPoll){ clearInterval(_aiPoll); _aiPoll=null; }
+      apiPost('/miniapp-api', {action:'tool_tapd_ai', sub:'stop', token:apiToken()}, 10000).then(function(r){ showAiOut((r&&r.text)||''); });
+    });
     b('tapdOcrTapBtn', function(){
       var g=(document.getElementById('tapdAiGoal')||{}).value||'';
       showAiOut(' OCR шукає текст на екрані (перший раз може ставити tesseract)…');
@@ -9026,9 +9042,6 @@ if(!S.loaded){ refreshState(); }
       apiPost('/miniapp-api', {action:'tool_tapd_ai', sub:'ocr_list', token:apiToken()}, 120000).then(function(r){
         showAiOut((r&&r.text)||'OK');
       }).catch(function(err){ showAiOut(' '+(err&&err.message||'error')); });
-    });
-      if(_aiPoll){ clearInterval(_aiPoll); _aiPoll=null; }
-      apiPost('/miniapp-api', {action:'tool_tapd_ai', sub:'stop', token:apiToken()}, 10000).then(function(r){ showAiOut((r&&r.text)||''); });
     });
     b('tapdPickPhotoBtn', function(){ var _pi=document.getElementById('tapdPickPhotoIn'); if(_pi) _pi.click(); });
     var _tpi = document.getElementById('tapdPickPhotoIn');

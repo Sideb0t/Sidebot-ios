@@ -148,6 +148,17 @@ final class LocalBotServer {
             return
         }
 
+        // The Settings and onboarding «Web Clip» buttons link straight to these names; answer them with the
+        // profile the `/miniapp-api/export?what=…` path builds (the plain hrefs used to fall through to a 404).
+        if request.method == "GET", request.path == "/sidebot.mobileconfig" || request.path == "/appstore.mobileconfig" {
+            let what = request.path == "/sidebot.mobileconfig" ? "sidebot.mobileconfig" : "appstore.mobileconfig"
+            Task { @MainActor in
+                let (status, type, data, _) = Self.exportPayload(["what": what])
+                self.send(status: status, type: type, body: data, on: connection)
+            }
+            return
+        }
+
         // Static files from the bundle: the real sidebot.html, agent.html, appstore.html and their icons.
         let file = staticFile(for: request.path)
         guard let file, let data = try? Data(contentsOf: file) else {
@@ -1423,7 +1434,7 @@ final class LocalBotServer {
     }
 
     @MainActor
-    private static func toolLaunchApp(bundle: String, model: SideBotModel) async -> [String: Any] {
+    private static func toolLaunchApp(bundle: String, model: SideBotModel, jit: Bool = false) async -> [String: Any] {
         let needle = bundle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else {
             return ["ok": false, "text": L10n.t("Не вказано bundle або схему.", "No bundle or scheme given.")]
@@ -1432,8 +1443,14 @@ final class LocalBotServer {
             $0.bundleID.caseInsensitiveCompare(needle) == .orderedSame
                 || $0.displayName.caseInsensitiveCompare(needle) == .orderedSame
         }) {
-            if let error = await model.launch(argument: app.bundleID, jit: false) {
+            if let error = await model.launch(argument: app.bundleID, jit: jit) {
                 return ["ok": false, "text": error]
+            }
+            if jit {
+                return ["ok": true, "text": L10n.t("Запускаю \(app.displayName) у контейнері з JIT.",
+                                                   "Launching \(app.displayName) in the container with JIT.",
+                                                   ru: "Запускаю \(app.displayName) в контейнере с JIT.",
+                                                   de: "Starte \(app.displayName) im Container mit JIT.")]
             }
             return ["ok": true, "text": L10n.t("Запускаю \(app.displayName) у контейнері.",
                                                "Launching \(app.displayName) in the container.")]
@@ -1926,7 +1943,12 @@ final class LocalBotServer {
 
         case "tool_launch_app":
             // Also opens a URL scheme, which the plain «launch» does not: the agent page sends a bundle or a scheme.
-            return await toolLaunchApp(bundle: string(body, "bundle"), model: model)
+            return await toolLaunchApp(bundle: string(body, "bundle"), model: model, jit: flag(body, "jit"))
+
+        case "tool_jit", "lc_run":
+            // The app card's JIT / «in SideBot with JIT» buttons and the JIT tool: the container's own JIT launch
+            // for a guest app (the only place this build can turn JIT on); an iPhone app is answered honestly.
+            return await toolLaunchApp(bundle: string(body, "bundle"), model: model, jit: true)
 
         case "launch", "open":
             let guest = string(body, "bundle").isEmpty
@@ -2289,7 +2311,18 @@ final class LocalBotServer {
             return stateReply(L10n.t("Збережено", "Saved"))
 
         case "test_ntfy":
-            let target = string(body, "url").isEmpty ? WebSettings.string("ntfy") : string(body, "url")
+            // The page's field holds an ntfy topic («sidebot-mytopic»); a full URL is accepted too. A bare topic
+            // used to reach URLSession as a relative URL and every Test failed with “unsupported URL”.
+            let raw = (string(body, "url").isEmpty ? WebSettings.string("ntfy") : string(body, "url"))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let target: String
+            if raw.contains("://") {
+                target = raw
+            } else if !raw.isEmpty {
+                target = "https://ntfy.sh/" + raw
+            } else {
+                target = ""
+            }
             guard !target.isEmpty, let url = URL(string: target) else {
                 return ["ok": false, "text": L10n.t("Адресу ntfy не задано.", "No ntfy address set.")]
             }
@@ -3548,6 +3581,7 @@ final class LocalBotServer {
             "cert_mode": WebSettings.string("cert_mode", default: "reuse"),
             "installDest": WebSettings.string("installDest", default: "phone"),
             "ext": WebSettings.string("ext"),
+            "ntfy": WebSettings.string("ntfy"),
             "uc": WebSettings.dictionary("uc"),
         ]
         return state
