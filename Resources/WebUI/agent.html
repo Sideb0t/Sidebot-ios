@@ -250,6 +250,15 @@
     border:1px solid var(--line);background:rgba(0,0,0,.28)}
   .tgtForm select{appearance:none;-webkit-appearance:none}
 
+  .dlg{position:fixed;inset:0;z-index:110;display:none;align-items:center;justify-content:center;padding:18px;
+    background:rgba(4,6,10,.62);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+  .dlg.on{display:flex}
+  .dlgBox{width:100%;max-width:420px;border:1px solid var(--line-2);border-radius:18px;background:#101722;padding:16px;
+    box-shadow:0 18px 40px rgba(0,0,0,.55)}
+  .dlgMsg{font-size:13.5px;line-height:1.45;color:#eef4ff;white-space:pre-wrap;margin-bottom:12px}
+  .dlgBox input{display:block;margin-bottom:12px}
+  .dlgBtns{display:flex;gap:8px;justify-content:flex-end}
+
   .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);
     background:rgba(20,26,36,.97);border:1px solid var(--line-2);color:#eaf2ff;padding:10px 15px;border-radius:12px;
     font-size:12.5px;z-index:120;opacity:0;pointer-events:none;transition:.18s;max-width:88vw;text-align:center}
@@ -434,7 +443,7 @@
         <h3><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span data-i18n="setMcp">MCP-сервер</span></h3>
         <div class="endpoint">
           <input id="localEndpoint" value="http://127.0.0.1:8787/mcp" spellcheck="false">
-          <span class="badge" id="localBadge">tapd</span>
+          <span class="badge" id="localBadge">MCP</span>
         </div>
         <div class="row2" style="margin-top:0">
           <button class="btn ghost sm" id="testLocalBtn" data-i18n="test">Перевірити</button>
@@ -452,7 +461,7 @@
         <textarea id="mcpArgs" rows="3" spellcheck="false" placeholder="{}" style="width:100%;margin-top:6px;padding:10px;border-radius:12px;background:rgba(0,0,0,.35);color:#eaf0ff;border:1px solid rgba(255,255,255,.12);font:12px var(--mono)">{}</textarea>
         <button class="btn primary sm" id="mcpCallBtn" style="margin-top:6px" data-i18n="mcpRun">Виконати</button>
         <div class="hint mono" id="mcpCallOut" style="white-space:pre-wrap;word-break:break-word"></div>
-        <div class="hint"><span data-i18n="mcpCmd">Команда для Minis:</span> <span class="mono" id="runCmd" style="font-family:var(--mono);font-size:11px;color:#cfe0f5;word-break:break-all">tapd mcp --listen 127.0.0.1:8787</span></div>
+        <div class="hint"><span data-i18n="mcpCmd">MCP-адреса:</span> <span class="mono" id="runCmd" style="font-family:var(--mono);font-size:11px;color:#cfe0f5;word-break:break-all">http://127.0.0.1:8787/mcp</span></div>
 
         <div class="lbl" style="margin-top:14px" data-i18n="mcpExt">Зовнішні MCP-сервери</div>
         <div id="mcpList"></div>
@@ -476,7 +485,7 @@
             <span class="gn">1</span>
             <span class="gt">
               <span data-i18n="gStep1">Запусти сервер — або натисни «Перевірити» вище:</span>
-              <div class="gCode" id="gRun">./tapd mcp --listen 127.0.0.1:8787</div>
+              <div class="gCode" id="gRun">http://127.0.0.1:8787/mcp</div>
             </span>
           </div>
           <div class="gStep">
@@ -489,8 +498,8 @@
           <div class="gStep">
             <span class="gn">3</span>
             <span class="gt">
-              <span data-i18n="gStep3">Зовнішні клієнти (ПК / хмара): прокинець порт через Tailscale або тунель і додай токен.</span>
-              <div class="gCode" id="gToken">./tapd mcp --listen 0.0.0.0:8787 --token СЕКРЕТ</div>
+              <span data-i18n="gStep3">Інші пристрої в тій самій мережі (nanoMuse, Claude Desktop, Cursor):</span>
+              <div class="gCode" id="gToken">http://&lt;Wi-Fi IP&gt;:8787/mcp</div>
             </span>
           </div>
         </details>
@@ -512,7 +521,7 @@
 
       <div class="sec">
         <h3><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg><span data-i18n="setAbout">Про сторінку</span></h3>
-        <div class="hint" id="aboutText" style="margin:0">SideBot 1.0 minis #68 · AI-Агент</div>
+        <div class="hint" id="aboutText" style="margin:0">SideBot.ipa · AI-Агент</div>
       </div>
     </div>
   </div>
@@ -549,6 +558,17 @@
   </div>
 </div>
 
+<div class="dlg" id="dlgBox">
+  <div class="dlgBox">
+    <div class="dlgMsg" id="dlgMsg"></div>
+    <input id="dlgInput" type="text" autocomplete="off" spellcheck="false" style="display:none">
+    <div class="dlgBtns">
+      <button class="btn ghost sm" id="dlgCancel">Cancel</button>
+      <button class="btn primary sm" id="dlgOk">OK</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -574,18 +594,18 @@
       scenNeedName:"Назви сценарій", scenNeedSteps:"Потрібен хоча б один крок (tap / drag / type / button / wait)",
       scenSaved:"Сценарій збережено: %s", scenDone:"сценарій виконано", scenFail:"сценарій завершився з помилкою",
       scenSteps:"%s кроків", scenPlayed:"Відтворюю без AI…", recSaved:"Сценарій збережено: %s", recEmpty:"Ще немає записаних дій",
-      save:"Зберегти", cancel:"Скасувати", delete:"Видалити", use:"Обрати", addDevice:"+ Додати пристрій",
+      save:"Зберегти", ok:"OK", cancel:"Скасувати", delete:"Видалити", use:"Обрати", addDevice:"+ Додати пристрій",
       setTitle:"Налаштування", setApi:"API-ключ", keyLbl:"Ключ Gemini / OpenAI / OpenRouter / DeepSeek",
       keyPh:"AIza… / sk-…", keyEmpty:"ключ не збережено", keySaved:"ключ збережено", keyDeleted:"ключ видалено",
       keyHint:"Ключ зберігається лише на цьому iPhone. Для локальної моделі він не потрібен.",
       setLocal:"Локальні моделі", baseUrl:"Base URL (OpenAI-сумісний)", localModel:"Назва моделі",
       localHint:"Ollama, LM Studio або будь-який OpenAI-сумісний сервер. Vision працює, якщо модель його підтримує.",
       setMcp:"MCP-сервер", test:"Перевірити", start:"Запустити MCP", copy:"Копіювати", mcpTools:"Тулзи сервера",
-      mcpCmd:"Команда для Minis:", mcpExt:"Зовнішні MCP-сервери", addServer:"Додати сервер",
+      mcpCmd:"MCP-адреса:", mcpExt:"Зовнішні MCP-сервери", addServer:"Додати сервер",
       namePh:"Назва (напр. notes)", urlPh:"https://mcp.example.com/mcp", tokenPh:"Bearer-токен (необов’язково)",
       mcpGuide:"Інструкція підключення", gStep1:"Запусти сервер — або натисни «Перевірити» вище:",
       gStep2:"Локальні MCP-клієнти на цьому iPhone (без тунелю):",
-      gStep3:"Зовнішні клієнти (ПК / хмара): прокинець порт через Tailscale або тунель і додай токен.",
+      gStep3:"Інші пристрої в тій самій мережі (nanoMuse, Claude Desktop, Cursor):",
       sbGuide:"Посібник", sg1t:"Пульт",
       sg1:"тапи, свайпи й кнопки на екрані гостьового додатка; «Запис дій» перетворює їх на сценарій, що відтворюється без AI. Працює через SBAAgent у Контейнері, без VPN.",
       sg2t:"AI-агент",
@@ -633,18 +653,18 @@
       scenNeedName:"Назови сценарий", scenNeedSteps:"Нужен хотя бы один шаг (tap / drag / type / button / wait)",
       scenSaved:"Сценарий сохранён: %s", scenDone:"сценарий выполнен", scenFail:"сценарий завершился с ошибкой",
       scenSteps:"%s шагов", scenPlayed:"Воспроизвожу без AI…", recSaved:"Сценарий сохранён: %s", recEmpty:"Пока нет записанных действий",
-      save:"Сохранить", cancel:"Отмена", delete:"Удалить", use:"Выбрать", addDevice:"+ Добавить устройство",
+      save:"Сохранить", ok:"OK", cancel:"Отмена", delete:"Удалить", use:"Выбрать", addDevice:"+ Добавить устройство",
       setTitle:"Настройки", setApi:"API-ключ", keyLbl:"Ключ Gemini / OpenAI / OpenRouter / DeepSeek",
       keyPh:"AIza… / sk-…", keyEmpty:"ключ не сохранён", keySaved:"ключ сохранён", keyDeleted:"ключ удалён",
       keyHint:"Ключ хранится только на этом iPhone. Для локальной модели он не нужен.",
       setLocal:"Локальные модели", baseUrl:"Base URL (OpenAI-совместимый)", localModel:"Имя модели",
       localHint:"Ollama, LM Studio или любой OpenAI-совместимый сервер. Vision работает, если модель его поддерживает.",
       setMcp:"MCP-сервер", test:"Проверить", start:"Запустить MCP", copy:"Копировать", mcpTools:"Тулзы сервера",
-      mcpCmd:"Команда для Minis:", mcpExt:"Внешние MCP-серверы", addServer:"Добавить сервер",
+      mcpCmd:"MCP-адрес:", mcpExt:"Внешние MCP-серверы", addServer:"Добавить сервер",
       namePh:"Название (напр. notes)", urlPh:"https://mcp.example.com/mcp", tokenPh:"Bearer-токен (необязательно)",
       mcpGuide:"Инструкция подключения", gStep1:"Запусти сервер — или нажми «Проверить» выше:",
       gStep2:"Локальные MCP-клиенты на этом iPhone (без туннеля):",
-      gStep3:"Внешние клиенты (ПК / облако): прокинь порт через Tailscale или туннель и добавь токен.",
+      gStep3:"Другие устройства в той же сети (nanoMuse, Claude Desktop, Cursor):",
       sbGuide:"Руководство", sg1t:"Пульт",
       sg1:"тапы, свайпы и кнопки на экране гостевого приложения; «Запись действий» превращает их в сценарий, который воспроизводится без AI. Работает через SBAAgent в Контейнере, без VPN.",
       sg2t:"AI-агент",
@@ -692,18 +712,18 @@
       scenNeedName:"Give the scenario a name", scenNeedSteps:"At least one step is needed (tap / drag / type / button / wait)",
       scenSaved:"Scenario saved: %s", scenDone:"scenario finished", scenFail:"scenario failed",
       scenSteps:"%s steps", scenPlayed:"Replaying without AI…", recSaved:"Scenario saved: %s", recEmpty:"No recorded steps yet",
-      save:"Save", cancel:"Cancel", delete:"Delete", use:"Use", addDevice:"+ Add device",
+      save:"Save", ok:"OK", cancel:"Cancel", delete:"Delete", use:"Use", addDevice:"+ Add device",
       setTitle:"Settings", setApi:"API key", keyLbl:"Gemini / OpenAI / OpenRouter / DeepSeek key",
       keyPh:"AIza… / sk-…", keyEmpty:"no key saved", keySaved:"key saved", keyDeleted:"key deleted",
       keyHint:"The key stays on this iPhone only. A local model needs no key.",
       setLocal:"Local models", baseUrl:"Base URL (OpenAI-compatible)", localModel:"Model name",
       localHint:"Ollama, LM Studio or any OpenAI-compatible server. Vision works when the model supports it.",
       setMcp:"MCP server", test:"Check", start:"Start MCP", copy:"Copy", mcpTools:"Server tools",
-      mcpCmd:"Command for Minis:", mcpExt:"External MCP servers", addServer:"Add server",
+      mcpCmd:"MCP URL:", mcpExt:"External MCP servers", addServer:"Add server",
       namePh:"Name (e.g. notes)", urlPh:"https://mcp.example.com/mcp", tokenPh:"Bearer token (optional)",
       mcpGuide:"How to connect", gStep1:"Start the server — or tap Check above:",
       gStep2:"Local MCP clients on this iPhone (no tunnel):",
-      gStep3:"External clients (PC / cloud): expose the port over Tailscale or a tunnel and add a token.",
+      gStep3:"Other devices on the same network (nanoMuse, Claude Desktop, Cursor):",
       sbGuide:"Guide", sg1t:"Remote",
       sg1:"taps, swipes and buttons on a guest app's screen; recording turns them into a scenario that plays without AI. It runs through SBAAgent in the Container, with no VPN.",
       sg2t:"AI agent",
@@ -751,18 +771,18 @@
       scenNeedName:"Gib dem Szenario einen Namen", scenNeedSteps:"Mindestens ein Schritt nötig (tap / drag / type / button / wait)",
       scenSaved:"Szenario gespeichert: %s", scenDone:"Szenario ausgeführt", scenFail:"Szenario fehlgeschlagen",
       scenSteps:"%s Schritte", scenPlayed:"Wiedergabe ohne KI…", recSaved:"Szenario gespeichert: %s", recEmpty:"Noch keine aufgezeichneten Schritte",
-      save:"Speichern", cancel:"Abbrechen", delete:"Löschen", use:"Wählen", addDevice:"+ Gerät hinzufügen",
+      save:"Speichern", ok:"OK", cancel:"Abbrechen", delete:"Löschen", use:"Wählen", addDevice:"+ Gerät hinzufügen",
       setTitle:"Einstellungen", setApi:"API-Schlüssel", keyLbl:"Schlüssel für Gemini / OpenAI / OpenRouter / DeepSeek",
       keyPh:"AIza… / sk-…", keyEmpty:"kein Schlüssel gespeichert", keySaved:"Schlüssel gespeichert", keyDeleted:"Schlüssel gelöscht",
       keyHint:"Der Schlüssel bleibt nur auf diesem iPhone. Ein lokales Modell braucht keinen.",
       setLocal:"Lokale Modelle", baseUrl:"Base-URL (OpenAI-kompatibel)", localModel:"Modellname",
       localHint:"Ollama, LM Studio oder ein beliebiger OpenAI-kompatibler Server. Vision funktioniert, wenn das Modell es kann.",
       setMcp:"MCP-Server", test:"Prüfen", start:"MCP starten", copy:"Kopieren", mcpTools:"Server-Tools",
-      mcpCmd:"Befehl für Minis:", mcpExt:"Externe MCP-Server", addServer:"Server hinzufügen",
+      mcpCmd:"MCP-URL:", mcpExt:"Externe MCP-Server", addServer:"Server hinzufügen",
       namePh:"Name (z. B. notes)", urlPh:"https://mcp.example.com/mcp", tokenPh:"Bearer-Token (optional)",
       mcpGuide:"Verbindungsanleitung", gStep1:"Server starten — oder oben auf Prüfen tippen:",
       gStep2:"Lokale MCP-Clients auf diesem iPhone (ohne Tunnel):",
-      gStep3:"Externe Clients (PC / Cloud): Port über Tailscale oder Tunnel öffnen und ein Token setzen.",
+      gStep3:"Andere Geräte im selben Netz (nanoMuse, Claude Desktop, Cursor):",
       sbGuide:"Anleitung", sg1t:"Fernbedienung",
       sg1:"Tipps, Wischgesten und Tasten auf dem Bildschirm einer Gast-App; die Aufzeichnung macht daraus ein Szenario, das ohne KI abläuft. Läuft über SBAAgent im Container, ohne VPN.",
       sg2t:"KI-Agent",
@@ -835,6 +855,35 @@
     clearTimeout(toast._t);
     toast._t = setTimeout(function(){ el.className = 'toast' + (bad ? ' err' : ''); }, 2400);
   }
+  /* WKWebView has no UI delegate, so window.confirm()/window.prompt() return false/null at once.
+     Both dialogs the page needs (step confirmation, the remote's type box) run in this small overlay. */
+  function uiDialog(kind, message, value){
+    return new Promise(function(resolve){
+      var box = $('dlgBox'), msg = $('dlgMsg'), inp = $('dlgInput'), ok = $('dlgOk'), cancel = $('dlgCancel');
+      var isPrompt = (kind === 'prompt');
+      msg.textContent = String(message || '');
+      inp.style.display = isPrompt ? 'block' : 'none';
+      inp.value = isPrompt ? String(value == null ? '' : value) : '';
+      ok.textContent = t('ok'); cancel.textContent = t('cancel');
+      box.className = 'dlg on';
+      function finish(v){
+        if(box.className.indexOf('on') === -1) return;
+        box.className = 'dlg';
+        document.removeEventListener('keydown', onKey);
+        resolve(v);
+      }
+      function onKey(e){
+        if(e.key === 'Enter'){ e.preventDefault(); finish(isPrompt ? inp.value : true); }
+        if(e.key === 'Escape'){ e.preventDefault(); finish(isPrompt ? null : false); }
+      }
+      ok.onclick = function(){ finish(isPrompt ? inp.value : true); };
+      cancel.onclick = function(){ finish(isPrompt ? null : false); };
+      document.addEventListener('keydown', onKey);
+      setTimeout(function(){ if(isPrompt){ try{ inp.focus(); }catch(e){} } }, 30);
+    });
+  }
+  function uiConfirm(message){ return uiDialog('confirm', message, ''); }
+  function uiPrompt(message, value){ return uiDialog('prompt', message, value); }
 
   var API_TOKEN = (function(){
     try{ return new URLSearchParams(location.search).get('t') || window.__LOCAL_TOKEN__ || ''; }
@@ -1023,8 +1072,8 @@
     $('tgtForm').className = 'tgtForm';
     $('tgtSheet').classList.remove('on');
     toast(t('tgtSaved'));
-    api0('tapd_target_save', {id: rec.id, name: name, mode: mode, ip: ip, pairing: pf, url: url, token: tok}, 20000)
-      .catch(function(){});
+    /* Targets live in localStorage only: the local backend has no tapd_target_save action
+       and every tool_tapd call runs on this iPhone through SBAAgent. */
   });
 
   /* ------------------------------ preview + manual control ------------------------------ */
@@ -1224,9 +1273,9 @@
 
   /* ------------------------------ models ------------------------------ */
   var MODELS = [
-    {id:'gemini-2.5-flash', name:'Gemini 2.5 Flash', url:'', hint:'', sub:'Google'},
+    {id:'gemini-2.5-flash', name:'Gemini 2.5 Flash', url:'https://generativelanguage.googleapis.com/v1beta/openai', hint:'', sub:'Google'},
     {id:'anthropic/claude-sonnet-4.5', name:'Claude Sonnet 4.5', url:'https://openrouter.ai/api/v1', hint:'claude', sub:'OpenRouter'},
-    {id:'gpt-4.1-mini', name:'GPT-4.1 mini', url:'', hint:'', sub:'OpenAI'},
+    {id:'gpt-4.1-mini', name:'GPT-4.1 mini', url:'https://api.openai.com/v1', hint:'', sub:'OpenAI'},
     {id:'deepseek-chat', name:'DeepSeek', url:'https://api.deepseek.com/v1', hint:'deep', sub:'DeepSeek'},
     {id:'local', name:t('modelLocal'), url:'', hint:'local', sub:'Ollama'},
     {id:'mcp_only', name:t('modelMcp'), url:'', hint:'mcp', sub:'MCP'}
@@ -1344,6 +1393,8 @@
       api_url:url, record:!!$('recSw').checked, mcp_servers:servers}, 25000).then(function(r){
       log((r && r.text) || t('runStarted'), 'ok');
       if(!(r && r.ok)){ agentRunning = false; $('runBtn').disabled = false; toast((r && r.text) || t('runFailed'), true); return; }
+      if(r.step && typeof r.step.x === 'number' && typeof r.step.y === 'number'){ placePin(r.step.x, r.step.y); }
+      if(r.done || r.running === false){ agentRunning = false; $('runBtn').disabled = false; log(t('agentDone'), 'ok'); refreshShot(true); return; }
       startPolling();
       refreshShot(true);
     }).catch(function(e){
@@ -1361,21 +1412,25 @@
     function stepOnce(){
       if(!agentRunning){ $('runBtn').disabled = false; return; }
       if(n >= total){ agentRunning = false; $('runBtn').disabled = false; log(t('agentDone'), 'ok'); return; }
-      var go = window.confirm(t('stepN', n + 1, total));
-      if(!go){ agentRunning = false; $('runBtn').disabled = false; log(t('stopped')); return; }
-      n++;
-      api('tool_tapd_ai', {sub:'step', goal:goal, api_key:key, model:model,
-        api_url:url, record:!!$('recSw').checked, mcp_servers:servers}, 120000)
-        .then(function(r){
-          var txt = (r && r.text) || '';
-          showAgentText(txt);
-          var tap = parseLastTap(txt);
-          if(tap){ placePin(tap.x, tap.y); }
-          refreshShot(true);
-          if(txt.indexOf('\u2705 AI') === 0){ agentRunning = false; $('runBtn').disabled = false; return; }
-          stepOnce();
-        })
-        .catch(function(e){ log('step: ' + (e && e.message || e), 'err'); agentRunning = false; $('runBtn').disabled = false; });
+      uiConfirm(t('stepN', n + 1, total)).then(function(go){
+        if(!agentRunning) return;
+        if(!go){ agentRunning = false; $('runBtn').disabled = false; log(t('stopped')); return; }
+        n++;
+        api('tool_tapd_ai', {sub:'step', goal:goal, api_key:key, model:model,
+          api_url:url, record:!!$('recSw').checked, mcp_servers:servers}, 120000)
+          .then(function(r){
+            var txt = (r && r.text) || '';
+            showAgentText(txt);
+            if(!(r && r.ok)){ agentRunning = false; $('runBtn').disabled = false; toast(txt || t('runFailed'), true); return; }
+            var tap = parseLastTap(txt);
+            if(tap){ placePin(tap.x, tap.y); }
+            if(r.step && typeof r.step.x === 'number' && typeof r.step.y === 'number'){ placePin(r.step.x, r.step.y); }
+            refreshShot(true);
+            if(r.done || r.running === false){ agentRunning = false; $('runBtn').disabled = false; log(t('agentDone'), 'ok'); return; }
+            stepOnce();
+          })
+          .catch(function(e){ log('step: ' + (e && e.message || e), 'err'); agentRunning = false; $('runBtn').disabled = false; });
+      });
     }
     stepOnce();
   }
@@ -1432,7 +1487,7 @@
     var isLocal = (m.id === 'local');
     var k = ($('keyInp').value || '').trim();
     var model = isLocal ? (($('localModelInp').value || '').trim() || 'qwen2.5-vl') : m.id;
-    var base = isLocal ? (($('baseUrlInp').value || '').trim() || 'http://127.0.0.1:11434/v1') : '';
+    var base = isLocal ? (($('baseUrlInp').value || '').trim() || 'http://127.0.0.1:11434/v1') : (m.url || '');
     var body = {sub:'save_cfg', model:model, api_url:base, local:isLocal, record:!!$('recSw').checked};
     if(k){ body.api_key = k; }
     return api('tool_tapd_ai', body, 20000).then(function(r){
@@ -1470,50 +1525,22 @@
   });
 
   /* ------------------------------ MCP ------------------------------ */
-  var TOOL_IDS = ['screenshot','tap','swipe','type_text','run_scenario','status'];
-  function allowedTools(){
-    var a = LS.get('allow', null);
-    if(!a || !a.length){ return TOOL_IDS.slice(); }
-    return a;
-  }
+  /* The tools come from the app's own MCPServer (its status reply lists them), not a
+     hardcoded Minis tapd list: nothing in SideBot.ipa answers to those old names. */
   function renderTools(){
     var host = $('toolList');
     if(!host) return;
-    var allow = allowedTools();
-    host.innerHTML = '';
-    TOOL_IDS.forEach(function(id){
-      var on = allow.indexOf(id) !== -1;
-      var row = document.createElement('div');
-      row.className = 'toolRow';
-      row.innerHTML = '<span class="mono">' + id + '</span>';
-      var sw = document.createElement('input');
-      sw.type = 'checkbox'; sw.checked = on;
-      sw.addEventListener('change', function(){
-        var cur = allowedTools();
-        if(sw.checked){ if(cur.indexOf(id) === -1){ cur.push(id); } }
-        else { cur = cur.filter(function(x){ return x !== id; }); }
-        LS.set('allow', cur);
-        renderTools(); renderRunCmd();
-      });
-      var wrap = document.createElement('label');
-      wrap.className = 'switch';
-      wrap.style.gap = '0';
-      wrap.appendChild(sw);
-      var ii = document.createElement('i');
-      ii.style.width = '34px'; ii.style.height = '20px';
-      wrap.appendChild(ii);
-      row.appendChild(wrap);
-      host.appendChild(row);
+    api('mcp_status', {}, 10000).then(function(r){
+      var names = (r && Array.isArray(r.tools)) ? r.tools : [];
+      if(!names.length){ host.innerHTML = '<div class="hint" style="margin:0;grid-column:1/-1">' + esc(t('mcpNoTools')) + '</div>'; return; }
+      host.innerHTML = names.map(function(n){
+        return '<div class="toolRow"><span class="mono">' + esc(n) + '</span></div>';
+      }).join('');
+    }).catch(function(){
+      host.innerHTML = '<div class="hint" style="margin:0;grid-column:1/-1">' + esc(t('mcpOff')) + '</div>';
     });
-    renderRunCmd();
   }
-  function renderRunCmd(){
-    var allow = allowedTools();
-    var cmd = 'tapd mcp --listen 127.0.0.1:8787';
-    if(allow.length && allow.length < TOOL_IDS.length){ cmd += ' --allow-tools ' + allow.join(','); }
-    var el = $('runCmd');
-    if(el) el.textContent = cmd;
-  }
+  function syncRunCmd(){ var el = $('runCmd'); if(el) el.textContent = mcpEndpoint(); }
   function copyText(txt, msg){
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(txt).then(function(){ toast(msg || t('copied')); },
@@ -1753,14 +1780,15 @@
       var k = b.getAttribute('data-rp');
       if(k === 'refresh'){ refreshShot(true); return; }
       if(k === 'type'){
-        var txt = window.prompt(t('typePh'), '');
-        if(txt == null) return;
-        log(t('typeTap'));
-        recAdd('type', {text:txt});
-        api('tool_tapd', {sub:'type', text:txt, enter:true}, 60000).then(function(r){
-          toast((r && r.text) || 'ok', !(r && r.ok));
-          setTimeout(function(){ refreshShot(true); }, 500);
-        }).catch(function(e){ toast(String(e && e.message || e), true); });
+        uiPrompt(t('typePh'), '').then(function(txt){
+          if(txt == null) return;
+          log(t('typeTap'));
+          recAdd('type', {text:txt});
+          api('tool_tapd', {sub:'type', text:txt, enter:true}, 60000).then(function(r){
+            toast((r && r.text) || 'ok', !(r && r.ok));
+            setTimeout(function(){ refreshShot(true); }, 500);
+          }).catch(function(e){ toast(String(e && e.message || e), true); });
+        });
         return;
       }
       var name = (k === 'lock') ? 'power' : (k === 'volup' ? 'volume-up' : (k === 'voldown' ? 'volume-down' : 'home'));
@@ -1794,7 +1822,8 @@
     $('baseUrlInp').value = LS.get('baseUrl', 'http://127.0.0.1:11434/v1');
     $('localModelInp').value = LS.get('localModel', 'qwen2.5-vl');
     $('localEndpoint').value = LS.get('endpoint', 'http://127.0.0.1:8787/mcp');
-    $('localEndpoint').addEventListener('change', function(){ LS.set('endpoint', this.value.trim()); });
+    $('localEndpoint').addEventListener('change', function(){ LS.set('endpoint', this.value.trim()); syncRunCmd(); });
+    syncRunCmd();
     renderTools();
     renderMcp();
     renderScen();
@@ -1810,14 +1839,6 @@
     });
     $('statusPill').addEventListener('click', openTgtSheet);
   }
-
-  api0('tapd_targets', {}, 15000).then(function(r){
-    if(r && r.ok && !(TGT.items || []).length && Array.isArray(r.items)){
-      TGT.items = r.items.filter(function(x){ return x.id !== 'local'; });
-      TGT.active = r.active || 'local';
-      tgtPersist(); paintStatus(); renderTgtList('tgtList2');
-    }
-  }).catch(function(){});
 
   boot();
 })();

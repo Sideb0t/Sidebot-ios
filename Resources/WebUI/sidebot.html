@@ -998,18 +998,7 @@ html[data-storeview] #browseChrome{display:none!important}
           <a class="btn ghost" href="/sidebot.mobileconfig" target="_top" style="flex:1;text-align:center;text-decoration:none;font-size:12px;padding:10px 6px;margin:0">SideBot</a>
           <a class="btn ghost" href="/appstore.mobileconfig" target="_top" style="flex:1;text-align:center;text-decoration:none;font-size:12px;padding:10px 6px;margin:0">App Store</a>
         </div>
-        <div style="display:flex;gap:8px;margin-bottom:8px">
-          <a class="btn ghost" href="/sidebot-keepalive.shortcut" download="Sidebot+keepalive.shortcut" style="flex:1;text-align:center;text-decoration:none;font-size:12px;padding:10px 6px;margin:0">Shortcut Keepalive</a>
-          <a class="btn ghost" href="/sidebot-keepalive.mobileconfig" style="flex:1;text-align:center;text-decoration:none;font-size:12px;padding:10px 6px;margin:0" data-i18n="kaIconBtn">Keepalive іконка</a>
-        </div>
-        <details style="font-size:12px;color:var(--gray);line-height:1.45">
-          <summary data-i18n="kaGuideTitle" style="cursor:pointer;color:var(--muted);font-weight:600">Інструкція AI Keepalive для Open Minis</summary>
-          <div style="margin-top:6px">
-            <span data-i18n="kaStep1">1. Minis → Налаштування → Провайдери → Додати OpenAI.</span><br>
-            <span data-i18n-html="kaStep2">2. Base URL: <code>http://127.0.0.1:8080/v1</code>, API Key: <code>sidebot</code>, модель: <code>sidebot-keepalive</code>.</span><br>
-            <span data-i18n-html="kaStep3">3. У терміналі Minis: <code>minis-config set speech.backgroundEnabled true</code></span>
-          </div>
-        </details>
+        <div class="note" data-i18n="kaNativeHint" style="margin-top:2px">Фон у SideBot.ipa тримає вбудований Keepalive — увімкни «Тримати фон (Аудіо)» або «(Локація)» у нативних Налаштуваннях застосунку.</div>
       </div>
     </details>
 
@@ -1612,7 +1601,7 @@ en: {
   toolScrTitle:"📸 iPhone Screenshot", toolScrDesc:"Captures a PNG screenshot from your iPhone over the tunnel and shows it below.", toolScrBtn:"Capture",
   tapdTitle:"👆 Autoclicker (tapd)", agentCardTitle:"AI agent · MCP", agentCardIdle:"tapd · 8787 · idle", agentOpenBtn:"Open", tapdDesc:"Taps, drags and hardware buttons on the iPhone by screen percentage over the RSD tunnel. Run Check first; if DDI is missing press DDI, then Screenshot to calibrate.",
   tapdCheckBtn:"Check", tapdDdiBtn:"DDI", tapdShotBtn:"Screenshot", tapdTapBtn:"Tap", tapdBtnGo:"Press", tapdPhXY:"%",
-  tapdDragLbl:"Drag from X1,Y1 to X2,Y2", tapdDragBtn:"Drag", tapdCopyBtn:"Log / Fehler kopieren", tapdRecHint:"Screenshot machen und antippen — Punkte 1, 2, 3… werden gespeichert", tapdRepPh:"Wdh. (0=∞)", tapdIntPh:"Intervall ms", tapdPlayBtn:"▶ Start", tapdStopBtn:"■ Stopp", tapdClearBtn:"Leeren", tapdPhotoBtn:"📷 Foto", tapdAiTitle:"🤖 KI-Agent (Vision)", tapdAiGoalPh:"Was auf dem Bildschirm tun?", tapdAiKeyPh:"API Key (Gemini / OpenAI)", tapdAiStepsPh:"Schritte (0=∞)", tapdAiSaveBtn:"Speichern", tapdAiStepBtn:"▶ 1 Schritt", tapdAiRunBtn:"▶▶ Schleife", tapdOcrTapBtn:"🔍 Text tippen (Ohne API)", tapdOcrListBtn:"📋 Text", tapdCopyBtn:"Copy log / error", tapdRecHint:"Take a Screenshot and tap on it — points 1, 2, 3… record automatically", tapdRepPh:"Repeats (0=∞)", tapdIntPh:"Interval ms", tapdPlayBtn:"▶ Start", tapdStopBtn:"■ Stop", tapdClearBtn:"Clear", tapdPhotoBtn:"📷 Photo", tapdAiTitle:"🤖 AI Agent (Vision)", tapdAiGoalPh:"What to do on screen? (e.g. Tap Continue)", tapdAiKeyPh:"API Key (Gemini / OpenAI)", tapdAiStepsPh:"Steps (0=∞)", tapdAiSaveBtn:"Save", tapdAiStepBtn:"▶ 1 Step", tapdAiRunBtn:"▶▶ Loop", tapdOcrTapBtn:"🔍 Tap by text (No API)", tapdOcrListBtn:"📋 Text",
+  tapdDragLbl:"Drag from X1,Y1 to X2,Y2", tapdDragBtn:"Drag", tapdCopyBtn:"Copy log / error", tapdRecHint:"Take a Screenshot and tap on it — points 1, 2, 3… record automatically", tapdRepPh:"Repeats (0=∞)", tapdIntPh:"Interval ms", tapdPlayBtn:"▶ Start", tapdStopBtn:"■ Stop", tapdClearBtn:"Clear", tapdPhotoBtn:"📷 Photo", tapdAiTitle:"🤖 AI Agent (Vision)", tapdAiGoalPh:"What to do on screen? (e.g. Tap Continue)", tapdAiKeyPh:"API Key (Gemini / OpenAI)", tapdAiStepsPh:"Steps (0=∞)", tapdAiSaveBtn:"Save", tapdAiStepBtn:"▶ 1 Step", tapdAiRunBtn:"▶▶ Loop", tapdOcrTapBtn:"🔍 Tap by text (No API)", tapdOcrListBtn:"📋 Text",
   signOptsBtn:"⚙️ Sign options…", backupRestore:"Backup & Restore",
   deleteBtn:"Delete", removeRecordBtn:"Remove record only",
   delTitle:'Delete "%s"?', delBody:"The bot uninstalls the app from the phone and deletes its record and files. This cannot be undone.",
@@ -1697,7 +1686,7 @@ en: {
   importDoneTitle:"Signed", importDoneHint:"Install options are in the bot chat — or install right here:",
   installPhone:"Install on phone", installSiboot:"🚀 Install via SideBot",
   backendDirect:"Direct (pymobiledevice3)", backendIdevice:"libimobiledevice (USB)",
-  backendRust:"⚡ install-helper (Rust)", backendSiboot:"🚀 VPN / rootshell", backendSideloader:"🦀 Sideloader (Rust)",
+  backendRust:"⚡ install-helper (Rust)", backendSiboot:"🚀 VPN / rootshell", backendSideloader:"🦀 Sideloader (Rust)", backendLocal:"Built-in (SideBot.ipa)",
   confirmInstall:"Confirm App Installation", ucEnt:"Customize Entitlements", ucPlist:"Customize Info.plist",
   ucAppid:"Customize Bundle ID", ucProfile:"Customize Provisioning Profile", ucIcon:"Customize App Icon",
   ucClear:"Clear Customizations on Uninstall",
@@ -1744,11 +1733,7 @@ en: {
   autoLogTitle:"Auto-refresh log", autoQuickInt:"Quick check interval",
   autoEveryMins:"Check every (min)",
   autoEveryMinsMeta:"Minimum 2 min (60 = once an hour)", autoNowBtn:"Check & refresh now",
-  kaGuideTitle:"AI Keepalive Guide for Open Minis",
-  kaStep1:"1. Minis → Settings → Providers → Add OpenAI.",
-  kaStep2:"2. Base URL: <code>http://127.0.0.1:8080/v1</code>, API Key: <code>sidebot</code>, model: <code>sidebot-keepalive</code>.",
-  kaStep3:"3. In Minis terminal: <code>minis-config set speech.backgroundEnabled true</code>",
-  kaIconBtn:"Keepalive Icon",
+  kaNativeHint:"SideBot.ipa keeps running in the background with its built-in Keepalive — turn on “Keep alive (Audio)” or “(Location)” in the app's native Settings.",
   haTitle:"App Files (HouseArrest)",
   haDesc:"Access the Documents folder of installed sideloaded apps.",
   haOpenBtn:"Open",
@@ -1810,7 +1795,7 @@ uk: {
   toolScrTitle:"📸 Скріншот iPhone", toolScrDesc:"Робить знімок екрана iPhone по тунелю та показує його прямо тут.", toolScrBtn:"Зробити",
   tapdTitle:"👆 Автоклікер (tapd)", agentCardTitle:"AI-Агент · MCP", agentCardIdle:"tapd · 8787 · готовий", agentOpenBtn:"Відкрити", tapdDesc:"Тапи, драги й кнопки на iPhone за координатами (% екрана) через RSD-тунель. Спочатку Check; якщо DDI немає — DDI, потім Скріншот для калібрування.",
   tapdCheckBtn:"Перевірити", tapdDdiBtn:"DDI", tapdShotBtn:"Скріншот", tapdTapBtn:"Тап", tapdBtnGo:"Натиснути", tapdPhXY:"%",
-  tapdDragLbl:"Драг від X1,Y1 до X2,Y2", tapdDragBtn:"Драг", tapdCopyBtn:"Копировать лог / ошибку", tapdRecHint:"Сделай Скриншот и тапай по картинке — точки 1, 2, 3… запишутся сами", tapdRepPh:"Повторы (0=∞)", tapdIntPh:"Интервал мс", tapdPlayBtn:"▶ Старт", tapdStopBtn:"■ Стоп", tapdClearBtn:"Очистить", tapdPhotoBtn:"📷 Фото", tapdAiTitle:"🤖 AI-Агент (Vision)", tapdAiGoalPh:"Что сделать на экране? (напр. Нажми Далее)", tapdAiKeyPh:"API Key (Gemini / OpenAI)", tapdAiStepsPh:"Шагов (0=∞)", tapdAiSaveBtn:"Сохранить", tapdAiStepBtn:"▶ 1 Шаг", tapdAiRunBtn:"▶▶ Цикл", tapdOcrTapBtn:"🔍 Тап по тексту (Без API)", tapdOcrListBtn:"📋 Текст", tapdOcrTapBtn:"🔍 Тап по тексту (Без API)", tapdOcrListBtn:"📋 Текст", tapdAiTitle:"🤖 AI-Агент (Vision)", tapdAiGoalPh:"Що зробити на екрані? (напр. Натисни Далі)", tapdAiKeyPh:"API Key (Gemini / OpenAI)", tapdAiStepsPh:"Кроків (0=∞)", tapdAiSaveBtn:"Зберегти", tapdAiStepBtn:"▶ 1 Крок", tapdAiRunBtn:"▶▶ Цикл", tapdCopyBtn:"Копіювати лог / помилку", tapdRecHint:"Зроби Скріншот і тапай по картинці — точки 1, 2, 3… запишуться самі", tapdRepPh:"Повтори (0=∞)", tapdIntPh:"Інтервал мс", tapdPlayBtn:"▶ Старт", tapdStopBtn:"■ Стоп", tapdClearBtn:"Очистити", tapdPhotoBtn:"📷 Фото",
+  tapdDragLbl:"Драг від X1,Y1 до X2,Y2", tapdDragBtn:"Драг", tapdAiTitle:"🤖 AI-Агент (Vision)", tapdAiGoalPh:"Що зробити на екрані? (напр. Натисни Далі)", tapdAiKeyPh:"API Key (Gemini / OpenAI)", tapdAiStepsPh:"Кроків (0=∞)", tapdAiSaveBtn:"Зберегти", tapdAiStepBtn:"▶ 1 Крок", tapdAiRunBtn:"▶▶ Цикл", tapdCopyBtn:"Копіювати лог / помилку", tapdRecHint:"Зроби Скріншот і тапай по картинці — точки 1, 2, 3… запишуться самі", tapdRepPh:"Повтори (0=∞)", tapdIntPh:"Інтервал мс", tapdPlayBtn:"▶ Старт", tapdStopBtn:"■ Стоп", tapdClearBtn:"Очистити", tapdPhotoBtn:"📷 Фото", tapdOcrTapBtn:"🔍 Тап по тексту (Без API)", tapdOcrListBtn:"📋 Текст",
   signOptsBtn:"⚙️ Параметри підпису…", backupRestore:"Бекап і відновлення",
   deleteBtn:"Видалити", removeRecordBtn:"Лише запис",
   delTitle:"Видалити «%s»?", delBody:"Бот зніме додаток з телефона і видалить його запис і файли. Скасувати це не можна.",
@@ -1895,7 +1880,7 @@ uk: {
   importDoneTitle:"Підписано", importDoneHint:"Варіанти встановлення є в чаті бота — або встанови одразу тут:",
   installPhone:"Встановити на телефон", installSiboot:"🚀 Встановити через SideBot",
   backendDirect:"Direct (pymobiledevice3)", backendIdevice:"libimobiledevice (USB)",
-  backendRust:"⚡ install-helper (Rust)", backendSiboot:"🚀 VPN / rootshell", backendSideloader:"🦀 Sideloader (наш Rust)",
+  backendRust:"⚡ install-helper (Rust)", backendSiboot:"🚀 VPN / rootshell", backendSideloader:"🦀 Sideloader (наш Rust)", backendLocal:"Вбудований (SideBot.ipa)",
   confirmInstall:"Підтверджувати встановлення", ucEnt:"Змінювати entitlements", ucPlist:"Змінювати Info.plist",
   ucAppid:"Змінювати Bundle ID", ucProfile:"Змінювати provisioning profile", ucIcon:"Змінювати іконку додатка",
   ucClear:"Видаляти оригінал при видаленні з бібліотеки",
@@ -1942,11 +1927,7 @@ uk: {
   autoLogTitle:"Журнал автооновлення", autoQuickInt:"Швидкий інтервал перевірки",
   autoEveryMins:"Перевіряти кожні (хв)",
   autoEveryMinsMeta:"Мінімум 2 хв (60 = раз на годину)", autoNowBtn:"Перевірити та оновити зараз",
-  kaGuideTitle:"Інструкція AI Keepalive для Open Minis",
-  kaStep1:"1. Minis → Налаштування → Провайдери → Додати OpenAI.",
-  kaStep2:"2. Base URL: <code>http://127.0.0.1:8080/v1</code>, API Key: <code>sidebot</code>, модель: <code>sidebot-keepalive</code>.",
-  kaStep3:"3. У терміналі Minis: <code>minis-config set speech.backgroundEnabled true</code>",
-  kaIconBtn:"Keepalive іконка",
+  kaNativeHint:"Фон у SideBot.ipa тримає вбудований Keepalive — увімкни «Тримати фон (Аудіо)» або «(Локація)» у нативних Налаштуваннях застосунку.",
   haTitle:"Файли додатків (HouseArrest)",
   haDesc:"Доступ до папки Documents встановлених сайдлоад-додатків.",
   haOpenBtn:"Відкрити",
@@ -2093,7 +2074,7 @@ ru: {
   importDoneTitle:"Подписано", importDoneHint:"Варианты установки есть в чате бота — или установи сразу здесь:",
   installPhone:"Установить на телефон", installSiboot:"🚀 Установить через SideBot",
   backendDirect:"Direct (pymobiledevice3)", backendIdevice:"libimobiledevice (USB)",
-  backendRust:"⚡ install-helper (Rust)", backendSiboot:"🚀 VPN / rootshell", backendSideloader:"🦀 Sideloader (наш Rust)",
+  backendRust:"⚡ install-helper (Rust)", backendSiboot:"🚀 VPN / rootshell", backendSideloader:"🦀 Sideloader (наш Rust)", backendLocal:"Встроенный (SideBot.ipa)",
   confirmInstall:"Подтверждать установку", ucEnt:"Менять entitlements", ucPlist:"Менять Info.plist",
   ucAppid:"Менять Bundle ID", ucProfile:"Менять provisioning profile", ucIcon:"Менять иконку приложения",
   ucClear:"Удалять оригинал при удалении из библиотеки",
@@ -2140,11 +2121,7 @@ ru: {
   autoLogTitle:"Журнал автообновления", autoQuickInt:"Быстрый интервал проверки",
   autoEveryMins:"Проверять каждые (мин)",
   autoEveryMinsMeta:"Минимум 2 мин (60 = раз в час)", autoNowBtn:"Проверить и обновить сейчас",
-  kaGuideTitle:"Инструкция AI Keepalive для Open Minis",
-  kaStep1:"1. Minis → Настройки → Провайдеры → Добавить OpenAI.",
-  kaStep2:"2. Base URL: <code>http://127.0.0.1:8080/v1</code>, API Key: <code>sidebot</code>, модель: <code>sidebot-keepalive</code>.",
-  kaStep3:"3. В терминале Minis: <code>minis-config set speech.backgroundEnabled true</code>",
-  kaIconBtn:"Keepalive иконка",
+  kaNativeHint:"Фон в SideBot.ipa держит встроенный Keepalive — включи «Держать фон (Аудио)» или «(Локация)» в нативных Настройках приложения.",
   haTitle:"Файлы приложений (HouseArrest)",
   haDesc:"Доступ к папке Documents установленных сайдлоад-приложений.",
   haOpenBtn:"Открыть",
@@ -2291,7 +2268,7 @@ de: {
   importDoneTitle:"Signiert", importDoneHint:"Die Installationsoptionen stehen im Bot-Chat — oder installiere direkt hier:",
   installPhone:"Auf dem Telefon installieren", installSiboot:"🚀 Über SideBot installieren",
   backendDirect:"Direct (pymobiledevice3)", backendIdevice:"libimobiledevice (USB)",
-  backendRust:"idevice (Rust)", backendSiboot:"🚀 SideBot (VPN)", backendSideloader:"🦀 Sideloader (unser Rust)",
+  backendRust:"idevice (Rust)", backendSiboot:"🚀 SideBot (VPN)", backendSideloader:"🦀 Sideloader (unser Rust)", backendLocal:"Eingebaut (SideBot.ipa)",
   confirmInstall:"Installation bestätigen", ucEnt:"Entitlements anpassen", ucPlist:"Info.plist anpassen",
   ucAppid:"Bundle-ID anpassen", ucProfile:"Provisioning-Profile anpassen", ucIcon:"App-Symbol anpassen",
   ucClear:"Original beim Entfernen aus der Bibliothek löschen",
@@ -2338,11 +2315,7 @@ de: {
   autoLogTitle:"Auto-Refresh-Protokoll", autoQuickInt:"Schnellintervall",
   autoEveryMins:"Prüfen alle (Min)",
   autoEveryMinsMeta:"Mindestens 2 Min (60 = einmal pro Stunde)", autoNowBtn:"Jetzt prüfen & erneuern",
-  kaGuideTitle:"AI-Keepalive-Anleitung für Open Minis",
-  kaStep1:"1. Minis → Einstellungen → Anbieter → OpenAI hinzufügen.",
-  kaStep2:"2. Base URL: <code>http://127.0.0.1:8080/v1</code>, API Key: <code>sidebot</code>, Modell: <code>sidebot-keepalive</code>.",
-  kaStep3:"3. Im Minis-Terminal: <code>minis-config set speech.backgroundEnabled true</code>",
-  kaIconBtn:"Keepalive-Icon",
+  kaNativeHint:"SideBot.ipa hält den Hintergrund mit seinem eingebauten Keepalive — „Keep alive (Audio)“ oder „(Location)“ in den nativen Einstellungen der App einschalten.",
   haTitle:"App-Dateien (HouseArrest)",
   haDesc:"Zugriff auf den Documents-Ordner installierter Sideload-Apps.",
   haOpenBtn:"Öffnen",
@@ -2862,7 +2835,7 @@ function handleApiResult(cmd, r){
       else { toast(T('deleted')); }
       break;
     case 'set_backend': case 'toggle_uc': case 'set_ext':
-    case 'reset_uc': case 'toggle_source': case 'toggle_cellrefresh':
+    case 'reset_uc': case 'toggle_source':
     case 'set_cell': case 'set_cell_delay': case 'set_cell_name': case 'cell_trigger':
     case 'set_auto': case 'toggle_autorefresh': case 'set_ask_signopts':
     case 'sign_opts_set':
@@ -7724,16 +7697,21 @@ el('srcCancel').addEventListener('click', hideAddSource);
 el('srcSheet').addEventListener('click', function(e){ if(e.target === el('srcSheet')) hideAddSource(); });
 el('srcUrl').addEventListener('keydown', function(e){ if(e.key === 'Enter') submitAddSource(); });
 
-var BACKENDS = [['rust','backendRust'],['sideloader','backendSideloader']];
+var BACKENDS = [['local','backendLocal'],['rust','backendRust'],['sideloader','backendSideloader']];
 var BACKEND_SVGS = {
   sideloader: '<svg class="sb-svg" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
   rust: '<svg class="sb-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>',
   siboot: '<svg class="sb-svg" viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5.5-3.4 9.7-8 11-4.6-1.3-8-5.5-8-11V6l8-4z"/></svg>',
   direct: '<svg class="sb-svg" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>',
+  local: '<svg class="sb-svg" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18.01"/></svg>',
   idevice: '<svg class="sb-svg" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18.01"/></svg>'
 };
 function renderBackend(box){
-  box.innerHTML = BACKENDS.map(function(b){
+  /* SideBot.ipa's own backend is "local" (the native state always says so), which is not
+     one of the old external rust/sideloader choices — show it instead of an empty list. */
+  var cur = S.backend || 'local';
+  var list = (cur === 'rust' || cur === 'sideloader') ? BACKENDS : [['local','backendLocal']];
+  box.innerHTML = list.map(function(b){
     var sel = S.backend===b[0];
     var label = String(T(b[1]) || '').replace(/^[\uD800-\uDBFF][\uDC00-\uDFFF]\s*|^[\u2600-\u27BF]\s*/g, '');
     return '<button class="row" data-b="'+b[0]+'"><span style="display:inline-flex;align-items:center;gap:8px">'+(BACKEND_SVGS[b[0]]||'')+'<span>'+esc(label)+'</span></span><span class="'+(sel?'check':'')+'">'+(sel?'✓':'')+'</span></button>';

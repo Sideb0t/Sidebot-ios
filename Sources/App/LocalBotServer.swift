@@ -1490,10 +1490,36 @@ final class LocalBotServer {
             let text = played.isEmpty ? agent.text : agent.text + "\n" + played
             return ["ok": true, "running": LocalAgent.isPlaying, "text": text]
         case "get_cfg":
-            return ["ok": true, "record": WebSettings.bool("tapd_record"), "text": ""]
+            // The Autoclicker page's key/model fields read these: the cloud model, its endpoint and
+            // whether a key is in the Keychain (AIStore is the same store the native AI tab writes).
+            let store = AIStore.shared
+            let base = store.cloudBase
+            let isLocalServer = base.contains("127.0.0.1") || base.contains("localhost") || base.contains("10.")
+            return ["ok": true, "record": WebSettings.bool("tapd_record"),
+                    "has_key": !store.cloudKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                    "api_url": base, "model": store.cloudModel, "local": isLocalServer, "text": ""]
         case "save_cfg":
             if let record = body["record"] as? Bool { WebSettings.set("tapd_record", record) }
-            return ["ok": true, "text": L10n.t("Збережено.", "Saved.")]
+            let store = AIStore.shared
+            var changed = false
+            if flag(body, "clear_key") { store.cloudKey = ""; changed = true }
+            if let key = body["api_key"] as? String {
+                let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { store.cloudKey = trimmed; changed = true }
+            }
+            // A local model (Ollama / LM Studio) is sent per run, so it must not overwrite the cloud preset.
+            let localRequest = flag(body, "local")
+            if !localRequest, let model = body["model"] as? String,
+               !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                store.cloudModel = model.trimmingCharacters(in: .whitespacesAndNewlines); changed = true
+            }
+            if !localRequest, let url = body["api_url"] as? String,
+               !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                store.cloudBase = url.trimmingCharacters(in: .whitespacesAndNewlines); changed = true
+            }
+            if changed { store.saveCloudSettings() }
+            return ["ok": true, "has_key": !store.cloudKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                    "text": L10n.t("Збережено.", "Saved.")]
         case "rec_clear":
             return ["ok": true, "text": L10n.t("Записи очищено.", "Records cleared.")]
         case "stop":
@@ -2364,8 +2390,19 @@ final class LocalBotServer {
                 // #127: picking a server again is an explicit fresh try — drop its 401 cooldown.
                 SideBotApple.clearFailure(url: valid)
             }
-            if action == "set_cell_delay" { WebSettings.set("cell_delays", body) }
-            if action == "set_cell_name" { WebSettings.set("cell_names", body) }
+            if action == "set_cell_delay" {
+                // Keep only the two delays — the request envelope (action, token, …) must not land in WebSettings.
+                var delays: [String: Any] = [:]
+                for key in ["off", "on"] { if let value = body[key] { delays[key] = value } }
+                if delays.isEmpty, let delay = body["delay"] { delays = ["off": delay, "on": delay] }
+                if !delays.isEmpty { WebSettings.set("cell_delays", delays) }
+            }
+            if action == "set_cell_name" {
+                var names: [String: Any] = [:]
+                for key in ["off", "on"] { if let value = body[key] { names[key] = value } }
+                if names.isEmpty, let name = body["name"] { names = ["off": name, "on": name] }
+                if !names.isEmpty { WebSettings.set("cell_names", names) }
+            }
             return stateReply(L10n.t("Збережено", "Saved"))
 
         case "get_update_channel":

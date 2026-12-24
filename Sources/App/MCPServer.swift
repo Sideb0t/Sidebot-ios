@@ -193,7 +193,8 @@ final class MCPServer: ObservableObject {
                 "wifi_ip": wifi,
                 "lan_endpoint": wifi.isEmpty ? "" : "http://\(wifi):\(Self.defaultPort)/mcp",
                 "requests": requests,
-                "error": lastError ?? ""]
+                "error": lastError ?? "",
+                "tools": Self.toolNames]
     }
 
     /// How many tools `tools/list` offers, for the Autoclicker's MCP row.
