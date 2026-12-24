@@ -2535,6 +2535,12 @@ final class LocalBotServer {
         case "test_cell_notify":
             return await testCellNotify()
 
+        case "cell_trigger":
+            // Manual TurnOffData / TurnOnData from the page's buttons.
+            let phase = CellularRefresh.Phase(rawValue: string(body, "phase")) ?? .off
+            let outcome = await CellularRefresh.manualTrigger(phase: phase)
+            return ["ok": outcome.ok, "text": outcome.text]
+
         case "list_programs":
             return await listPrograms(body)
 
@@ -2884,23 +2890,12 @@ final class LocalBotServer {
         }
     }
 
-    /// `test_cell_notify`: a real local notification through `UNUserNotificationCenter`, so the button proves the
-    /// permission and the banner instead of printing “sent”.
+    /// `test_cell_notify`: posts the real Cellular Refresh pair through `UNUserNotificationCenter` —
+    /// `TurnOffData`, the configured pause, then `TurnOnData` — so the button proves the permission, the
+    /// banner and the user's Shortcuts automation instead of printing “sent”.
     private static func testCellNotify() async -> [String: Any] {
-        let settings = await UNUserNotificationCenter.current().notificationSettings()
-        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
-            return ["ok": false,
-                    "text": L10n.t("Сповіщення не дозволені для SideBot — увімкніть їх у Налаштуваннях iOS.",
-                                   "Notifications are not allowed for SideBot — enable them in iOS Settings.",
-                                   ru: "Уведомления не разрешены для SideBot — включите их в настройках iOS.",
-                                   de: "Mitteilungen sind für SideBot nicht erlaubt — in den iOS-Einstellungen aktivieren.")]
-        }
-        let body = L10n.t("Тестове сповіщення SideBot.ipa: канал працює.",
-                          "SideBot.ipa test notification: the channel works.",
-                          ru: "Тестовое уведомление SideBot.ipa: канал работает.",
-                          de: "SideBot.ipa-Testmitteilung: der Kanal funktioniert.")
-        BackgroundServices.notify(title: "SideBot", body: body, sound: true)
-        return ["ok": true, "text": body]
+        let outcome = await CellularRefresh.testSequence()
+        return ["ok": outcome.ok, "text": outcome.text]
     }
 
     /// The files of one container guest's data folder: `ha_list`, `ha_read`, `ha_write`, `ha_delete`.

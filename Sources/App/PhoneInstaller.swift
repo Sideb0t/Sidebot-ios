@@ -117,11 +117,21 @@ enum PhoneInstaller {
         return transportMarkers.contains(where: { lower.contains($0) })
     }
 
+    /// Installs an already signed `.app` through the in-app sideloader, wrapped in the Cellular Refresh
+    /// notification handshake (`TurnOffData` → pause → install → `TurnOnData`). The handshake only runs when
+    /// the «Cellular Refresh & Install» switch is on, and it starts here — after signing is finished — so the
+    /// Apple ID sign-in never loses its internet connection.
+    static func installSignedApp(appDir: String, progress: ((String) -> Void)? = nil) async -> Result<String, Failure> {
+        await CellularRefresh.withCellularToggle(progress: progress) {
+            await installSignedAppCore(appDir: appDir, progress: progress)
+        }
+    }
+
     /// Installs an already signed `.app` through the in-app sideloader. When the install loses its answer, looks
     /// at the phone's app list up to three times and counts the install as done when the bundle is there with
     /// the signed version/build (or as a version different from the pre-install snapshot); otherwise the
     /// original failure is returned unchanged.
-    static func installSignedApp(appDir: String, progress: ((String) -> Void)? = nil) async -> Result<String, Failure> {
+    static func installSignedAppCore(appDir: String, progress: ((String) -> Void)? = nil) async -> Result<String, Failure> {
         let target = InstallTarget(appDir: appDir)
         var previous: DeviceApp?
         if let target {
